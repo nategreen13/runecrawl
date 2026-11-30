@@ -1200,6 +1200,14 @@ html, body {
   text-shadow: 1px 1px 0 #0e0a08;
 }
 
+.stone-rarity {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  text-shadow: 1px 1px 0 #0e0a08;
+}
+
 .stone-specimen:hover:not(:disabled) {
   transform: translateY(-1px);
   filter: brightness(1.12);

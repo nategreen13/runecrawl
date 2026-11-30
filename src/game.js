@@ -1285,10 +1285,15 @@
                      .map((r) => {
                        const isEq = r.uid === equippedUid;
                        const shade = CombatEngine.getRuneShadeFilter(r);
+                       const rarIdx = r.rarityIdx || 0;
+                       const rarName = CombatEngine.getRarityName(rarIdx);
+                       const rarColors = ['#9ca3af', '#e2e8f0', '#86efac', '#38bdf8', '#e879f9', '#facc15', '#fb7185'];
+                       const rarCol = rarColors[rarIdx] || '#fde68a';
                        return `
-                         <button class="stone-specimen ${isEq ? 'equipped' : ''} ${r.loaned ? 'loaned' : ''}" data-equip-uid="${r.uid}" data-equip-slot="${t}" ${r.loaned || locked ? 'disabled' : ''}>
+                         <button class="stone-specimen ${isEq ? 'equipped' : ''} ${r.loaned ? 'loaned' : ''}" data-equip-uid="${r.uid}" data-equip-slot="${t}" ${CombatEngine.runeTipAttrs(r)} ${r.loaned || locked ? 'disabled' : ''}>
                            ${CombatEngine.renderRuneGemImg(r, false, shade)}
                            <span class="stone-title" style="color:${meta.color}">${r.name}</span>
+                           <span class="stone-rarity" style="color:${rarCol}">${rarName}</span>
                            <span class="stone-effect">${CombatEngine.renderPlayerRuneSymbols(r)}</span>
                          </button>
                        `;
