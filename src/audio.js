@@ -183,6 +183,11 @@ window.GameAudio = (function () {
     setTimeout(() => playTone(180, 0.16, 'sawtooth', 0.07, 95), 200);
   }
 
+  function hurt() {
+    playTone(170, 0.12, 'sawtooth', 0.07, 95);
+    setTimeout(() => playTone(125, 0.14, 'sawtooth', 0.06, 75), 65);
+  }
+
   function toggle() {
     enabled = !enabled;
     if (enabled) {
@@ -210,6 +215,7 @@ window.GameAudio = (function () {
     special,
     victory,
     draw,
+    hurt,
     insult,
     toggle,
     isEnabled,

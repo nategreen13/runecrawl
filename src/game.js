@@ -2128,10 +2128,13 @@
         b.querySelectorAll('[data-wchoice]').forEach((btn) => {
           btn.onclick = () => {
             if (entity.resolved || state.gold < toll) return;
+            entity.resolved = true;
+            b.querySelectorAll('[data-wchoice]').forEach((el) => {
+              el.disabled = true;
+            });
             state.gold -= toll;
             const choice = sc.choices[Number(btn.dataset.wchoice)];
             const verdict = pickVerdict(choice.pool);
-            entity.resolved = true;
             updateHud();
 
             if (verdict === 'ambushDuel') {
