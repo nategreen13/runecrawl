@@ -1996,8 +1996,8 @@
     const scenarios = [
       {
         prompt: highStakes
-          ? '"Seven coins... step closer into the pines. Three hands wait in the dark."'
-          : '"Three hands emerge from the shadows between the trees. Pick one..."',
+          ? '"Step closer into the pines. Wager 7 Coins on any hand in the dark."'
+          : '"Three hands emerge from the shadows. Wager 5 Coins on any offering..."',
         choices: [
           { label: 'Take Left Hand', pool: ['giftGoldHoard', 'doubleOrNothing', 'bloodForGold', 'stealGold', 'ambushHit'] },
           { label: 'Take Center Hand', pool: ['blessHealFull', 'giftVitality', 'bloodForVitality', 'heavySmite', 'ambushDuel'] },
@@ -2127,7 +2127,7 @@
 
         b.querySelectorAll('[data-wchoice]').forEach((btn) => {
           btn.onclick = () => {
-            if (state.gold < toll) return;
+            if (entity.resolved || state.gold < toll) return;
             state.gold -= toll;
             const choice = sc.choices[Number(btn.dataset.wchoice)];
             const verdict = pickVerdict(choice.pool);
@@ -2273,10 +2273,8 @@
                 GameAudio.coin();
                 verdictBody = `"The gilded die lands face up!" Won ${CombatEngine.renderCoinSpan(winAmt, '+')}`;
               } else {
-                const lost = Math.min(state.gold, Math.max(4, Math.floor(state.gold * 0.4)));
-                state.gold -= lost;
                 GameAudio.hurt();
-                verdictBody = `"Snake eyes in the dark..." <span style="color:#fca5a5">Lost ${lost} Coins.</span>`;
+                verdictBody = `"Snake eyes in the dark..." Your ${toll} Coin wager is lost.`;
               }
             } else if (verdict === 'bloodForGold') {
               const dmg = hurtPlayer(Math.round((4 + f * 2) * (highStakes ? 1.2 : 1)));
@@ -2311,12 +2309,10 @@
               GameAudio.victory();
               verdictBody = `"A staggering sacrifice!" <span style="color:#fca5a5">-${dmg} HP</span>, claimed <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(gift)}>${CombatEngine.getFullRuneName(gift)}</strong>!`;
             } else if (verdict === 'coinForHeal') {
-              const extra = Math.min(state.gold, 2 + f);
-              state.gold -= extra;
               state.maxHp += 2;
               state.hp = state.maxHp;
               GameAudio.heal();
-              verdictBody = `"Coin melts into pure warmth." <span style="color:#fca5a5">-${extra} Coins</span>, <strong style="color:#4ade80">+2 Max HP & Full Heal!</strong>`;
+              verdictBody = `"Your ${toll} Coins melt into pure warmth." <strong style="color:#4ade80">+2 Max HP &amp; Full Heal!</strong>`;
             } else if (verdict === 'ambushHit') {
               const dmg = hurtPlayer((highStakes ? 7 : 5) + f * 2);
               verdictBody = `"A hidden dagger flashes beneath his cloak!" <span style="color:#fca5a5">-${dmg} HP.</span>`;
@@ -2324,10 +2320,8 @@
               const dmg = hurtPlayer((highStakes ? 9 : 7) + f * 3);
               verdictBody = `"His iron staff crashes down without mercy!" <span style="color:#fca5a5">-${dmg} HP.</span>`;
             } else if (verdict === 'mugging') {
-              const dmg = hurtPlayer(3 + f * 2);
-              const stolen = Math.min(state.gold, 4 + f * 2);
-              state.gold -= stolen;
-              verdictBody = `"A brutal toll for your hesitation!" <span style="color:#fca5a5">-${dmg} HP & -${stolen} Coins.</span>`;
+              const dmg = hurtPlayer(4 + f * 2);
+              verdictBody = `"A quick blow from the shadows!" <span style="color:#fca5a5">-${dmg} HP.</span>`;
             } else if (verdict === 'vitalDrain') {
               if (state.maxHp > 26) {
                 state.maxHp -= 2;
@@ -2339,12 +2333,8 @@
                 verdictBody = `"A cold curse bites your chest." <span style="color:#fca5a5">-${dmg} HP.</span>`;
               }
             } else if (verdict === 'stealGold') {
-              const stolen = Math.min(state.gold, Math.round(((highStakes ? 7 : 5) + Math.floor(Math.random() * 4)) * fScale));
-              state.gold -= stolen;
               GameAudio.hurt();
-              verdictBody = stolen > 0
-                ? `"A steep toll for speaking carelessly." <span style="color:#fca5a5">Lost ${stolen} Coins.</span>`
-                : `"Nothing left to claim... he strikes your ribs instead!" (${hurtPlayer(4 + f)} HP)`;
+              verdictBody = `"Empty palm! He pockets your ${toll} Coins and slips into the mist."`;
             } else {
               const dmg = hurtPlayer((highStakes ? 7 : 5) + f * 2);
               verdictBody = `"A bitter omen marks your ribs." <span style="color:#fca5a5">-${dmg} HP.</span>`;
