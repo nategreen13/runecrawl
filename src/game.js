@@ -292,16 +292,42 @@
 
   function addRuneToLibrary(rune, autoEquip = true) {
     if (!rune) return;
-    state.library.push(rune);
     if (autoEquip) {
-      equipRuneToSlot(rune, rune.type);
+      const types = CombatEngine.getRuneTypes(rune);
+      // For multicolored runes, prefer the matching slot with the lowest currently equipped rarity
+      const sortedTypes = types.slice().sort((a, b) => {
+        const ra = state.runes[a] ? (state.runes[a].rarityIdx || 0) : -1;
+        const rb = state.runes[b] ? (state.runes[b].rarityIdx || 0) : -1;
+        if (ra !== rb) return ra - rb;
+        return (a === rune.type ? 0 : 1) - (b === rune.type ? 0 : 1);
+      });
+      const targetSlot = sortedTypes[0] || rune.type;
+      const bestOwnedBefore = state.library.reduce((mx, r) => {
+        if (!r.loaned && CombatEngine.getRuneTypes(r).includes(targetSlot)) {
+          return Math.max(mx, r.rarityIdx || 0);
+        }
+        return mx;
+      }, -1);
+      const eqRar = state.runes[targetSlot] ? (state.runes[targetSlot].rarityIdx || 0) : -1;
+      const rRar = rune.rarityIdx || 0;
+      state.library.push(rune);
+      if (eqRar < 0 || (rRar >= bestOwnedBefore && rRar > eqRar)) {
+        equipRuneToSlot(rune, targetSlot);
+      }
+      return;
     }
+    state.library.push(rune);
   }
 
   function autoEquipFallback(type) {
     const candidates = state.library
       .filter((r) => CombatEngine.getRuneTypes(r).includes(type) && !r.loaned && !Object.entries(state.runes || {}).some(([k, eq]) => k !== type && eq && eq.uid === r.uid))
-      .sort((a, b) => b.rarityIdx - a.rarityIdx || (b.atk || b.blk || b.doom || b.heal || 0) - (a.atk || a.blk || a.doom || a.heal || 0));
+      .sort(
+        (a, b) =>
+          (b.rarityIdx || 0) - (a.rarityIdx || 0) ||
+          (b.honedCount || 0) - (a.honedCount || 0) ||
+          (b.atk || b.blk || b.doom || b.heal || 0) - (a.atk || a.blk || a.doom || a.heal || 0)
+      );
     state.runes[type] = candidates[0] || null;
   }
 
@@ -3146,7 +3172,9 @@
           });
           b.querySelector('#btn-reject-research').onclick = () => {
             oldRune.loaned = false;
-            state.runes[t] = oldRune;
+            if (!state.runes[t] || (oldRune.rarityIdx || 0) > (state.runes[t].rarityIdx || 0)) {
+              state.runes[t] = oldRune;
+            }
             state.loanedType = null;
             state.loanedRune = null;
             state.researchReady = false;
@@ -3315,6 +3343,7 @@
           state.researcherVisited = true;
           ['A', 'B', 'C', 'D'].forEach((s) => {
             if (state.runes[s] && state.runes[s].uid === target.uid) {
+              state.runes[s] = null;
               autoEquipFallback(s);
             }
           });
