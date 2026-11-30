@@ -154,7 +154,7 @@ window.CombatEngine = (function () {
     METEORITE: {
       key: 'METEORITE', secretKey: 'METEORITE', name: 'Meteorite', gem: 'Meteorite',
       color: '#fb923c', slotHex: '#592914', sprite: 'BLOODSTONE', tint: 'hue-rotate(25deg) saturate(125%) brightness(105%)',
-      role: 'Starfall Salvo', fx: 'meteor_fire', atk: 35, repeatHits: 4, pierce: 10,
+      role: 'Starfall Salvo', fx: 'meteor_fire', atk: 35, repeatHits: 4, baseRepeatHits: 4, pierce: 10,
       desc: 'Once/fight: Strikes 4 TIMES for 35 DMG each (+10 Pierce — 140 DMG total)!',
     },
     ORICHALCUM: {
@@ -244,7 +244,7 @@ window.CombatEngine = (function () {
     FULGURITE: {
       key: 'FULGURITE', secretKey: 'FULGURITE', name: 'Fulgurite', gem: 'Fulgurite',
       color: '#fde047', slotHex: '#594e14', sprite: 'AMBER', tint: 'hue-rotate(24deg) saturate(160%) brightness(115%)',
-      role: 'Lightning Cage', fx: 'meteor_fire', atk: 22, repeatHits: 5, secStunBeats: 1,
+      role: 'Lightning Cage', fx: 'meteor_fire', atk: 22, repeatHits: 5, baseRepeatHits: 5, secStunBeats: 1,
       desc: 'Once/fight: Strikes 5 TIMES for 22 DMG (110 DMG) & Stuns Enemy for 1 beat!',
     },
   };
@@ -550,11 +550,21 @@ window.CombatEngine = (function () {
       if (r.growBlkPerUse) { r.growBlkPerUse += 1; buffed = true; }
       if (r.growDoomPerUse) { r.growDoomPerUse += 1; buffed = true; }
       if (r.growHealPerUse) { r.growHealPerUse += 1; buffed = true; }
+      if (r.secTripleDoom) { r.secTripleDoom += 2; buffed = true; }
+      if (r.secLeechAura) { r.secLeechAura += 2; buffed = true; }
+      if (r.secDoomBurstMul) { r.secDoomBurstMul += 1; buffed = true; }
+      if (r.secStealBlockMul) { r.secStealBlockMul += 1; buffed = true; }
+      if (r.secConsumeBlockMul) { r.secConsumeBlockMul += 1; buffed = true; }
+      if (r.secMissingHpMul) { r.secMissingHpMul += 1; buffed = true; }
+      if (r.secLifestealPct) { r.secLifestealPct += 10; buffed = true; }
+      if (r.secMaxHpCutPct) { r.secMaxHpCutPct = Math.min(85, r.secMaxHpCutPct + 5); buffed = true; }
+      if (r.secCounterEnemyMul) { r.secCounterEnemyMul += 1; buffed = true; }
       if (!buffed) {
         if (t === 'A') r.atk = (r.atk || 0) + 2;
         else if (t === 'B') r.blk = (r.blk || 0) + 2;
         else if (t === 'C') r.doom = (r.doom || 0) + 1;
         else if (t === 'D') r.heal = (r.heal || 0) + 1;
+        else if (r.isSecret || isSecretType(t)) { r.atk = (r.atk || 0) + 4; r.blk = (r.blk || 0) + 4; }
       }
     }
     if (mutateName) {
@@ -568,7 +578,6 @@ window.CombatEngine = (function () {
 
   function getEffectiveRune(rune, slotType, slotBuffs) {
     if (!rune) return null;
-    if (rune.isSecret || isSecretType(slotType)) return rune;
     const sb = slotBuffs && slotBuffs[slotType];
     if (!sb || (!sb.hone && !sb.replay)) return rune;
     const eff = { ...rune, _raw: rune };
@@ -1681,10 +1690,15 @@ window.CombatEngine = (function () {
     const MAX_RUNE_PLAYS_PER_COMBAT = 3;
     const MAX_SECRET_PLAYS_PER_COMBAT = 1;
 
-    const extraBeats = secretTypes.reduce(
-      (sum, k) => sum + ((state.secretRunes[k] && state.secretRunes[k].grantsExtraBeats) || 0),
+    const extraBeats = Math.min(10, secretTypes.reduce(
+      (sum, k) => {
+        const eff = getDisplayRune(k);
+        if (!eff || !eff.grantsExtraBeats) return sum;
+        const trig = Math.max(1, Math.floor((eff.repeatHits || 1) / (eff.baseRepeatHits || 1)));
+        return sum + eff.grantsExtraBeats * trig;
+      },
       0
-    );
+    ));
     const totalBeats = 5 + extraBeats;
     const enemyMoves = enemy.moves.slice(0, 5);
     while (enemyMoves.length < totalBeats) {
@@ -2340,6 +2354,7 @@ window.CombatEngine = (function () {
         let pDoubleDoom = 0;
         let pLifestealPct = 0;
         let pDetonateDoom = 1;
+        let secDoomTicks = 0;
         let pFullHeal = false;
         let pConsumeBlockMul = 0;
         let pCounterEnemyMul = 0;
@@ -2443,108 +2458,119 @@ window.CombatEngine = (function () {
             }
             snap.usedSecrets[slotKey] = true;
             secretTriggeredThisBeat = true;
-            if (rObj.secDoubleBefore) {
-              let echoed = 0;
-              for (let prev = 0; prev < i; prev++) {
-                const pmKey = sequence[prev];
-                const pmRune = battleRunes[pmKey];
-                if (pmRune) {
-                  collectRuneContribution(pmRune, pmKey, getRuneTypes(pmRune).includes('D') && !snap.transformedD, true);
-                  echoed += 1;
+            const secTriggers = Math.max(1, Math.floor((rObj.repeatHits || 1) / (rObj.baseRepeatHits || 1)));
+            const baseSelfDoom = snap.pDoom;
+            const baseStolenBlk = snap.eBlock;
+            for (let st = 0; st < secTriggers; st++) {
+              if (rObj.secDoubleBefore) {
+                let echoed = 0;
+                for (let prev = 0; prev < i; prev++) {
+                  const pmKey = sequence[prev];
+                  const pmRune = battleRunes[pmKey];
+                  if (pmRune) {
+                    collectRuneContribution(pmRune, pmKey, getRuneTypes(pmRune).includes('D') && !snap.transformedD, true);
+                    echoed += 1;
+                  }
+                  const psKey = subAssignments[prev];
+                  const psRune = psKey ? battleRunes[psKey] : null;
+                  if (psRune && psKey !== pmKey) {
+                    collectRuneContribution(psRune, psKey, getRuneTypes(psRune).includes('D') && !snap.transformedD, true);
+                  }
                 }
-                const psKey = subAssignments[prev];
-                const psRune = psKey ? battleRunes[psKey] : null;
-                if (psRune && psKey !== pmKey) {
-                  collectRuneContribution(psRune, psKey, getRuneTypes(psRune).includes('D') && !snap.transformedD, true);
+                if (st === 0) {
+                  snap.logs.push({
+                    text: echoed > 0
+                      ? `✦ [${rObj.name}] doubled ${echoed} prior beat(s)${secTriggers > 1 ? ` ×${secTriggers}` : ''}!`
+                      : `✦ [${rObj.name}] shines (no prior beats to double).`,
+                    cls: 'good',
+                  });
                 }
               }
-              snap.logs.push({
-                text: echoed > 0 ? `✦ [Opal] doubled ${echoed} prior beat(s)!` : `✦ [Opal] shines (no prior beats to double).`,
-                cls: 'good',
-              });
-            }
-            if (rObj.secEchoFirstLast) {
-              const b1k = sequence[0];
-              const b5k = sequence[Math.min(4, totalBeats - 1)];
-              if (battleRunes[b1k]) collectRuneContribution(battleRunes[b1k], b1k, false, true);
-              if (battleRunes[b5k]) collectRuneContribution(battleRunes[b5k], b5k, false, true);
-              snap.logs.push({ text: `✦ [Labradorite] echoed Beat 1 & Beat 5!`, cls: 'good' });
-            }
-            if (rObj.secAllFourSlots) {
-              ['A', 'B', 'C', 'D'].forEach((k) => {
-                if (battleRunes[k]) collectRuneContribution(battleRunes[k], k, k === 'D' && !snap.transformedD, true);
-              });
-              snap.logs.push({ text: `✦ [Spectrolite] unleashed all 4 elemental slots!`, cls: 'good' });
-            }
-            if (rObj.secMidFightHone) {
-              ['A', 'B'].forEach((k) => {
-                if (state.runes[k]) {
-                  applyHoneToRuneObject(state.runes[k], 1, k, true);
-                  const eff = getEffectiveRune(state.runes[k], k, state.slotBuffs);
-                  if (eff) battleRunes[k] = { ...eff, _raw: state.runes[k] };
-                }
-              });
-              snap.logs.push({ text: `✦ [Orichalcum] permanently +1 Honed your Ruby & Sapphire!`, cls: 'good' });
-            }
-            if (rObj.secEqualEnemyHp) {
-              pAtk += Math.max(0, snap.eHp);
-              snap.logs.push({ text: `✦ [Chrome] strikes for ${snap.eHp} (Enemy HP)!`, cls: 'good' });
-            }
-            if (rObj.secMaxHpCutPct && snap.eHp > 0) {
-              const cut = Math.max(1, Math.ceil((snap.eHp * rObj.secMaxHpCutPct) / 100));
-              snap.eHp = Math.max(0, snap.eHp - cut);
-              snap.logs.push({ text: `✦ [Tektite] sliced ${cut} true HP!`, cls: 'good' });
-            }
-            if (rObj.secMissingHpMul) {
-              const lost = Math.max(0, snap.pMaxHp - snap.pHp);
-              pAtk += lost * rObj.secMissingHpMul;
-            }
-            if (rObj.secLifestealPct) pLifestealPct = Math.max(pLifestealPct, rObj.secLifestealPct);
-            if (rObj.secFullHeal) pFullHeal = true;
-            if (rObj.secDetonateDoom) pDetonateDoom = Math.max(pDetonateDoom, rObj.secDetonateDoom);
-            if (rObj.secConsumeBlockMul) pConsumeBlockMul = Math.max(pConsumeBlockMul, rObj.secConsumeBlockMul);
-            if (rObj.secCounterEnemyMul) pCounterEnemyMul = Math.max(pCounterEnemyMul, rObj.secCounterEnemyMul);
-            if (rObj.secDoomBurstMul) pDoomBurstMul = Math.max(pDoomBurstMul, rObj.secDoomBurstMul);
-            if (rObj.secStealBlockMul) {
-              const stolen = snap.eBlock;
-              snap.eBlock = 0;
-              pBlk += stolen;
-              pAtk += stolen * rObj.secStealBlockMul;
-              snap.logs.push({ text: `✦ [Bismuth] stole ${stolen} Enemy Block (${stolen * rObj.secStealBlockMul} DMG)!`, cls: 'good' });
-            }
-            if (rObj.secSelfDoomToEnemyMul) {
-              const converted = snap.pDoom * rObj.secSelfDoomToEnemyMul;
-              snap.pDoom = 0;
-              pDoom += converted;
-              snap.logs.push({ text: `✦ [Charoite] inverted Self-Doom into +${converted} Enemy Doom!`, cls: 'good' });
-            }
-            if (rObj.secShatterBlock) {
-              snap.eBlock = 0;
-              snap.logs.push({ text: `✦ [${rObj.name}] shattered Enemy Block to 0!`, cls: 'good' });
-            }
-            if (rObj.secTripleDoom) {
-              const doomGain = Math.max(rObj.secTripleDoom, snap.eDoom * 2);
-              pDoom += doomGain;
-            }
-            if (rObj.secStunBeats) {
-              snap.enemyStunnedBeats += rObj.secStunBeats;
-              snap.logs.push({ text: `✦ [${rObj.name}] stunned ${enemy.name} for ${rObj.secStunBeats} beat(s)!`, cls: 'good' });
-            }
-            if (rObj.secInvulnBeats) {
-              snap.playerInvulnBeats += rObj.secInvulnBeats;
-              snap.logs.push({ text: `✦ [Kyanite] grants ${rObj.secInvulnBeats} beats of Invulnerability!`, cls: 'good' });
-            }
-            if (rObj.secSilenceTraits) {
-              snap.traitsSilenced = true;
-              snap.logs.push({ text: `✦ [Shungite] silenced all ${enemy.name} traits!`, cls: 'good' });
-            }
-            if (rObj.secHalveDamage) {
-              snap.playerDamageHalved = true;
-              snap.logs.push({ text: `✦ [Selenite] halves incoming attack DMG this fight!`, cls: 'good' });
-            }
-            if (rObj.secLeechAura) {
-              snap.leechAura += rObj.secLeechAura;
-              snap.logs.push({ text: `✦ [Sugilite] awakens a +${rObj.secLeechAura} beat leech aura!`, cls: 'good' });
+              if (rObj.secEchoFirstLast) {
+                const b1k = sequence[0];
+                const b5k = sequence[Math.min(4, totalBeats - 1)];
+                if (battleRunes[b1k]) collectRuneContribution(battleRunes[b1k], b1k, false, true);
+                if (battleRunes[b5k]) collectRuneContribution(battleRunes[b5k], b5k, false, true);
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] echoed Beat 1 & Beat 5${secTriggers > 1 ? ` ×${secTriggers}` : ''}!`, cls: 'good' });
+              }
+              if (rObj.secAllFourSlots) {
+                ['A', 'B', 'C', 'D'].forEach((k) => {
+                  if (battleRunes[k]) collectRuneContribution(battleRunes[k], k, k === 'D' && !snap.transformedD, true);
+                });
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] unleashed all 4 elemental slots${secTriggers > 1 ? ` ×${secTriggers}` : ''}!`, cls: 'good' });
+              }
+              if (rObj.secMidFightHone) {
+                ['A', 'B'].forEach((k) => {
+                  if (state.runes[k]) {
+                    applyHoneToRuneObject(state.runes[k], 1, k, true);
+                    const eff = getEffectiveRune(state.runes[k], k, state.slotBuffs);
+                    if (eff) battleRunes[k] = { ...eff, _raw: state.runes[k] };
+                  }
+                });
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] permanently +${secTriggers} Honed your Ruby & Sapphire!`, cls: 'good' });
+              }
+              if (rObj.secEqualEnemyHp) {
+                pAtk += Math.max(0, snap.eHp);
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] strikes for ${snap.eHp} (Enemy HP)${secTriggers > 1 ? ` ×${secTriggers}` : ''}!`, cls: 'good' });
+              }
+              if (rObj.secMaxHpCutPct && snap.eHp > 0) {
+                const cut = Math.max(1, Math.ceil((snap.eHp * rObj.secMaxHpCutPct) / 100));
+                snap.eHp = Math.max(0, snap.eHp - cut);
+                snap.logs.push({ text: `✦ [${rObj.name}] sliced ${cut} true HP!`, cls: 'good' });
+              }
+              if (rObj.secMissingHpMul) {
+                const lost = Math.max(0, snap.pMaxHp - snap.pHp);
+                pAtk += lost * rObj.secMissingHpMul;
+              }
+              if (rObj.secLifestealPct) pLifestealPct += rObj.secLifestealPct;
+              if (rObj.secFullHeal) pFullHeal = true;
+              if (rObj.secDetonateDoom) {
+                secDoomTicks += rObj.secDetonateDoom;
+                pDetonateDoom = secDoomTicks;
+              }
+              if (rObj.secConsumeBlockMul) pConsumeBlockMul += rObj.secConsumeBlockMul;
+              if (rObj.secCounterEnemyMul) pCounterEnemyMul += rObj.secCounterEnemyMul;
+              if (rObj.secDoomBurstMul) pDoomBurstMul += rObj.secDoomBurstMul;
+              if (rObj.secStealBlockMul) {
+                snap.eBlock = 0;
+                pBlk += baseStolenBlk;
+                pAtk += baseStolenBlk * rObj.secStealBlockMul;
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] stole ${baseStolenBlk} Enemy Block (${baseStolenBlk * rObj.secStealBlockMul} DMG${secTriggers > 1 ? ` ×${secTriggers}` : ''})!`, cls: 'good' });
+              }
+              if (rObj.secSelfDoomToEnemyMul) {
+                const converted = baseSelfDoom * rObj.secSelfDoomToEnemyMul;
+                snap.pDoom = 0;
+                pDoom += converted;
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] inverted Self-Doom into +${converted * secTriggers} Enemy Doom!`, cls: 'good' });
+              }
+              if (rObj.secShatterBlock) {
+                snap.eBlock = 0;
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] shattered Enemy Block to 0!`, cls: 'good' });
+              }
+              if (rObj.secTripleDoom) {
+                const doomGain = Math.max(rObj.secTripleDoom, (snap.eDoom + pDoom) * 2);
+                pDoom += doomGain;
+              }
+              if (rObj.secStunBeats) {
+                snap.enemyStunnedBeats += rObj.secStunBeats;
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] stunned ${enemy.name} for ${rObj.secStunBeats * secTriggers} beat(s)!`, cls: 'good' });
+              }
+              if (rObj.secInvulnBeats) {
+                snap.playerInvulnBeats += rObj.secInvulnBeats;
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] grants ${rObj.secInvulnBeats * secTriggers} beats of Invulnerability!`, cls: 'good' });
+              }
+              if (rObj.secSilenceTraits) {
+                snap.traitsSilenced = true;
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] silenced all ${enemy.name} traits!`, cls: 'good' });
+              }
+              if (rObj.secHalveDamage) {
+                snap.playerDamageHalved = true;
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] halves incoming attack DMG this fight!`, cls: 'good' });
+              }
+              if (rObj.secLeechAura) {
+                snap.leechAura += rObj.secLeechAura;
+                if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] awakens a +${rObj.secLeechAura * secTriggers} beat leech aura!`, cls: 'good' });
+              }
             }
           }
           collectRuneContribution(rObj, slotKey, allowBoonCap, false);

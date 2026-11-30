@@ -428,8 +428,21 @@
     return buffs[slotType];
   }
 
+  function getCombatRuneByKey(key) {
+    if (!key) return null;
+    if (CombatEngine.isSecretType(key)) return (state.secretRunes && state.secretRunes[key]) || null;
+    return state.runes[key] || null;
+  }
+
+  function getActiveCombatSlotKeys() {
+    const base = ['A', 'B', 'C', 'D'].filter((t) => Boolean(state && state.runes && state.runes[t]));
+    const sec = CombatEngine.SECRET_KEYS.filter((k) => Boolean(state && state.secretRunes && state.secretRunes[k]));
+    return [...base, ...sec];
+  }
+
   function buffRandomSlot(kind, amount = 1) {
-    const t = pickRandom(['A', 'B', 'C', 'D']);
+    const ownedSecrets = CombatEngine.SECRET_KEYS.filter((k) => Boolean(state && state.secretRunes && state.secretRunes[k]));
+    const t = pickRandom(['A', 'B', 'C', 'D', ...ownedSecrets]);
     applySlotBuff(t, kind, amount);
     return t;
   }
@@ -529,7 +542,7 @@
   }
 
   function enchantRandomEquipped(mult = 2) {
-    const pool = ['A', 'B', 'C', 'D'].map((t) => state.runes[t]).filter(Boolean);
+    const pool = getActiveCombatSlotKeys().map(getCombatRuneByKey).filter(Boolean);
     if (!pool.length) return null;
     const chosen = pickRandom(pool);
     chosen.repeatHits = (chosen.repeatHits || 1) * mult;
@@ -563,11 +576,13 @@
       return pickRandom(['A', 'B', 'C', 'D'].filter((x) => x !== ex));
     }
 
+    const ownedSecretKeysList = CombatEngine.SECRET_KEYS.filter((k) => Boolean(state && state.secretRunes && state.secretRunes[k]));
+    const allOwnedUpgradeSlots = ['A', 'B', 'C', 'D', ...ownedSecretKeysList];
     const gemType = rollWeightedType();
     const rareGemType = pickTypeExcluding(gemType);
-    const polishType = pickTypeExcluding(gemType);
-    const slotBuffType = pickRandom(['A', 'B', 'C', 'D']);
-    const slotReplayType = pickTypeExcluding(slotBuffType);
+    const polishType = pickRandom(allOwnedUpgradeSlots.filter((x) => x !== gemType));
+    const slotBuffType = pickRandom(allOwnedUpgradeSlots);
+    const slotReplayType = pickRandom(allOwnedUpgradeSlots.filter((x) => x !== slotBuffType));
     const shopUsedNames = new Set();
     const gemRune = pickUnownedRune(gemType, targetRarity, shopUsedNames);
     if (gemRune) shopUsedNames.add(gemRune.name);
@@ -595,8 +610,8 @@
       { id: 'charm', weight: 12, name: "Haggler's Charm", color: '#5eead4', sprite: 'item_tonic', baseCost: 8, sub: 'Tiny Relic', desc: 'Gain +2 Max HP & Heal +4 HP.' },
       { id: 'tonic', weight: 10, name: 'Vitality Tonic', color: '#bbf7d0', sprite: 'item_tonic', baseCost: 14 + fBonus, sub: 'Boon Elixir', desc: 'Permanently gain +4 Max HP & Heal +4 HP.' },
       { id: 'twin_polish', weight: 7, name: 'Twin Whetstone', color: '#facc15', sprite: 'item_polish', baseCost: 17, sub: 'Rune Hone (2 Cards)', desc: 'Permanently hones ALL stats on TWO random equipped runes.' },
-      { id: 'whetstone_box', weight: 4.5 + fb * 0.5, name: 'Master Polish Kit', color: '#fbbf24', sprite: 'item_polish', baseCost: 24 + fBonus, sub: 'Guild Craft', desc: 'Permanently +1 Hones ALL FOUR of your equipped stones (Ruby, Sapphire, Onyx, Emerald)!' },
-      { id: 'slot_master', weight: 2.5 + fb * 0.4, name: 'Universal Socket Charm', color: '#facc15', sprite: 'item_polish', baseCost: 34 + fBonus, sub: 'Omni Slot Buff', desc: 'Permanently grants +1 Hone to ALL FOUR Slots (Ruby, Sapphire, Onyx, Emerald) forever!' },
+      { id: 'whetstone_box', weight: 4.5 + fb * 0.5, name: 'Master Polish Kit', color: '#fbbf24', sprite: 'item_polish', baseCost: 24 + fBonus, sub: 'Guild Craft', desc: 'Permanently +1 Hones ALL of your equipped stones (including Secrets)!' },
+      { id: 'slot_master', weight: 2.5 + fb * 0.4, name: 'Universal Socket Charm', color: '#facc15', sprite: 'item_polish', baseCost: 34 + fBonus, sub: 'Omni Slot Buff', desc: 'Permanently grants +1 Hone to ALL of your active Slots forever!' },
       { id: 'chrono_hourglass', weight: 5, name: 'Chronos Hourglass', color: '#fbbf24', sprite: 'item_beaker', baseCost: 16 + fBonus, sub: 'Sub-Slot Catalyst', desc: 'Grants +SLOT permanently to a random equipped stone without one (or +2 Hone to a Slot)!' },
       { id: 'crucible', weight: 6, name: 'Pocket Crucible', color: '#c084fc', sprite: 'item_beaker', baseCost: 9, sub: 'Lab Catalyst', desc: 'Finishes active Researcher study, or hones a rune!' },
       { id: 'satchel', weight: 6, name: 'Gilded Satchel', color: '#fde047', sprite: 'item_bag', baseCost: 13, sub: 'Passive Income', desc: 'Earn +1 bonus Coin after every fight for the rest of the run!' },
@@ -1366,12 +1381,20 @@
       .filter((k) => state.secretRunes && state.secretRunes[k])
       .map((k) => {
         const sr = state.secretRunes[k];
+        const eff = CombatEngine.getEffectiveRune(sr, k, buffs);
+        const sb = buffs[k] || {};
         const meta = CombatEngine.getGemMeta(k);
+        const cardMult = (sr.repeatHits || 1) > 1 ? `×${sr.repeatHits}` : '';
+        const slotTag = (sb.hone || sb.replay)
+          ? `${sb.hone ? `+${sb.hone}H` : ''}${sb.replay ? `⚡×${Math.pow(2, sb.replay)}` : ''}`
+          : '';
+        const extraTag = [cardMult, slotTag].filter(Boolean).join('');
         return `
-          <div class="rune-chip" data-open-lib="SECRET" ${CombatEngine.runeTipAttrs(sr)}>
-            ${CombatEngine.renderRuneGemImg(sr)}
+          <div class="rune-chip" data-open-lib="SECRET" ${CombatEngine.runeTipAttrs(eff)}>
+            ${CombatEngine.renderRuneGemImg(eff)}
             <span style="color:${meta.color}">${sr.name}</span>
             <span class="rarity-code" style="color:#fbbf24">SEC</span>
+            ${extraTag ? `<span class="rarity-code" style="color:#facc15">${extraTag}</span>` : ''}
           </div>
         `;
       })
@@ -1521,13 +1544,15 @@
             <div class="lib-stone-scatter">
               ${secretList
                 .map((sr) => {
-                  const sm = CombatEngine.getGemMeta(sr.secretKey || sr.type);
+                  const sk = sr.secretKey || sr.type;
+                  const sm = CombatEngine.getGemMeta(sk);
+                  const eff = CombatEngine.getEffectiveRune(sr, sk, buffs);
                   return `
-                    <div class="stone-specimen equipped" ${CombatEngine.runeTipAttrs(sr)}>
-                      ${CombatEngine.renderRuneGemImg(sr)}
+                    <div class="stone-specimen equipped" ${CombatEngine.runeTipAttrs(eff)}>
+                      ${CombatEngine.renderRuneGemImg(eff)}
                       <span class="stone-title" style="color:${sm.color}">${sr.name}</span>
                       <span class="stone-rarity" style="color:#fbbf24">Secret (1/Fight)</span>
-                      <span class="stone-effect">${CombatEngine.renderPlayerRuneSymbols(sr)}</span>
+                      <span class="stone-effect">${CombatEngine.renderPlayerRuneSymbols(eff)}</span>
                     </div>
                   `;
                 })
@@ -2519,11 +2544,11 @@
     }
 
     function polishRandomEquipped() {
-      const active = ['A', 'B', 'C', 'D'].filter((t) => state.runes[t]);
+      const active = getActiveCombatSlotKeys();
       if (!active.length) return null;
       const t = pickRandom(active);
       applyPolishToRune(t);
-      return state.runes[t];
+      return getCombatRuneByKey(t);
     }
 
     const arbiterSprite = entity.sprite || 'wanderer';
@@ -2892,7 +2917,7 @@
   }
 
   function applyPolishToRune(type) {
-    const r = state.runes[type];
+    const r = getCombatRuneByKey(type);
     if (!r) return;
     applyPolishToRuneObject(r, 1, type);
   }
@@ -2943,7 +2968,7 @@
          <div class="shop-counter">
            ${items
              .map((item, idx) => {
-               const polishUnavailable = item.id === 'polish' && !state.runes[item.polishType];
+               const polishUnavailable = item.id === 'polish' && !getCombatRuneByKey(item.polishType);
                const vialFull = (item.id === 'vial' || item.id === 'bandage' || item.id === 'ration') && state.hp >= state.maxHp;
                const cantAfford = !item.isFree && state.gold < item.cost;
                const disabled = item.sold || polishUnavailable || vialFull || cantAfford;
@@ -2984,7 +3009,7 @@
           if (!item || item.sold) return;
           if (!item.isFree && state.gold < item.cost) return;
           if ((item.id === 'vial' || item.id === 'bandage' || item.id === 'ration') && state.hp >= state.maxHp) return;
-          if (item.id === 'polish' && !state.runes[item.polishType]) return;
+          if (item.id === 'polish' && !getCombatRuneByKey(item.polishType)) return;
 
           if (!item.isFree) spendGold(item.cost);
           item.sold = true;
@@ -3039,22 +3064,24 @@
             state.hp = Math.min(state.maxHp, state.hp + 4);
             GameAudio.heal();
           } else if (item.id === 'twin_polish') {
-            const active = ['A', 'B', 'C', 'D'].filter((t) => state.runes[t]);
+            const active = getActiveCombatSlotKeys();
             if (active.length) applyPolishToRune(pickRandom(active));
             if (active.length) applyPolishToRune(pickRandom(active));
             GameAudio.victory();
           } else if (item.id === 'whetstone_box') {
-            ['A', 'B', 'C', 'D'].forEach((t) => {
-              if (state.runes[t]) applyPolishToRune(t);
-            });
+            getActiveCombatSlotKeys().forEach((t) => applyPolishToRune(t));
             GameAudio.victory();
           } else if (item.id === 'slot_master') {
-            ['A', 'B', 'C', 'D'].forEach((t) => applySlotBuff(t, 'hone', 1));
+            const secOwned = CombatEngine.SECRET_KEYS.filter((k) => state.secretRunes && state.secretRunes[k]);
+            ['A', 'B', 'C', 'D', ...secOwned].forEach((t) => applySlotBuff(t, 'hone', 1));
             GameAudio.victory();
           } else if (item.id === 'chrono_hourglass') {
-            const noSlot = ['A', 'B', 'C', 'D'].filter((t) => state.runes[t] && !state.runes[t].extraSlot);
+            const noSlot = getActiveCombatSlotKeys().filter((t) => {
+              const r = getCombatRuneByKey(t);
+              return r && !r.extraSlot;
+            });
             if (noSlot.length > 0) {
-              const chosen = state.runes[pickRandom(noSlot)];
+              const chosen = getCombatRuneByKey(pickRandom(noSlot));
               chosen.extraSlot = true;
               chosen.desc = `${chosen.desc} + Sub-Slot`;
             } else {
@@ -3066,7 +3093,7 @@
               state.researchFightsDone = 1;
               state.researchReady = true;
             } else {
-              const active = ['A', 'B', 'C', 'D'].filter((t) => state.runes[t]);
+              const active = getActiveCombatSlotKeys();
               if (active.length) applyPolishToRune(pickRandom(active));
             }
             GameAudio.victory();
@@ -3130,7 +3157,7 @@
             GameAudio.victory();
           } else if (item.id === 'enchant_x2' || item.id === 'enchant_x3') {
             const mult = item.id === 'enchant_x3' ? 3 : 2;
-            const equippedSlots = ['A', 'B', 'C', 'D'].filter((t) => state.runes[t]);
+            const equippedSlots = getActiveCombatSlotKeys();
             if (equippedSlots.length > 0) {
               GameAudio.victory();
               updateHud();
@@ -3140,7 +3167,7 @@
                  <div class="loot-runes-row">
                    ${equippedSlots
                      .map((t) => {
-                       const r = state.runes[t];
+                       const r = getCombatRuneByKey(t);
                        const meta = CombatEngine.getGemMeta(t);
                        const curHits = r.repeatHits || 1;
                        const nextHits = curHits * mult;
@@ -3160,7 +3187,7 @@
                 (bPick) => {
                   bPick.querySelectorAll('[data-enchant-slot]').forEach((btn) => {
                     btn.onclick = () => {
-                      const chosen = state.runes[btn.dataset.enchantSlot];
+                      const chosen = getCombatRuneByKey(btn.dataset.enchantSlot);
                       if (chosen) {
                         chosen.repeatHits = (chosen.repeatHits || 1) * mult;
                         GameAudio.victory();
