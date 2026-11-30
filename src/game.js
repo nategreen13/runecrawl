@@ -283,6 +283,7 @@
       researchUsesThisFloor: 0,
       shopRefreshCount: 0,
       bonusFightGold: 0,
+      campRestMaxHp: 0,
       battlesFaced: 0,
       exitCinematic: null,
       shopStock: null,
@@ -589,6 +590,7 @@
       { id: 'twin_polish', weight: 7, name: 'Twin Whetstone', color: '#facc15', sprite: 'item_polish', baseCost: 17, sub: 'Rune Hone (2 Cards)', desc: 'Permanently hones ALL stats on TWO random equipped runes.' },
       { id: 'crucible', weight: 7, name: 'Pocket Crucible', color: '#c084fc', sprite: 'item_beaker', baseCost: 9, sub: 'Lab Catalyst', desc: 'Finishes active Researcher study, or hones a rune!' },
       { id: 'satchel', weight: 6, name: 'Gilded Satchel', color: '#fde047', sprite: 'item_bag', baseCost: 13, sub: 'Passive Income', desc: 'Earn +1 bonus Coin after every fight for the rest of the run!' },
+      { id: 'hearth_kettle', weight: 8, name: 'Hearth Kettle', color: '#4ade80', sprite: 'item_tonic', baseCost: 14 + fBonus, sub: 'Campfire Relic', desc: 'Whenever you Rest at a Campfire (even at full HP!), permanently gain +3 Max HP & +3 HP!' },
       { id: 'barter_seal', weight: 6, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 9, sub: 'Merchant Seal', desc: 'Refreshes your floor Researcher upgrade & Heal +6 HP.' },
       { id: 'heart_gold', weight: 4, name: 'Elixir of Titans', color: '#4ade80', sprite: 'item_tonic', baseCost: 19 + fBonus, sub: 'Rare Draught', desc: 'Gain +7 Max HP & Full Heal!' },
       { id: 'archmage', weight: 4, name: 'Ascension Draught', color: '#c084fc', sprite: 'item_beaker', baseCost: 21, sub: 'Rare Alchemy', desc: 'Upgrades a random equipped rune to the NEXT rarity tier!' },
@@ -1702,19 +1704,34 @@
     peekingMap = false;
     const larimarBonus = CombatEngine.getRelicCopies(state.superRelics, 'larimar') * Math.round(state.maxHp * 0.06);
     const healAmt = Math.round(state.maxHp * 0.5) + larimarBonus;
-    const cannotHeal = state.restUsed || state.hp >= state.maxHp;
+    const restMaxHpBonus = state.campRestMaxHp || 0;
+    const cannotRest = Boolean(state.restUsed);
+    const restLabel = state.restUsed
+      ? 'RESTED'
+      : state.hp >= state.maxHp
+      ? restMaxHpBonus > 0
+        ? `REST (+${restMaxHpBonus} MAX HP)`
+        : 'REST (FULL HP)'
+      : restMaxHpBonus > 0
+      ? `HEAL +${healAmt} · +${restMaxHpBonus} MAX`
+      : `HEAL +${healAmt}`;
     popup.innerHTML = `
-      <button class="pixel-btn primary" id="btn-rest" ${cannotHeal ? 'disabled' : ''}>
-        ${state.restUsed ? 'HEALED' : `HEAL +${healAmt}`}
+      <button class="pixel-btn primary" id="btn-rest" ${cannotRest ? 'disabled' : ''}>
+        ${restLabel}
       </button>
       <button class="pixel-btn" id="btn-leave-fire">LEAVE</button>
     `;
     popup.classList.remove('hidden');
     popup.querySelector('#btn-rest').onclick = () => {
       if (state.restUsed) return;
+      if (restMaxHpBonus > 0) {
+        state.maxHp += restMaxHpBonus;
+        state.hp += restMaxHpBonus;
+      }
       state.hp = Math.min(state.maxHp, state.hp + healAmt);
       state.restUsed = true;
       GameAudio.heal();
+      updateHud();
       closeModal();
     };
     popup.querySelector('#btn-leave-fire').onclick = () => {
@@ -3017,6 +3034,9 @@
           } else if (item.id === 'satchel') {
             state.bonusFightGold = (state.bonusFightGold || 0) + 1;
             GameAudio.coin();
+          } else if (item.id === 'hearth_kettle') {
+            state.campRestMaxHp = (state.campRestMaxHp || 0) + 3;
+            GameAudio.heal();
           } else if (item.id === 'barter_seal') {
             state.researchUsesThisFloor = 0;
             state.hp = Math.min(state.maxHp, state.hp + 6);
@@ -3323,8 +3343,8 @@
     return `<canvas id="lab-scene-canvas" class="scene-canvas" width="320" height="118"></canvas>`;
   }
 
-  function getSecretSacrificeSet(slotType) {
-    const picks = [];
+  function getSecretSacrificePools(slotType) {
+    const pools = [];
     for (let rar = 0; rar <= CombatEngine.MAX_STANDARD_RARITY; rar++) {
       const pool = state.library
         .filter((r) => !r.loaned && !r.isSecret && (r.rarityIdx || 0) === rar && CombatEngine.getRuneTypes(r).includes(slotType))
@@ -3333,12 +3353,18 @@
           const aEq = Object.values(state.runes || {}).some((eq) => eq && eq.uid === a.uid) ? 1 : 0;
           const bEq = Object.values(state.runes || {}).some((eq) => eq && eq.uid === b.uid) ? 1 : 0;
           if (aEq !== bEq) return aEq - bEq;
+          if ((a.repeatHits || 1) !== (b.repeatHits || 1)) return (a.repeatHits || 1) - (b.repeatHits || 1);
           return (a.honedCount || 0) - (b.honedCount || 0);
         });
       if (!pool.length) return null;
-      picks.push(pool[0]);
+      pools.push(pool);
     }
-    return picks;
+    return pools;
+  }
+
+  function getSecretSacrificeSet(slotType) {
+    const pools = getSecretSacrificePools(slotType);
+    return pools ? pools.map((p) => p[0]) : null;
   }
 
   function openResearcherModal() {
@@ -3348,7 +3374,7 @@
     const cost = 8;
     const ownedSecretKeys = new Set(Object.keys(state.secretRunes || {}));
     const remainingSecrets = CombatEngine.SECRET_KEYS.filter((k) => !ownedSecretKeys.has(k));
-    const secretEligible = remainingSecrets.length > 0 ? ['A', 'B', 'C', 'D'].filter((t) => getSecretSacrificeSet(t) !== null) : [];
+    const secretEligible = remainingSecrets.length > 0 ? ['A', 'B', 'C', 'D'].filter((t) => getSecretSacrificePools(t) !== null) : [];
 
     function renderSecretSectionHtml() {
       if (!secretEligible.length) return '';
@@ -3377,70 +3403,156 @@
       `;
     }
 
+    function executeSecretSynthesis(sac) {
+      if (!sac || sac.length !== 6 || state.gold < SECRET_COST) return;
+      spendGold(SECRET_COST);
+      const sacUids = new Set(sac.map((r) => r.uid));
+      state.library = state.library.filter((r) => !sacUids.has(r.uid));
+      ['A', 'B', 'C', 'D'].forEach((s) => {
+        if (state.runes[s] && sacUids.has(state.runes[s].uid)) {
+          state.runes[s] = null;
+          autoEquipFallback(s);
+        }
+      });
+      const secretOpts = CombatEngine.getSecretStoneOptions(new Set(Object.keys(state.secretRunes || {})), 2);
+      state.researcherVisited = true;
+      GameAudio.victory();
+      updateHud();
+
+      openSimpleModal(
+        'RUNE RESEARCHER // CHOOSE YOUR SECRET STONE!',
+        `<div class="scientist-lab-shell">
+           ${renderScientistHeader()}
+           <p style="margin:0;color:#fde68a;font-size:13px">"BY THE STARS! Six rarities fused into brand-new Secret Stone types — choose one to unlock (+1 combat rune option, 1/fight):"</p>
+           <div class="loot-stage">
+             <div class="loot-runes-row">
+               ${secretOpts
+                 .map((secret, idx) => {
+                   const sm = CombatEngine.getGemMeta(secret.secretKey || secret.type);
+                   return `
+                     <button class="loot-rune-inspect" data-pick-secret="${idx}" ${CombatEngine.runeTipAttrs(secret)}>
+                       <div class="loot-gem-halo">
+                         ${CombatEngine.renderRuneGemImg(secret, true)}
+                       </div>
+                       <div class="loot-rune-title-line">
+                         <strong style="color:${sm.color};font-size:17px">${secret.name}</strong>
+                         <span class="rarity-code" style="color:#fbbf24">SEC</span>
+                       </div>
+                       <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(secret)}</div>
+                       <span class="loot-rune-sub">${secret.desc}</span>
+                     </button>
+                   `;
+                 })
+                 .join('')}
+             </div>
+           </div>
+         </div>`,
+        (b2) => {
+          mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+          b2.querySelectorAll('[data-pick-secret]').forEach((cardBtn) => {
+            cardBtn.onclick = () => {
+              const chosen = secretOpts[Number(cardBtn.dataset.pickSecret)];
+              if (!chosen) return;
+              addRuneToLibrary(chosen, true);
+              GameAudio.victory();
+              updateHud();
+              closeModal();
+            };
+          });
+        },
+        { hideMap: true, hideClose: true }
+      );
+    }
+
+    function openSacrificeSelectModal(t) {
+      const pools = getSecretSacrificePools(t);
+      if (!pools || state.gold < SECRET_COST) return;
+      const meta = CombatEngine.getGemMeta(t);
+      const selectedUids = pools.map((p) => p[0].uid);
+
+      function renderSacrificeRows() {
+        return pools
+          .map((pool, rarIdx) => {
+            const rarName = CombatEngine.getRarityName(rarIdx);
+            const curUid = selectedUids[rarIdx];
+            return `
+              <div style="display:flex;flex-direction:column;gap:4px;padding:6px 8px;background:rgba(15,10,20,0.55);border:1px solid #3f2b22;border-radius:4px">
+                <div style="font-size:11px;font-weight:700;color:#cbd5e1">${rarName} (${pool.length} ${pool.length === 1 ? 'option' : 'options'})</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  ${pool
+                    .map((r) => {
+                      const isSel = r.uid === curUid;
+                      const isEq = Object.values(state.runes || {}).some((eq) => eq && eq.uid === r.uid);
+                      return `
+                        <button class="researcher-toggle rune-tip-target ${isSel ? 'selected' : ''}" data-sac-rar="${rarIdx}" data-sac-uid="${r.uid}" ${CombatEngine.runeTipAttrs(r)}>
+                          ${CombatEngine.renderRuneGemImg(r)}
+                          <span style="color:${meta.color}">${r.name}</span>
+                          ${(r.repeatHits || 1) >= 2 ? `<span style="color:#facc15;font-size:10px">⚡×${r.repeatHits}</span>` : ''}
+                          ${isEq ? `<span style="color:#38bdf8;font-size:10px">[EQ]</span>` : ''}
+                        </button>
+                      `;
+                    })
+                    .join('')}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      openSimpleModal(
+        `SELECT ${meta.gem.toUpperCase()} SACRIFICE SET (S → L)`,
+        `<div class="scientist-lab-shell">
+           ${renderScientistHeader()}
+           <p style="margin:0;color:#fde68a;font-size:12px">Choose <strong>which stone from each rarity</strong> to sacrifice for Secret Synthesis (safe unequipped/lowest runes pre-selected):</p>
+           <div id="sac-list-mount" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto">
+             ${renderSacrificeRows()}
+           </div>
+           <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:4px">
+             <button class="pixel-btn small" id="btn-sac-back">← BACK TO LAB</button>
+             <button class="pixel-btn gold small" id="btn-sac-confirm" ${state.gold < SECRET_COST ? 'disabled' : ''}>
+               SACRIFICE 6 RUNES &amp; FORGE ${CombatEngine.renderCoinSpan(SECRET_COST)}
+             </button>
+           </div>
+         </div>`,
+        (bPick) => {
+          mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+          const mount = bPick.querySelector('#sac-list-mount');
+          function bindPickRows() {
+            mount.querySelectorAll('[data-sac-uid]').forEach((btn) => {
+              btn.onclick = () => {
+                const rarIdx = Number(btn.dataset.sacRar);
+                selectedUids[rarIdx] = btn.dataset.sacUid;
+                mount.querySelectorAll(`[data-sac-rar="${rarIdx}"]`).forEach((x) => {
+                  x.classList.toggle('selected', x.dataset.sacUid === selectedUids[rarIdx]);
+                });
+                GameAudio.blip();
+              };
+            });
+          }
+          bindPickRows();
+          bPick.querySelector('#btn-sac-back').onclick = () => {
+            GameAudio.blip();
+            openResearcherModal();
+          };
+          bPick.querySelector('#btn-sac-confirm').onclick = () => {
+            const chosenSet = pools.map((p, idx) => p.find((r) => r.uid === selectedUids[idx])).filter(Boolean);
+            if (chosenSet.length !== 6 || state.gold < SECRET_COST) return;
+            executeSecretSynthesis(chosenSet);
+          };
+        },
+        { hideMap: true }
+      );
+    }
+
     function bindSecretButtons(containerEl) {
       containerEl.querySelectorAll('[data-forge-secret]').forEach((btn) => {
         btn.onclick = () => {
           if (btn.disabled) return;
           const t = btn.dataset.forgeSecret;
-          const sac = getSecretSacrificeSet(t);
-          if (!sac || state.gold < SECRET_COST) return;
-          spendGold(SECRET_COST);
-          const sacUids = new Set(sac.map((r) => r.uid));
-          state.library = state.library.filter((r) => !sacUids.has(r.uid));
-          ['A', 'B', 'C', 'D'].forEach((s) => {
-            if (state.runes[s] && sacUids.has(state.runes[s].uid)) {
-              state.runes[s] = null;
-              autoEquipFallback(s);
-            }
-          });
-          const secretOpts = CombatEngine.getSecretStoneOptions(new Set(Object.keys(state.secretRunes || {})), 2);
-          state.researcherVisited = true;
-          GameAudio.victory();
-          updateHud();
-
-          openSimpleModal(
-            'RUNE RESEARCHER // CHOOSE YOUR SECRET STONE!',
-            `<div class="scientist-lab-shell">
-               ${renderScientistHeader()}
-               <p style="margin:0;color:#fde68a;font-size:13px">"BY THE STARS! Six rarities fused into brand-new Secret Stone types — choose one to unlock (+1 combat rune option, 1/fight):"</p>
-               <div class="loot-stage">
-                 <div class="loot-runes-row">
-                   ${secretOpts
-                     .map((secret, idx) => {
-                       const sm = CombatEngine.getGemMeta(secret.secretKey || secret.type);
-                       return `
-                         <button class="loot-rune-inspect" data-pick-secret="${idx}" ${CombatEngine.runeTipAttrs(secret)}>
-                           <div class="loot-gem-halo">
-                             ${CombatEngine.renderRuneGemImg(secret, true)}
-                           </div>
-                           <div class="loot-rune-title-line">
-                             <strong style="color:${sm.color};font-size:17px">${secret.name}</strong>
-                             <span class="rarity-code" style="color:#fbbf24">SEC</span>
-                           </div>
-                           <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(secret)}</div>
-                           <span class="loot-rune-sub">${secret.desc}</span>
-                         </button>
-                       `;
-                     })
-                     .join('')}
-                 </div>
-               </div>
-             </div>`,
-            (b2) => {
-              mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
-              b2.querySelectorAll('[data-pick-secret]').forEach((cardBtn) => {
-                cardBtn.onclick = () => {
-                  const chosen = secretOpts[Number(cardBtn.dataset.pickSecret)];
-                  if (!chosen) return;
-                  addRuneToLibrary(chosen, true);
-                  GameAudio.victory();
-                  updateHud();
-                  closeModal();
-                };
-              });
-            },
-            { hideMap: true, hideClose: true }
-          );
+          if (!getSecretSacrificePools(t) || state.gold < SECRET_COST) return;
+          GameAudio.blip();
+          openSacrificeSelectModal(t);
         };
       });
     }
