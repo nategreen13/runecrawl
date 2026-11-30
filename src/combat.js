@@ -588,12 +588,12 @@ window.CombatEngine = (function () {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
 
-    const W = canvas.width;  // 320
+    const W = canvas.width;  // 500
     const H = canvas.height; // 128
 
     // Hero stands foreground-left (closer, larger); Enemy mid-right (further, slightly smaller)
-    const HERO_HOME = { x: 82, y: 100, scale: 2.25 };
-    const ENEMY_HOME = { x: 236, y: 74, scale: 1.85 };
+    const HERO_HOME = { x: 145, y: 102, scale: 2.25 };
+    const ENEMY_HOME = { x: 355, y: 74, scale: 1.85 };
 
     const anim = {
       hero: { x: 0, y: 0, jump: 0, rot: 0, flash: 0, aura: null, auraT: 0, ghosts: [] },
@@ -656,7 +656,7 @@ window.CombatEngine = (function () {
 
       // Enemy attack lunge if enemy attacked this beat
       if (eAtk > 0) {
-        anim.enemy.x = -24;
+        anim.enemy.x = -38;
         anim.enemy.y = 10;
         anim.enemy.jump = 6;
         if (dmgToPlayer > 0) {
@@ -676,7 +676,7 @@ window.CombatEngine = (function () {
         if (tier >= 4 || fx.startsWith('flip') || fx === 'meteor_fire') {
           const isIce = fx.includes('ice');
           anim.darkT = 0.34 * durScale;
-          anim.hero.x = 76;
+          anim.hero.x = 128;
           anim.hero.y = -14;
           anim.hero.jump = 30;
           anim.hero.rot = Math.PI * 2;
@@ -684,7 +684,7 @@ window.CombatEngine = (function () {
           // Afterimage ghosts along leap arc
           for (let g = 1; g <= 4; g++) {
             anim.hero.ghosts.push({
-              x: HERO_HOME.x + g * 20,
+              x: HERO_HOME.x + g * 34,
               y: HERO_HOME.y - Math.sin((g / 5) * Math.PI) * 28,
               color: isIce ? '#67e8f9' : '#fb923c',
               life: 0.28 * durScale,
@@ -702,7 +702,7 @@ window.CombatEngine = (function () {
           anim.enemy.x = 9;
         } else {
           // Starter - Rare: snappy forward step + crimson pixel slash arc
-          anim.hero.x = 34;
+          anim.hero.x = 56;
           anim.hero.y = -8;
           anim.hero.jump = 7;
           anim.vfx.push({
@@ -828,6 +828,341 @@ window.CombatEngine = (function () {
       }
     }
 
+    const ARENA_THEMES = {
+      slime: { sky: '#0a1912', wall: '#142e20', seam: '#0b1b13', trim: '#22543d', floor: ['#10261b', '#143022', '#173a29', '#1c4430'], grid: '#091810', accent: '#4ade80', prop: 'sewer' },
+      mite: { sky: '#1a0e0a', wall: '#321810', seam: '#1f0e09', trim: '#7c2d12', floor: ['#24130d', '#2b1610', '#331b13', '#3b2016'], grid: '#170a06', accent: '#fb923c', prop: 'rust_forge' },
+      rat: { sky: '#16110c', wall: '#2c2015', seam: '#1a120b', trim: '#5c3d22', floor: ['#1e160f', '#241b13', '#2c2117', '#34271b'], grid: '#120d08', accent: '#facc15', prop: 'cellar' },
+      bat: { sky: '#090d1f', wall: '#131b38', seam: '#0c1226', trim: '#1e3a8a', floor: ['#0f1429', '#131933', '#171f3d', '#1c264a'], grid: '#080b18', accent: '#38bdf8', prop: 'cave' },
+      skeleton: { sky: '#10141c', wall: '#202636', seam: '#141924', trim: '#475569', floor: ['#181d29', '#1e2433', '#242b3d', '#2b3347'], grid: '#0f131c', accent: '#93c5fd', prop: 'catacomb' },
+      hound: { sky: '#070b18', wall: '#0f182e', seam: '#0a1020', trim: '#334155', floor: ['#111a26', '#15202e', '#1a2738', '#1f2e42'], grid: '#0a1018', accent: '#e2e8f0', prop: 'graveyard' },
+      golem: { sky: '#0d1a14', wall: '#1b3024', seam: '#101f17', trim: '#365314', floor: ['#17291f', '#1d3327', '#233d2e', '#2a4736'], grid: '#0d1912', accent: '#86efac', prop: 'ruins' },
+      treant: { sky: '#09150d', wall: '#142919', seam: '#0b190f', trim: '#3f6212', floor: ['#132417', '#172e1c', '#1c3822', '#224229'], grid: '#0b160d', accent: '#a3e635', prop: 'briar_woods' },
+      goblin: { sky: '#19100b', wall: '#2e1d13', seam: '#1a1009', trim: '#78350f', floor: ['#24170f', '#2b1b12', '#332015', '#3c2619'], grid: '#160d08', accent: '#fb923c', prop: 'camp' },
+      imp: { sky: '#1c0907', wall: '#33110c', seam: '#1c0906', trim: '#991b1b', floor: ['#240e0b', '#2c110d', '#361510', '#401813'], grid: '#170705', accent: '#ef4444', prop: 'magma' },
+      mimic: { sky: '#191307', wall: '#2e220c', seam: '#1c1406', trim: '#a16207', floor: ['#29181c', '#331d22', '#3d2228', '#47282f'], grid: '#1b0e11', accent: '#facc15', prop: 'treasure' },
+      cultist: { sky: '#13081c', wall: '#241036', seam: '#150821', trim: '#6b21a8', floor: ['#1a0d26', '#211130', '#28153b', '#301947'], grid: '#10061a', accent: '#c084fc', prop: 'cult' },
+      mage: { sky: '#1a0a12', wall: '#2d1220', seam: '#1a0912', trim: '#881337', floor: ['#220f19', '#29121e', '#321625', '#3b1a2b'], grid: '#14080e', accent: '#f43f5e', prop: 'library' },
+      wraith: { sky: '#07151a', wall: '#0f2730', seam: '#08171c', trim: '#0f766e', floor: ['#0c1e24', '#10262e', '#14303a', '#193a47'], grid: '#061114', accent: '#2dd4bf', prop: 'spectral' },
+      elite: { sky: '#1d0a0a', wall: '#361313', seam: '#1c0808', trim: '#991b1b', floor: ['#261111', '#2e1515', '#381919', '#421e1e'], grid: '#170909', accent: '#f87171', prop: 'arena' },
+      juggernaut: { sky: '#151210', wall: '#29221d', seam: '#171310', trim: '#9a3412', floor: ['#1f1b19', '#26211e', '#2e2824', '#362f2b'], grid: '#120f0d', accent: '#fb923c', prop: 'furnace' },
+      executioner: { sky: '#0d1112', wall: '#1b2224', seam: '#0e1314', trim: '#3f6212', floor: ['#151a1c', '#1a2124', '#20282b', '#263033'], grid: '#0b0e10', accent: '#84cc16', prop: 'gallows' },
+      sentinel: { sky: '#091426', wall: '#122645', seam: '#0a162b', trim: '#0284c7', floor: ['#101e33', '#142640', '#192f4f', '#1e385e'], grid: '#08101c', accent: '#38bdf8', prop: 'storm' },
+      boss: { sky: '#180a16', wall: '#2c1328', seam: '#160814', trim: '#7e22ce', floor: ['#1e1121', '#251529', '#2d1a33', '#361f3d'], grid: '#110814', accent: '#facc15', prop: 'fortress' },
+      boss_lich: { sky: '#081320', wall: '#11253b', seam: '#091524', trim: '#b45309', floor: ['#0f1c2b', '#142436', '#192c42', '#1f364f'], grid: '#08101a', accent: '#38bdf8', prop: 'clockwork' },
+      boss_colossus: { sky: '#1c0f08', wall: '#331c10', seam: '#1a0d07', trim: '#b45309', floor: ['#241712', '#2b1c16', '#33211a', '#3c271f'], grid: '#140c09', accent: '#f59e0b', prop: 'obsidian' },
+      boss_vampire: { sky: '#18060c', wall: '#2e0d18', seam: '#18060c', trim: '#be123c', floor: ['#210a12', '#290d16', '#33101b', '#3d1321'], grid: '#120509', accent: '#fb7185', prop: 'cathedral' },
+      boss_hydra: { sky: '#061712', wall: '#0c2b22', seam: '#061a14', trim: '#15803d', floor: ['#092119', '#0c2b21', '#0f3629', '#134232'], grid: '#05140f', accent: '#4ade80', prop: 'swamp' },
+      boss_astral: { sky: '#09071f', wall: '#13103b', seam: '#0a0824', trim: '#6366f1', floor: ['#0f0d2b', '#141138', '#191547', '#1f1a57'], grid: '#07061a', accent: '#fde047', prop: 'cosmos' },
+      wanderer: { sky: '#070f16', wall: '#11212b', seam: '#09141a', trim: '#1e3a4c', floor: ['#0d1a21', '#11222b', '#152b36', '#1a3442'], grid: '#071015', accent: '#c084fc', prop: 'woods' },
+      wanderer_alt: { sky: '#0c081c', wall: '#1a1236', seam: '#0e0921', trim: '#581c87', floor: ['#120d26', '#171130', '#1d153d', '#241a4a'], grid: '#0a0717', accent: '#e879f9', prop: 'woods' },
+    };
+
+    function drawBrazier(bx, by, tF, flameCol = '#fb923c') {
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.14)';
+      ctx.beginPath();
+      ctx.arc(bx + 2, by + 2, 24 + (tF === 1 ? 3 : 0), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(bx - 2, by + 6, 8, 4);
+      ctx.fillStyle = flameCol;
+      ctx.fillRect(bx - 1, by + 1 - tF, 6, 5 + tF);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(bx, by + 2, 4, 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx + 1, by + 3, 2, 2);
+    }
+
+    function drawArenaBackdrop(theme, tF, clock) {
+      // 1. Custom Sky & Panoramic Back Wall
+      ctx.fillStyle = theme.sky;
+      ctx.fillRect(0, 0, W, 46);
+      ctx.fillStyle = theme.wall;
+      ctx.fillRect(0, 12, W, 32);
+      ctx.fillStyle = theme.seam;
+      for (let x = 0; x < W; x += 26) {
+        ctx.fillRect(x, 12, 1, 32);
+        ctx.fillRect(x + 13, 26, 1, 18);
+      }
+      ctx.fillRect(0, 26, W, 1);
+      ctx.fillStyle = theme.trim;
+      ctx.fillRect(0, 44, W, 2);
+
+      // 2. Thematic Side Scenery (Panoramic Left + Right Wings + Center Vista)
+      const p = theme.prop;
+      if (p === 'sewer') {
+        [38, 124, 376, 458].forEach((gx) => {
+          ctx.fillStyle = '#0f2419';
+          ctx.fillRect(gx - 8, 16, 16, 18);
+          ctx.fillStyle = '#334155';
+          for (let b = -6; b <= 6; b += 4) ctx.fillRect(gx + b, 17, 2, 16);
+          const drip = (Math.floor(clock / 180 + gx) % 14);
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(gx - 2, 34 + drip, 3, 4);
+          ctx.fillRect(gx - 8, 56, 18, 6);
+        });
+      } else if (p === 'rust_forge') {
+        [34, 96, 400, 462].forEach((fx) => {
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(fx - 10, 14, 20, 30);
+          ctx.fillStyle = '#ea580c';
+          ctx.fillRect(fx - 6, 22, 12, 16);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(fx - 4, 26, 8, 8);
+          ctx.fillStyle = '#7c2d12';
+          ctx.fillRect(fx - 12, 14, 24, 3);
+        });
+      } else if (p === 'cellar') {
+        [24, 52, 434, 462].forEach((bx) => {
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(bx, 22, 18, 22);
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(bx, 27, 18, 2);
+          ctx.fillRect(bx, 37, 18, 2);
+        });
+        ctx.fillStyle = '#09070e';
+        ctx.fillRect(232, 14, 36, 30);
+        ctx.fillStyle = '#1e1b2e';
+        ctx.fillRect(236, 18, 28, 26);
+      } else if (p === 'cave') {
+        for (let sx = 12; sx < W; sx += 34) {
+          const sh = 10 + ((sx * 7) % 14);
+          ctx.fillStyle = '#090d1f';
+          ctx.fillRect(sx, 0, 8, sh);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(sx + 2, 0, 4, sh + 4);
+        }
+        [44, 100, 396, 452].forEach((cx) => {
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(cx - 2, 34, 4, 10);
+          ctx.fillRect(cx + 3, 38, 3, 6);
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillRect(cx - 1, 35, 2, 4);
+        });
+      } else if (p === 'catacomb') {
+        [36, 98, 248, 400, 462].forEach((ax) => {
+          ctx.fillStyle = '#0f131c';
+          ctx.fillRect(ax - 10, 14, 20, 28);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(ax - 3, 28, 6, 5);
+          ctx.fillStyle = '#0f131c';
+          ctx.fillRect(ax - 2, 30, 1, 1);
+          ctx.fillRect(ax + 1, 30, 1, 1);
+        });
+        drawBrazier(68, 26, tF, '#38bdf8');
+        drawBrazier(430, 26, tF, '#38bdf8');
+      } else if (p === 'graveyard') {
+        ctx.fillStyle = '#070b18';
+        ctx.fillRect(0, 0, W, 46);
+        for (let sx = 16; sx < W; sx += 43) {
+          ctx.fillStyle = sx % 2 ? '#e2e8f0' : '#94a3b8';
+          ctx.fillRect(sx, (sx * 3) % 24 + 3, 1, 1);
+        }
+        // Crescent Moon
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(250, 16, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#070b18';
+        ctx.beginPath();
+        ctx.arc(254, 14, 9, 0, Math.PI * 2);
+        ctx.fill();
+        // Tombstones & Iron Fence
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, 38, W, 2);
+        for (let fx = 6; fx < W; fx += 14) ctx.fillRect(fx, 32, 2, 14);
+        [40, 88, 406, 456].forEach((tx) => {
+          ctx.fillStyle = '#64748b';
+          ctx.fillRect(tx - 6, 28, 12, 16);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(tx - 4, 31, 8, 2);
+        });
+      } else if (p === 'ruins' || p === 'briar_woods') {
+        ctx.fillStyle = p === 'briar_woods' ? '#09150d' : '#0d1a14';
+        ctx.fillRect(0, 0, W, 46);
+        const colTrunk = p === 'briar_woods' ? '#451a03' : '#334155';
+        const colLeaf = p === 'briar_woods' ? '#15803d' : '#166534';
+        [26, 74, 198, 298, 424, 472].forEach((px) => {
+          ctx.fillStyle = colTrunk;
+          ctx.fillRect(px - 5, 10, 10, 36);
+          ctx.fillStyle = colLeaf;
+          ctx.fillRect(px - 12, 2, 24, 14);
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(px - 1, 20, 2, 8);
+        });
+      } else if (p === 'camp') {
+        for (let sx = 4; sx < W; sx += 16) {
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(sx, 14, 8, 32);
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(sx + 2, 10, 4, 4);
+        }
+        [52, 444].forEach((bx) => {
+          ctx.fillStyle = '#991b1b';
+          ctx.fillRect(bx - 8, 16, 16, 22);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(bx - 2, 22, 4, 8);
+        });
+        drawBrazier(86, 28, tF);
+        drawBrazier(410, 28, tF);
+      } else if (p === 'magma' || p === 'obsidian') {
+        ctx.fillStyle = '#1c0907';
+        ctx.fillRect(0, 0, W, 46);
+        [44, 104, 396, 456].forEach((lx) => {
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(lx - 6, 8, 12, 38);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(lx - 2, 10 + (tF * 3), 4, 32);
+          ctx.fillStyle = '#ea580c';
+          ctx.fillRect(lx - 10, 44, 20, 4);
+        });
+      } else if (p === 'treasure') {
+        [46, 114, 386, 454].forEach((gx) => {
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(gx - 14, 34, 28, 12);
+          ctx.fillStyle = '#eab308';
+          ctx.fillRect(gx - 10, 28, 20, 6);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(gx - 5, 31, 3, 3);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(gx + 3, 35, 3, 3);
+        });
+        drawBrazier(78, 24, tF);
+        drawBrazier(418, 24, tF);
+      } else if (p === 'cult' || p === 'library') {
+        [34, 86, 412, 464].forEach((px) => {
+          if (p === 'library') {
+            ctx.fillStyle = '#451a03';
+            ctx.fillRect(px - 12, 10, 24, 36);
+            ['#ef4444', '#38bdf8', '#facc15', '#4ade80'].forEach((bc, bi) => {
+              ctx.fillStyle = bc;
+              ctx.fillRect(px - 10 + bi * 5, 14, 3, 9);
+              ctx.fillRect(px - 10 + bi * 5, 28, 3, 9);
+            });
+          } else {
+            ctx.fillStyle = '#581c87';
+            ctx.fillRect(px - 7, 14, 14, 24);
+            ctx.fillStyle = '#c084fc';
+            ctx.fillRect(px - 2, 20, 4, 10);
+          }
+        });
+        drawBrazier(60, 26, tF, p === 'library' ? '#f43f5e' : '#c084fc');
+        drawBrazier(436, 26, tF, p === 'library' ? '#f43f5e' : '#c084fc');
+      } else if (p === 'spectral') {
+        [52, 118, 382, 448].forEach((mx) => {
+          ctx.fillStyle = '#0f766e';
+          ctx.fillRect(mx - 10, 12, 20, 32);
+          ctx.fillStyle = '#134e4a';
+          ctx.fillRect(mx - 7, 15, 14, 26);
+          const wy = 24 + Math.round(Math.sin(clock / 400 + mx) * 4);
+          ctx.fillStyle = '#5eead4';
+          ctx.fillRect(mx - 2, wy, 4, 4);
+        });
+      } else if (p === 'storm') {
+        ctx.fillStyle = '#091426';
+        ctx.fillRect(0, 0, W, 46);
+        [54, 444].forEach((tx) => {
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(tx - 6, 12, 12, 34);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(tx - 8, 12, 16, 4);
+          ctx.fillRect(tx - 2, 6, 4, 6);
+        });
+        if (Math.floor(clock / 180) % 5 === 0) {
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(54, 10);
+          ctx.lineTo(140, 20);
+          ctx.lineTo(250, 12);
+          ctx.lineTo(444, 10);
+          ctx.stroke();
+        }
+      } else if (p === 'clockwork') {
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2;
+        [72, 250, 428].forEach((cx, ci) => {
+          const r = ci === 1 ? 18 : 13;
+          ctx.beginPath();
+          ctx.arc(cx, 24, r, 0, Math.PI * 2);
+          ctx.stroke();
+          const ang = (clock / (ci === 1 ? 900 : -650));
+          ctx.beginPath();
+          ctx.moveTo(cx, 24);
+          ctx.lineTo(cx + Math.cos(ang) * (r - 3), 24 + Math.sin(ang) * (r - 3));
+          ctx.stroke();
+        });
+      } else if (p === 'cathedral') {
+        ctx.fillStyle = '#9f1239';
+        ctx.beginPath();
+        ctx.arc(250, 18, 14, 0, Math.PI * 2);
+        ctx.fill();
+        [68, 432].forEach((wx) => {
+          ctx.fillStyle = '#4c0519';
+          ctx.fillRect(wx - 10, 10, 20, 34);
+          ctx.fillStyle = '#fb7185';
+          ctx.fillRect(wx - 6, 14, 12, 26);
+        });
+        drawBrazier(106, 26, tF, '#f43f5e');
+        drawBrazier(392, 26, tF, '#f43f5e');
+      } else if (p === 'swamp') {
+        ctx.fillStyle = '#061712';
+        ctx.fillRect(0, 0, W, 46);
+        [36, 98, 402, 464].forEach((px) => {
+          ctx.fillStyle = '#14532d';
+          ctx.fillRect(px - 6, 12, 12, 34);
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(px - 4, 24, 3, 6);
+        });
+      } else if (p === 'cosmos') {
+        ctx.fillStyle = '#09071f';
+        ctx.fillRect(0, 0, W, 46);
+        for (let sx = 12; sx < W; sx += 29) {
+          ctx.fillStyle = sx % 2 ? '#fde047' : '#a5b4fc';
+          ctx.fillRect(sx, (sx * 11) % 34 + 3, 2, 2);
+        }
+        ctx.strokeStyle = '#6366f1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(250, 24, 72, 14, -0.15, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // Default arena / furnace / gallows / fortress / woods twin braziers & arches
+        [44, 118, 382, 456].forEach((bx) => {
+          ctx.fillStyle = theme.seam;
+          ctx.fillRect(bx - 10, 14, 20, 30);
+        });
+        drawBrazier(78, 25, tF, theme.accent);
+        drawBrazier(420, 25, tF, theme.accent);
+      }
+
+      // 3. Panoramic 2.5D Perspective Floor (horizon y=46 -> foreground y=128)
+      const [c0, c1, c2, c3] = theme.floor;
+      const floorBands = [
+        [46, 56, c0],
+        [56, 70, c1],
+        [70, 90, c2],
+        [90, 128, c3],
+      ];
+      for (const [y0, y1, col] of floorBands) {
+        ctx.fillStyle = col;
+        ctx.fillRect(0, y0, W, y1 - y0);
+      }
+
+      const midX = Math.round(W / 2);
+      ctx.strokeStyle = theme.grid;
+      ctx.lineWidth = 1;
+      for (let i = -13; i <= 13; i++) {
+        ctx.beginPath();
+        ctx.moveTo(Math.round(midX + i * 18), 46);
+        ctx.lineTo(Math.round(midX + i * 58), 128);
+        ctx.stroke();
+      }
+      [54, 65, 80, 100].forEach((hy) => {
+        ctx.fillStyle = theme.grid;
+        ctx.fillRect(0, hy, W, 1);
+      });
+    }
+
     function drawFrame() {
       ctx.save();
       if (anim.shake > 0.2) {
@@ -836,61 +1171,9 @@ window.CombatEngine = (function () {
         ctx.translate(sx, sy);
       }
 
-      // 1. Back Wall & Atmospheric Sky
-      ctx.fillStyle = '#120e1c';
-      ctx.fillRect(0, 0, W, 46);
-      ctx.fillStyle = '#1d172c';
-      ctx.fillRect(0, 12, W, 32);
-      // Brick seams on back wall
-      ctx.fillStyle = '#141020';
-      for (let x = 0; x < W; x += 24) {
-        ctx.fillRect(x, 12, 1, 32);
-        ctx.fillRect(x + 12, 26, 1, 18);
-      }
-      ctx.fillRect(0, 26, W, 1);
-      ctx.fillStyle = '#2d2544';
-      ctx.fillRect(0, 44, W, 2);
-
-      // Flickering Pixel Torches on back wall
+      const theme = ARENA_THEMES[enemySpriteName] || ARENA_THEMES.boss;
       const tFrame = Math.floor(anim.idleClock / 140) % 3;
-      [68, 252].forEach((tx) => {
-        ctx.fillStyle = 'rgba(251, 146, 60, 0.14)';
-        ctx.beginPath();
-        ctx.arc(tx + 2, 24, 24 + (tFrame === 1 ? 3 : 0), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(tx + 1, 26, 2, 9);
-        ctx.fillStyle = tFrame === 0 ? '#fb923c' : '#facc15';
-        ctx.fillRect(tx, 21, 4, 5);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(tx + 1, 23, 2, 2);
-      });
-
-      // 2. 2.5D Perspective Stone Floor (horizon y=46 -> foreground y=128)
-      const floorBands = [
-        [46, 56, '#171324'],
-        [56, 70, '#1b1629'],
-        [70, 90, '#201a30'],
-        [90, 128, '#251e38'],
-      ];
-      for (const [y0, y1, col] of floorBands) {
-        ctx.fillStyle = col;
-        ctx.fillRect(0, y0, W, y1 - y0);
-      }
-
-      // Perspective radiating tile lines toward horizon vanishing point (160, 20)
-      ctx.strokeStyle = '#110d1b';
-      ctx.lineWidth = 1;
-      for (let i = -7; i <= 7; i++) {
-        ctx.beginPath();
-        ctx.moveTo(Math.round(160 + i * 16), 46);
-        ctx.lineTo(Math.round(160 + i * 54), 128);
-        ctx.stroke();
-      }
-      [54, 65, 80, 100].forEach((hy) => {
-        ctx.fillStyle = '#110d1b';
-        ctx.fillRect(0, hy, W, 1);
-      });
+      drawArenaBackdrop(theme, tFrame, anim.idleClock);
 
       // Optional dark flash during Ultra Rare / Legendary finishers
       if (anim.darkT > 0) {
@@ -1081,7 +1364,7 @@ window.CombatEngine = (function () {
     // Build static layout ONCE so #battle-canvas runs at 60fps uninterrupted
     bodyEl.innerHTML = `
       <div class="battle-stage-shell">
-        <canvas id="battle-canvas" width="320" height="128"></canvas>
+        <canvas id="battle-canvas" width="500" height="128"></canvas>
         <div class="battle-hud-strip">
           <div class="fighter-hud">
             <div class="fighter-title-row">

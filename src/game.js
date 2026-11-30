@@ -1014,6 +1014,33 @@
         radius: 14,
       },
     ];
+
+    // Rare hidden gold stash (~1 in 10 floors, 30-80 Coins) at a random open spot
+    if (Math.random() < 0.1) {
+      let gx = 180;
+      let gy = 148;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const tx = Math.round(38 + Math.random() * 392);
+        const ty = Math.round(44 + Math.random() * 202);
+        const nearPlayer = Math.hypot(tx - 44, ty - 146) < 46;
+        const nearEntity = state.entities.some((e) => Math.hypot(tx - e.x, ty - e.y) < 32);
+        if (!nearPlayer && !nearEntity) {
+          gx = tx;
+          gy = ty;
+          break;
+        }
+      }
+      state.entities.push({
+        id: 'gold_drop',
+        kind: 'gold_drop',
+        name: 'Glittering Gold Stash',
+        goldAmount: 30 + Math.floor(Math.random() * 51),
+        x: gx,
+        y: gy,
+        radius: 14,
+        collected: false,
+      });
+    }
   }
 
   function getRemainingEnemies() {
@@ -1312,10 +1339,28 @@
     };
   }
 
+  let goldToastTimer = 0;
+  let goldToastText = '';
+
+  function collectGoldDrop(entity) {
+    if (!entity || entity.kind !== 'gold_drop' || entity.collected) return;
+    entity.collected = true;
+    state.gold += entity.goldAmount;
+    GameAudio.coin();
+    goldToastTimer = 3.2;
+    goldToastText = `💰 Found Hidden Gold Stash! +${entity.goldAmount} Coins`;
+    updateHud();
+  }
+
   function interactWith(entity) {
     if (!entity || modalOpen) return;
     GameAudio.unlock();
     GameAudio.blip();
+
+    if (entity.kind === 'gold_drop') {
+      collectGoldDrop(entity);
+      return;
+    }
 
     if (entity.kind === 'campfire') {
       openCampfirePopup();
@@ -3134,7 +3179,7 @@
     let best = null;
     let bestDist = 28;
     for (const e of state.entities) {
-      if (e.kind === 'enemy' && e.defeated) continue;
+      if ((e.kind === 'enemy' && e.defeated) || (e.kind === 'gold_drop' && e.collected)) continue;
       const d = Math.hypot(e.x - state.player.x, e.y - state.player.y);
       if (d < bestDist) {
         bestDist = d;
@@ -3219,7 +3264,7 @@
     } else if (moveTarget) {
       if (pendingInteractId) {
         const targetEnt = state.entities.find((e) => e.id === pendingInteractId);
-        if (!targetEnt || (targetEnt.kind === 'enemy' && targetEnt.defeated)) {
+        if (!targetEnt || (targetEnt.kind === 'enemy' && targetEnt.defeated) || (targetEnt.kind === 'gold_drop' && targetEnt.collected)) {
           pendingInteractId = null;
           moveTarget = null;
         } else if (Math.hypot(targetEnt.x - p.x, targetEnt.y - p.y) <= 24) {
@@ -3261,6 +3306,13 @@
       }
     }
 
+    // Auto-collect hidden gold drop when walking directly over it
+    for (const e of state.entities) {
+      if (e.kind === 'gold_drop' && !e.collected && Math.hypot(e.x - p.x, e.y - p.y) <= 18) {
+        collectGoldDrop(e);
+      }
+    }
+
     // Campfire embers + proximity audio
     const fire = state.entities.find((e) => e.kind === 'campfire');
     if (fire) {
@@ -3269,7 +3321,10 @@
       GameAudio.updateFireProximity(prox);
 
       const statusEl = document.getElementById('fire-status');
-      if (prox > 0.65) statusEl.textContent = '🔥 Cozy Hearth Crackling';
+      if (goldToastTimer > 0) {
+        goldToastTimer = Math.max(0, goldToastTimer - dt);
+        statusEl.textContent = goldToastText;
+      } else if (prox > 0.65) statusEl.textContent = '🔥 Cozy Hearth Crackling';
       else if (prox > 0.25) statusEl.textContent = '🔥 Distant Fire Crackle';
       else statusEl.textContent = '🔥 Quiet Dungeon';
 
@@ -3313,6 +3368,8 @@
           ? 'Speak with Hooded Arbiter'
           : nearest.kind === 'quest'
           ? 'Inspect Quest Shrine'
+          : nearest.kind === 'gold_drop'
+          ? `Collect +${nearest.goldAmount} Coins`
           : state.bossDefeated
           ? 'Descend Stairs (Full Heal)'
           : 'Inspect Sealed Stairs';
@@ -3629,7 +3686,7 @@
     // Depth-sort entities + player by Y
     const drawList = [];
     for (const e of state.entities) {
-      if (e.kind === 'enemy' && e.defeated) continue;
+      if ((e.kind === 'enemy' && e.defeated) || (e.kind === 'gold_drop' && e.collected)) continue;
       drawList.push(e);
     }
     drawList.push({
@@ -3682,6 +3739,14 @@
       } else if (ent.kind === 'quest') {
         spriteName = 'quest_altar';
         frame = Math.floor(nowMs / 320) % 2;
+      } else if (ent.kind === 'gold_drop') {
+        spriteName = 'item_bag';
+        frame = 0;
+        const goldPulse = 8 + Math.sin(nowMs / 160) * 1.8;
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(ent.x, ent.y + 4, goldPulse, goldPulse * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       // Angry red rage aura under Extra Hard enemy
@@ -3787,17 +3852,19 @@
 
     const items = [];
     for (const ent of state.entities) {
-      if (ent.kind === 'gate' || (ent.kind === 'enemy' && ent.defeated)) continue;
+      if (ent.kind === 'gate' || (ent.kind === 'enemy' && ent.defeated) || (ent.kind === 'gold_drop' && ent.collected)) continue;
       const isEnemy = ent.kind === 'enemy';
-      if (isEnemy || ent.id === hoverEntityId || ent.kind === 'shop' || ent.kind === 'quest' || ent.kind === 'researcher' || (ent.kind === 'wanderer' && !ent.resolved)) {
+      if (isEnemy || ent.id === hoverEntityId || ent.kind === 'shop' || ent.kind === 'quest' || ent.kind === 'researcher' || ent.kind === 'gold_drop' || (ent.kind === 'wanderer' && !ent.resolved)) {
         const starStr = isEnemy && ent.stars ? '★'.repeat(ent.stars) : '';
         const showFullName = ent.id === hoverEntityId || !isEnemy || ent.isBoss || ent.isElite;
         const sealed = isFightSealedByResearcher(ent);
         const arbiterCost = ent.kind === 'wanderer' && ent.costGold ? ` ${CombatEngine.renderCoinSpan(ent.costGold)}` : '';
-        const label = showFullName
+        const label = ent.kind === 'gold_drop'
+          ? `${CombatEngine.renderCoinSpan(ent.goldAmount, '+')}`
+          : showFullName
           ? `${ent.name}${arbiterCost}${starStr ? ` <span class="map-stars">${starStr}</span>` : ''}${sealed ? ' [SEALED]' : ''}`
           : `<span class="map-stars">${starStr}</span>`;
-        const cls = ent.isBoss ? 'boss' : ent.isElite ? 'elite' : ent.kind === 'shop' ? 'shop' : ent.kind === 'quest' ? 'quest' : isEnemy ? 'enemy-stars' : 'hover';
+        const cls = ent.isBoss ? 'boss' : ent.isElite ? 'elite' : ent.kind === 'shop' || ent.kind === 'gold_drop' ? 'shop' : ent.kind === 'quest' ? 'quest' : isEnemy ? 'enemy-stars' : 'hover';
         const left = Math.round(m.offsetLeft + ent.x * m.scaleX);
         const top = Math.round(m.offsetTop + (ent.y - 13) * m.scaleY);
         items.push({ label, cls, left, top });
@@ -3841,7 +3908,7 @@
 
   function findEntityAt(x, y) {
     for (const e of state.entities) {
-      if (e.kind === 'enemy' && e.defeated) continue;
+      if ((e.kind === 'enemy' && e.defeated) || (e.kind === 'gold_drop' && e.collected)) continue;
       if (Math.hypot(e.x - x, e.y - 3 - y) <= 18) return e;
     }
     return null;

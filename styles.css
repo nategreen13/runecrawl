@@ -678,9 +678,9 @@ html, body {
 }
 
 #battle-canvas {
-  width: min(100%, 540px, 68vh);
+  width: 100%;
   height: auto;
-  aspect-ratio: 320 / 128;
+  aspect-ratio: 500 / 128;
   margin: 0 auto;
   display: block;
   background: #140d09;
