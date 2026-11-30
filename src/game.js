@@ -82,40 +82,6 @@
     }
   }
 
-  function encodeTransferCode(acc) {
-    try {
-      const payload = JSON.stringify({
-        username: acc.username,
-        passHash: acc.passHash,
-        lockedAvatar: acc.lockedAvatar || 'hero',
-        skinLocked: Boolean(acc.skinLocked),
-        runs: Array.isArray(acc.runs) ? acc.runs : [],
-      });
-      return `RC1:${btoa(unescape(encodeURIComponent(payload)))}`;
-    } catch (_e) {
-      return '';
-    }
-  }
-
-  function decodeTransferCode(raw) {
-    try {
-      const trimmed = String(raw || '').trim();
-      const b64 = trimmed.startsWith('RC1:') ? trimmed.slice(4) : trimmed;
-      const jsonStr = decodeURIComponent(escape(atob(b64)));
-      const parsed = JSON.parse(jsonStr);
-      if (!parsed || typeof parsed.username !== 'string' || typeof parsed.passHash !== 'string') return null;
-      return {
-        username: parsed.username.trim(),
-        passHash: parsed.passHash,
-        lockedAvatar: parsed.lockedAvatar || 'hero',
-        skinLocked: Boolean(parsed.skinLocked),
-        runs: Array.isArray(parsed.runs) ? parsed.runs.slice(0, 25) : [],
-      };
-    } catch (_e) {
-      return null;
-    }
-  }
-
   function loadAccountsMap() {
     try {
       const raw = window.localStorage ? window.localStorage.getItem(ACC_STORE_KEY) : null;
@@ -4108,7 +4074,8 @@
             closeModal();
           };
         }
-      }
+      },
+      { hideMap: true }
     );
   }
 
@@ -4122,9 +4089,7 @@
         `<div class="account-shell">
            <div class="tutorial-card">
              <p style="margin:0;color:var(--muted);font-size:12px">
-               ${cloudMode
-                 ? 'Cloud Sync Active: Sign into your account from any computer to keep your locked avatar skin and run history.'
-                 : 'Accounts save to this browser right now. Use an Account Transfer Code below to move your profile & run history to another PC anytime!'}
+               Sign into your account from any computer to keep your locked avatar skin and run history.
              </p>
              <div style="display:flex;flex-direction:column;gap:8px">
                <label style="font-size:12px;font-weight:800">Username
@@ -4139,13 +4104,6 @@
              <div style="display:flex;gap:10px;flex-wrap:wrap">
                <button class="pixel-btn primary" id="btn-acc-register">CREATE ACCOUNT</button>
                <button class="pixel-btn gold" id="btn-acc-login">LOG IN</button>
-             </div>
-           </div>
-           <div class="tutorial-card">
-             <strong style="font-size:12px">Import Account Transfer Code (From Another PC)</strong>
-             <div style="display:flex;gap:8px;align-items:center">
-               <input class="pixel-input" id="acc-import-code" type="text" placeholder="Paste RC1:... code here" />
-               <button class="pixel-btn small" id="btn-acc-import" style="white-space:nowrap">IMPORT</button>
              </div>
            </div>
            ${fromSettings ? `<div><button class="pixel-btn small" id="btn-acc-back">← SETTINGS</button></div>` : ''}
@@ -4253,27 +4211,6 @@
             openAccountModal(fromSettings);
           };
 
-          const impBtn = b.querySelector('#btn-acc-import');
-          const impInput = b.querySelector('#acc-import-code');
-          if (impBtn && impInput) {
-            impBtn.onclick = () => {
-              const decoded = decodeTransferCode(impInput.value);
-              if (!decoded) {
-                GameAudio.hurt();
-                openAccountModal(fromSettings, 'Invalid Account Transfer Code.');
-                return;
-              }
-              saveAccount(decoded, true);
-              setActiveUsername(decoded.username.toLowerCase());
-              if (state && decoded.skinLocked && decoded.lockedAvatar) {
-                state.avatarKey = decoded.lockedAvatar;
-              }
-              GameAudio.victory();
-              updateHud();
-              openAccountModal(fromSettings, '', `Imported account "${decoded.username}"!`);
-            };
-          }
-
           const backBtn = b.querySelector('#btn-acc-back');
           if (backBtn) {
             backBtn.onclick = () => {
@@ -4281,7 +4218,8 @@
               openSettingsModal();
             };
           }
-        }
+        },
+        { hideMap: true }
       );
       return;
     }
@@ -4290,7 +4228,6 @@
     const bestFloor = runs.reduce((m, r) => Math.max(m, r.floor || 1), 1);
     const mostBattles = runs.reduce((m, r) => Math.max(m, r.battles || 0), 0);
     const lockedKey = acc.lockedAvatar || (state && state.avatarKey) || 'hero';
-    const transferCode = encodeTransferCode(acc);
 
     openSimpleModal(
       `ACCOUNT // ${acc.username.toUpperCase()}`,
@@ -4328,9 +4265,7 @@
          <div class="tutorial-card">
            <div class="lab-toolbar">
              <strong>Run History</strong>
-             ${transferCode ? `<button class="pixel-btn small" id="btn-acc-copy-code">COPY TRANSFER CODE</button>` : ''}
            </div>
-           ${transferCode ? `<input class="pixel-input" id="acc-export-box" type="text" readonly value="${transferCode}" style="font-size:11px;opacity:0.85" />` : ''}
            ${
              runs.length === 0
                ? `<span style="font-size:12px;color:var(--muted)">No completed runs recorded yet. Finish or reset a run after battling to log history!</span>`
@@ -4386,22 +4321,6 @@
             openAccountModal(fromSettings);
           };
         });
-        const copyBtn = b.querySelector('#btn-acc-copy-code');
-        const expBox = b.querySelector('#acc-export-box');
-        if (copyBtn && expBox) {
-          copyBtn.onclick = () => {
-            try {
-              if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(expBox.value);
-              } else {
-                expBox.select();
-                document.execCommand('copy');
-              }
-            } catch (_e) {}
-            GameAudio.blip();
-            openAccountModal(fromSettings, '', 'Transfer Code copied! Paste it into Account → Import on another PC.');
-          };
-        }
         const backBtn = b.querySelector('#btn-acc-back');
         if (backBtn) {
           backBtn.onclick = () => {
@@ -4409,7 +4328,8 @@
             openSettingsModal();
           };
         }
-      }
+      },
+      { hideMap: true }
     );
   }
 
@@ -4467,7 +4387,8 @@
             openSettingsModal();
           };
         }
-      }
+      },
+      { hideMap: true }
     );
   }
 
@@ -4549,7 +4470,8 @@
           closeModal();
           initRun();
         };
-      }
+      },
+      { hideMap: true }
     );
   }
 
