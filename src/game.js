@@ -2837,6 +2837,7 @@
 
     let goldClaimed = goldEarned <= 0;
     let runeResolved = drops.length === 0;
+    let selectedDropIdx = null;
     let doneFired = false;
 
     function finishLoot() {
@@ -2888,14 +2889,17 @@
                     })
                     .join('')}
                 </div>
-                <div style="display:flex;justify-content:center">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%">
                   <button class="pixel-btn small" id="btn-skip-drop">PASS ${CombatEngine.renderCoinSpan(3, '+')}</button>
+                  <button class="pixel-btn gold" id="btn-confirm-drop" disabled>CONFIRM ➔</button>
                 </div>`
              : ''
          }
        </div>`,
       (b) => {
-        document.getElementById('modal-close').onclick = () => finishLoot();
+        const confirmBtn = b.querySelector('#btn-confirm-drop');
+        const skipBtn = b.querySelector('#btn-skip-drop');
+        const dropCards = b.querySelectorAll('[data-take-drop]');
 
         const goldBtn = b.querySelector('#btn-claim-gold');
         if (goldBtn) {
@@ -2911,37 +2915,56 @@
             maybeFinish();
           };
         }
-        b.querySelectorAll('[data-take-drop]').forEach((btn) => {
+
+        dropCards.forEach((btn) => {
           btn.onclick = () => {
             if (runeResolved) return;
-            runeResolved = true;
-            const drop = drops[Number(btn.dataset.takeDrop)];
-            addRuneToLibrary(drop, true);
-            GameAudio.victory();
-            b.querySelectorAll('[data-take-drop]').forEach((x) => {
-              x.disabled = true;
-              if (x === btn) x.classList.add('claimed');
+            selectedDropIdx = Number(btn.dataset.takeDrop);
+            GameAudio.blip();
+            dropCards.forEach((x) => {
+              x.classList.toggle('claimed', x === btn);
             });
-            const skipBtn = b.querySelector('#btn-skip-drop');
-            if (skipBtn) skipBtn.disabled = true;
-            updateHud();
-            maybeFinish();
+            if (confirmBtn) confirmBtn.disabled = false;
           };
         });
-        const skipBtn = b.querySelector('#btn-skip-drop');
-        if (skipBtn) {
-          skipBtn.onclick = () => {
-            if (runeResolved) return;
+
+        if (confirmBtn) {
+          confirmBtn.onclick = () => {
+            if (runeResolved || selectedDropIdx === null || !drops[selectedDropIdx]) return;
             runeResolved = true;
-            state.gold += 3;
-            GameAudio.coin();
-            skipBtn.disabled = true;
-            b.querySelectorAll('[data-take-drop]').forEach((x) => (x.disabled = true));
+            const drop = drops[selectedDropIdx];
+            addRuneToLibrary(drop, true);
+            GameAudio.victory();
+            dropCards.forEach((x, idx) => {
+              x.disabled = true;
+              x.classList.toggle('claimed', idx === selectedDropIdx);
+            });
+            if (skipBtn) skipBtn.disabled = true;
+            confirmBtn.disabled = true;
             updateHud();
             maybeFinish();
           };
         }
-      }
+
+        if (skipBtn) {
+          skipBtn.onclick = () => {
+            if (runeResolved) return;
+            runeResolved = true;
+            selectedDropIdx = null;
+            state.gold += 3;
+            GameAudio.coin();
+            skipBtn.disabled = true;
+            if (confirmBtn) confirmBtn.disabled = true;
+            dropCards.forEach((x) => {
+              x.classList.remove('claimed');
+              x.disabled = true;
+            });
+            updateHud();
+            maybeFinish();
+          };
+        }
+      },
+      { hideClose: true }
     );
   }
 
@@ -4069,6 +4092,14 @@
       if (fightBtn && !fightBtn.disabled) {
         ev.preventDefault();
         fightBtn.click();
+        return;
+      }
+    }
+    if ((ev.code === 'Enter' || ev.code === 'NumpadEnter') && modalOpen && !libraryOpen && !peekingMap) {
+      const confirmDropBtn = document.getElementById('btn-confirm-drop');
+      if (confirmDropBtn && !confirmDropBtn.disabled) {
+        ev.preventDefault();
+        confirmDropBtn.click();
       }
     }
   });
