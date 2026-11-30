@@ -282,6 +282,7 @@
       researcherVisited: false,
       researchUsesThisFloor: 0,
       shopRefreshCount: 0,
+      shopRefreshDiscount: 0,
       bonusFightGold: 0,
       campRestMaxHp: 0,
       battlesFaced: 0,
@@ -578,27 +579,52 @@
     const slotMeta = CombatEngine.getGemMeta(slotBuffType);
     const slotReplayMeta = CombatEngine.getGemMeta(slotReplayType);
 
+    const ownedSecretKeys = new Set(Object.keys((state && state.secretRunes) || {}));
+    const hasUnownedSecret = CombatEngine.SECRET_KEYS.some((k) => !ownedSecretKeys.has(k));
+
     // Weighted pool: card upgrades apply to 1 rune; more expensive Slot upgrades apply permanently to whatever sits in that Slot!
     const catalog = [
-      { id: 'vial', weight: 20, name: 'Crimson Vial', color: '#86efac', sprite: 'item_vial', baseCost: 6, sub: 'Healing Potion', desc: 'Restores +12 HP immediately.' },
-      { id: 'bandage', weight: 16, name: 'Field Bandage', color: '#86efac', sprite: 'item_vial', baseCost: 4, sub: 'Quick Remedy', desc: 'Restores +8 HP immediately.' },
-      { id: 'ration', weight: 14, name: 'Tavern Ration', color: '#fde68a', sprite: 'item_bag', baseCost: 5, sub: 'Camp Supply', desc: 'Restores +7 HP & refunds +1 Coin.' },
-      { id: 'polish', weight: 18, name: `${polishMeta.gem} Polish`, color: polishMeta.color, sprite: 'item_polish', baseCost: 11, polishType, sub: 'Rune Hone (1 Card)', desc: `Permanently hones ALL stats on your active ${polishMeta.gem} stone.` },
+      { id: 'vial', weight: 19, name: 'Crimson Vial', color: '#86efac', sprite: 'item_vial', baseCost: 6, sub: 'Healing Potion', desc: 'Restores +12 HP immediately.' },
+      { id: 'bandage', weight: 15, name: 'Field Bandage', color: '#86efac', sprite: 'item_vial', baseCost: 4, sub: 'Quick Remedy', desc: 'Restores +8 HP immediately.' },
+      { id: 'ration', weight: 13, name: 'Tavern Ration', color: '#fde68a', sprite: 'item_bag', baseCost: 4, sub: 'Camp Supply', desc: 'Restores +7 HP immediately.' },
+      { id: 'iron_flask', weight: 11, name: 'Ironheart Flask', color: '#38bdf8', sprite: 'item_vial', baseCost: 11, sub: 'Vital Draught', desc: 'Full Heal + permanently gain +3 Max HP.' },
+      { id: 'blood_chalice', weight: 7, name: 'Crimson Chalice', color: '#fb7185', sprite: 'item_vial', baseCost: 8, sub: 'Blood Bargain', desc: 'Pay 10 HP (non-lethal) to permanently gain +12 Max HP & +8 Coins!' },
+      { id: 'golden_dice', weight: 7, name: 'Gilded Loaded Die', color: '#facc15', sprite: 'item_lucky', baseCost: 10, sub: 'Tavern Gamble', desc: '50% chance to win +25 Coins; otherwise permanently gain +5 Max HP!' },
+      { id: 'polish', weight: 17, name: `${polishMeta.gem} Polish`, color: polishMeta.color, sprite: 'item_polish', baseCost: 11, polishType, sub: 'Rune Hone (1 Card)', desc: `Permanently hones ALL stats on your active ${polishMeta.gem} stone.` },
       { id: 'slot_polish', weight: 8 + fb * 0.8, name: `${slotMeta.gem} Slot Grindstone`, color: slotMeta.color, sprite: 'item_polish', baseCost: 22 + Math.round(fBonus * 0.5), slotType: slotBuffType, sub: 'Slot Hone (Permanent Slot)', desc: `Buffs your ${slotMeta.gem} SLOT (+1 Hone forever) — applies to ANY stone placed in ${slotMeta.gem}!` },
       { id: 'charm', weight: 12, name: "Haggler's Charm", color: '#5eead4', sprite: 'item_tonic', baseCost: 8, sub: 'Tiny Relic', desc: 'Gain +2 Max HP & Heal +4 HP.' },
       { id: 'tonic', weight: 10, name: 'Vitality Tonic', color: '#bbf7d0', sprite: 'item_tonic', baseCost: 14 + fBonus, sub: 'Boon Elixir', desc: 'Permanently gain +4 Max HP & Heal +4 HP.' },
       { id: 'twin_polish', weight: 7, name: 'Twin Whetstone', color: '#facc15', sprite: 'item_polish', baseCost: 17, sub: 'Rune Hone (2 Cards)', desc: 'Permanently hones ALL stats on TWO random equipped runes.' },
-      { id: 'crucible', weight: 7, name: 'Pocket Crucible', color: '#c084fc', sprite: 'item_beaker', baseCost: 9, sub: 'Lab Catalyst', desc: 'Finishes active Researcher study, or hones a rune!' },
+      { id: 'whetstone_box', weight: 4.5 + fb * 0.5, name: 'Master Polish Kit', color: '#fbbf24', sprite: 'item_polish', baseCost: 24 + fBonus, sub: 'Guild Craft', desc: 'Permanently +1 Hones ALL FOUR of your equipped stones (Ruby, Sapphire, Onyx, Emerald)!' },
+      { id: 'slot_master', weight: 2.5 + fb * 0.4, name: 'Universal Socket Charm', color: '#facc15', sprite: 'item_polish', baseCost: 34 + fBonus, sub: 'Omni Slot Buff', desc: 'Permanently grants +1 Hone to ALL FOUR Slots (Ruby, Sapphire, Onyx, Emerald) forever!' },
+      { id: 'chrono_hourglass', weight: 5, name: 'Chronos Hourglass', color: '#fbbf24', sprite: 'item_beaker', baseCost: 16 + fBonus, sub: 'Sub-Slot Catalyst', desc: 'Grants +SLOT permanently to a random equipped stone without one (or +2 Hone to a Slot)!' },
+      { id: 'crucible', weight: 6, name: 'Pocket Crucible', color: '#c084fc', sprite: 'item_beaker', baseCost: 9, sub: 'Lab Catalyst', desc: 'Finishes active Researcher study, or hones a rune!' },
       { id: 'satchel', weight: 6, name: 'Gilded Satchel', color: '#fde047', sprite: 'item_bag', baseCost: 13, sub: 'Passive Income', desc: 'Earn +1 bonus Coin after every fight for the rest of the run!' },
+      { id: 'merchant_vip', weight: 5, name: "Merchant's Charter", color: '#fde68a', sprite: 'item_scroll', baseCost: 15, sub: 'Trade Guild', desc: 'Lowers Shop Refresh cost by -2 Coins & grants +1 bonus Coin per fight!' },
       { id: 'hearth_kettle', weight: 8, name: 'Hearth Kettle', color: '#4ade80', sprite: 'item_tonic', baseCost: 14 + fBonus, sub: 'Campfire Relic', desc: 'Whenever you Rest at a Campfire (even at full HP!), permanently gain +3 Max HP & +3 HP!' },
       { id: 'barter_seal', weight: 6, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 9, sub: 'Merchant Seal', desc: 'Refreshes your floor Researcher upgrade & Heal +6 HP.' },
       { id: 'heart_gold', weight: 4, name: 'Elixir of Titans', color: '#4ade80', sprite: 'item_tonic', baseCost: 19 + fBonus, sub: 'Rare Draught', desc: 'Gain +7 Max HP & Full Heal!' },
       { id: 'archmage', weight: 4, name: 'Ascension Draught', color: '#c084fc', sprite: 'item_beaker', baseCost: 21, sub: 'Rare Alchemy', desc: 'Upgrades a random equipped rune to the NEXT rarity tier!' },
+      { id: 'prism_mirror', weight: 3 + fb * 0.4, name: 'Prismatic Catalyst', color: '#e879f9', sprite: 'item_beaker', baseCost: 30 + fBonus, sub: 'Grand Alchemy', desc: 'Upgrades TWO random equipped runes to the NEXT rarity tier!' },
       { id: 'enchant_x2', weight: 4 + fb * 1.1, name: 'Twin Seal Scroll', color: '#facc15', sprite: 'item_scroll', baseCost: 18 + fBonus, sub: 'Rune Replay (×2 Stack)', desc: 'Choose an equipped stone to multiply its triggers by ×2 (stacks: ×2 → ×4 → ×8)!' },
       { id: 'enchant_x3', weight: 1.5 + fb * 0.5, name: 'Tri-Echo Sigil', color: '#c084fc', sprite: 'item_lucky', baseCost: 28 + fBonus, sub: 'Mythic Rune Replay (×3)', desc: 'Choose an equipped stone to multiply its triggers by ×3 (stacks with ×2 / ×3 / Slot buffs)!' },
       { id: 'slot_replay', weight: 2.5 + fb * 0.8, name: `${slotReplayMeta.gem} Slot Echo Sigil`, color: slotReplayMeta.color, sprite: 'item_lucky', baseCost: 36 + fBonus, slotType: slotReplayType, sub: 'Slot Replay (×2 Stack)', desc: `Multiplies your ${slotReplayMeta.gem} SLOT triggers by ×2 forever (stacks ×2 → ×4 → ×8) for ANY stone inside it!` },
       { id: 'lucky_winner', weight: 2, name: 'Lucky Winner!', color: '#facc15', sprite: 'item_lucky', baseCost: 0, isFree: true, sub: 'Ultra-Rare Ticket', desc: 'Claim +25 Gold for FREE!!' },
       { id: 'relic_frag', weight: 2, name: 'Super Rune Shard', color: '#2dd4bf', sprite: 'item_lucky', baseCost: 24, sub: 'Mythic Relic', desc: 'Awakens a random Super Rune passive relic (or stacks a copy if all 30 are owned)!' },
+      ...(hasUnownedSecret
+        ? [
+            {
+              id: 'secret_drop',
+              weight: 0.45 + fb * 0.1,
+              name: 'Astral Secret Vault',
+              color: '#f0abfc',
+              sprite: 'brand_rune',
+              baseCost: 75 + fBonus * 2,
+              sub: 'Ultra-Rare Secret Stone',
+              desc: 'Unlocks 1 random unowned Secret Stone Type immediately (OPAL, CHROME, AMBER, etc.)!',
+            },
+          ]
+        : []),
     ];
     if (gemRune) {
       const gemMeta = CombatEngine.getGemMeta(gemRune.type);
@@ -2912,7 +2938,7 @@
     const stock = state.shopStock;
     const items = (stock && stock.items) || [];
     const coinHtml = CombatEngine.renderCoinImg();
-    const refreshCost = 5 + (state.shopRefreshCount || 0);
+    const refreshCost = Math.max(1, 5 + (state.shopRefreshCount || 0) - (state.shopRefreshDiscount || 0));
 
     function renderShopItemVisual(item) {
       if (item.rune) {
@@ -2941,7 +2967,7 @@
            ${items
              .map((item, idx) => {
                const polishUnavailable = item.id === 'polish' && !state.runes[item.polishType];
-               const vialFull = (item.id === 'vial' || item.id === 'bandage') && state.hp >= state.maxHp;
+               const vialFull = (item.id === 'vial' || item.id === 'bandage' || item.id === 'ration') && state.hp >= state.maxHp;
                const cantAfford = !item.isFree && state.gold < item.cost;
                const disabled = item.sold || polishUnavailable || vialFull || cantAfford;
                const tagText = item.sold
@@ -2980,7 +3006,7 @@
           const item = items[idx];
           if (!item || item.sold) return;
           if (!item.isFree && state.gold < item.cost) return;
-          if ((item.id === 'vial' || item.id === 'bandage') && state.hp >= state.maxHp) return;
+          if ((item.id === 'vial' || item.id === 'bandage' || item.id === 'ration') && state.hp >= state.maxHp) return;
           if (item.id === 'polish' && !state.runes[item.polishType]) return;
 
           if (!item.isFree) spendGold(item.cost);
@@ -2995,8 +3021,26 @@
             GameAudio.heal();
           } else if (item.id === 'ration') {
             state.hp = Math.min(state.maxHp, state.hp + 7);
-            state.gold += 1;
             GameAudio.heal();
+          } else if (item.id === 'iron_flask') {
+            state.maxHp += 3;
+            state.hp = state.maxHp;
+            GameAudio.heal();
+          } else if (item.id === 'blood_chalice') {
+            const hpCost = Math.min(Math.max(0, state.hp - 1), 10);
+            state.hp = Math.max(1, state.hp - hpCost);
+            state.maxHp += 12;
+            state.gold += 8;
+            GameAudio.victory();
+          } else if (item.id === 'golden_dice') {
+            if (Math.random() < 0.5) {
+              state.gold += 25;
+              GameAudio.coin();
+            } else {
+              state.maxHp += 5;
+              state.hp = Math.min(state.maxHp, state.hp + 5);
+              GameAudio.heal();
+            }
           } else if (item.id === 'polish') {
             applyPolishToRune(item.polishType);
             GameAudio.coin();
@@ -3022,6 +3066,24 @@
             if (active.length) applyPolishToRune(pickRandom(active));
             if (active.length) applyPolishToRune(pickRandom(active));
             GameAudio.victory();
+          } else if (item.id === 'whetstone_box') {
+            ['A', 'B', 'C', 'D'].forEach((t) => {
+              if (state.runes[t]) applyPolishToRune(t);
+            });
+            GameAudio.victory();
+          } else if (item.id === 'slot_master') {
+            ['A', 'B', 'C', 'D'].forEach((t) => applySlotBuff(t, 'hone', 1));
+            GameAudio.victory();
+          } else if (item.id === 'chrono_hourglass') {
+            const noSlot = ['A', 'B', 'C', 'D'].filter((t) => state.runes[t] && !state.runes[t].extraSlot);
+            if (noSlot.length > 0) {
+              const chosen = state.runes[pickRandom(noSlot)];
+              chosen.extraSlot = true;
+              chosen.desc = `${chosen.desc} + Sub-Slot`;
+            } else {
+              buffRandomSlot('hone', 2);
+            }
+            GameAudio.victory();
           } else if (item.id === 'crucible') {
             if (state.loanedType && !state.researchReady) {
               state.researchFightsDone = 1;
@@ -3032,6 +3094,10 @@
             }
             GameAudio.victory();
           } else if (item.id === 'satchel') {
+            state.bonusFightGold = (state.bonusFightGold || 0) + 1;
+            GameAudio.coin();
+          } else if (item.id === 'merchant_vip') {
+            state.shopRefreshDiscount = (state.shopRefreshDiscount || 0) + 2;
             state.bonusFightGold = (state.bonusFightGold || 0) + 1;
             GameAudio.coin();
           } else if (item.id === 'hearth_kettle') {
@@ -3047,6 +3113,43 @@
             GameAudio.heal();
           } else if (item.id === 'archmage') {
             upgradeRandomEquippedTier();
+            GameAudio.victory();
+          } else if (item.id === 'prism_mirror') {
+            upgradeRandomEquippedTier();
+            upgradeRandomEquippedTier();
+            GameAudio.victory();
+          } else if (item.id === 'secret_drop') {
+            const ownedKeys = new Set(Object.keys(state.secretRunes || {}));
+            const picked = CombatEngine.getSecretStoneOptions(ownedKeys, 1)[0];
+            if (picked) {
+              addRuneToLibrary(picked, true);
+              const sm = CombatEngine.getGemMeta(picked.secretKey || picked.type);
+              GameAudio.victory();
+              updateHud();
+              openSimpleModal(
+                'BAZAAR // ASTRAL SECRET UNLOCKED!',
+                `<div class="loot-stage">
+                   <div class="loot-runes-row">
+                     <div class="loot-rune-inspect claimed" ${CombatEngine.runeTipAttrs(picked)}>
+                       <div class="loot-gem-halo">${CombatEngine.renderRuneGemImg(picked, true)}</div>
+                       <div class="loot-rune-title-line">
+                         <strong style="color:${sm.color};font-size:17px">${picked.name}</strong>
+                         <span class="rarity-code" style="color:#fbbf24">SEC</span>
+                       </div>
+                       <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(picked)}</div>
+                       <span class="loot-rune-sub">${picked.desc}</span>
+                     </div>
+                   </div>
+                   <button class="pixel-btn gold" id="btn-secret-shop-ok">RETURN TO BAZAAR</button>
+                 </div>`,
+                (bSec) => {
+                  bSec.querySelector('#btn-secret-shop-ok').onclick = openShopModal;
+                },
+                { hideClose: true, hideMap: true }
+              );
+              return;
+            }
+            awardSuperRelic();
             GameAudio.victory();
           } else if (item.id === 'enchant_x2' || item.id === 'enchant_x3') {
             const mult = item.id === 'enchant_x3' ? 3 : 2;
