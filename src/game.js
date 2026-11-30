@@ -52,9 +52,27 @@
 
   const ACC_STORE_KEY = 'runecrawl_accounts_v1';
   const ACC_ACTIVE_KEY = 'runecrawl_active_user_v1';
+  const AVATAR_PREF_KEY = 'runecrawl_avatar_v1';
   // Paste your free Supabase Project URL & anon/publishable key here for automatic cross-computer cloud sync
   const SUPABASE_URL = 'https://gahshnpazvslflzsvvia.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_CT4W6sZ4Ik-g1eJ7O1XYHg_NHsnzsj9';
+
+  function getSavedAvatarPref() {
+    try {
+      const val = window.localStorage ? window.localStorage.getItem(AVATAR_PREF_KEY) : '';
+      return AVATARS.some((a) => a.key === val) ? val : 'hero';
+    } catch (_e) {
+      return 'hero';
+    }
+  }
+
+  function setSavedAvatarPref(avatarKey) {
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(AVATAR_PREF_KEY, avatarKey || 'hero');
+      }
+    } catch (_e) {}
+  }
 
   function isCloudConfigured() {
     return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && typeof fetch === 'function');
@@ -168,10 +186,25 @@
         runs: Array.isArray(res.account.runs) ? res.account.runs : localAcc.runs || [],
       };
       saveAccount(merged, false);
-      if (state && merged.skinLocked && merged.lockedAvatar) {
-        state.avatarKey = merged.lockedAvatar;
-        updateHud();
+      if (merged.lockedAvatar) {
+        setSavedAvatarPref(merged.lockedAvatar);
+        if (state) {
+          state.avatarKey = merged.lockedAvatar;
+          updateHud();
+        }
       }
+    }
+  }
+
+  function setActiveAvatar(avatarKey) {
+    const key = AVATARS.some((a) => a.key === avatarKey) ? avatarKey : 'hero';
+    if (state) state.avatarKey = key;
+    setSavedAvatarPref(key);
+    const acc = getActiveAccount();
+    if (acc) {
+      acc.lockedAvatar = key;
+      acc.skinLocked = true;
+      saveAccount(acc);
     }
   }
 
@@ -207,13 +240,7 @@
     const prevHideTips = state ? Boolean(state.hideFightTooltips) : false;
     const prevSort = state && state.researchSortMode ? state.researchSortMode : 'rarity';
     const acc = getActiveAccount();
-    const prevAvatar = acc && acc.skinLocked && acc.lockedAvatar
-      ? acc.lockedAvatar
-      : state && state.avatarKey
-      ? state.avatarKey
-      : acc && acc.lockedAvatar
-      ? acc.lockedAvatar
-      : 'hero';
+    const prevAvatar = (acc && acc.lockedAvatar) || (state && state.avatarKey) || getSavedAvatarPref() || 'hero';
     state = {
       floor: 1,
       hp: 44,
@@ -4180,8 +4207,9 @@
                 };
                 saveAccount(synced, false);
                 setActiveUsername(key);
-                if (state && synced.skinLocked && synced.lockedAvatar) {
-                  state.avatarKey = synced.lockedAvatar;
+                if (synced.lockedAvatar) {
+                  setSavedAvatarPref(synced.lockedAvatar);
+                  if (state) state.avatarKey = synced.lockedAvatar;
                 }
                 GameAudio.victory();
                 updateHud();
@@ -4203,8 +4231,9 @@
               return;
             }
             setActiveUsername(key);
-            if (state && found.skinLocked && found.lockedAvatar) {
-              state.avatarKey = found.lockedAvatar;
+            if (found.lockedAvatar) {
+              setSavedAvatarPref(found.lockedAvatar);
+              if (state) state.avatarKey = found.lockedAvatar;
             }
             GameAudio.victory();
             updateHud();
@@ -4244,10 +4273,8 @@
 
          <div class="tutorial-card">
            <div class="lab-toolbar">
-             <strong>Preferred Avatar Skin Lock</strong>
-             <button class="pixel-btn small ${acc.skinLocked ? 'gold' : ''}" id="btn-acc-toggle-lock">
-               ${acc.skinLocked ? 'LOCK SKIN: ON' : 'LOCK SKIN: OFF'}
-             </button>
+             <strong>Saved Avatar Skin</strong>
+             <span style="font-size:11px;color:var(--muted)">Automatically remembered between sessions</span>
            </div>
            <div class="account-avatar-strip">
              ${AVATARS.map((av) => {
@@ -4299,23 +4326,9 @@
           updateHud();
           openAccountModal(fromSettings);
         };
-        b.querySelector('#btn-acc-toggle-lock').onclick = () => {
-          acc.skinLocked = !acc.skinLocked;
-          if (acc.skinLocked) {
-            acc.lockedAvatar = acc.lockedAvatar || (state && state.avatarKey) || 'hero';
-            if (state) state.avatarKey = acc.lockedAvatar;
-          }
-          saveAccount(acc);
-          GameAudio.blip();
-          updateHud();
-          openAccountModal(fromSettings);
-        };
         b.querySelectorAll('[data-acc-avatar]').forEach((btn) => {
           btn.onclick = () => {
-            acc.lockedAvatar = btn.dataset.accAvatar;
-            acc.skinLocked = true;
-            saveAccount(acc);
-            if (state) state.avatarKey = acc.lockedAvatar;
+            setActiveAvatar(btn.dataset.accAvatar);
             GameAudio.victory();
             updateHud();
             openAccountModal(fromSettings);
@@ -4334,29 +4347,19 @@
   }
 
   function openAvatarModal(fromSettings = false) {
-    const acc = getActiveAccount();
-    const skinLocked = Boolean(acc && acc.skinLocked && acc.lockedAvatar);
-    const activeKey = skinLocked ? acc.lockedAvatar : (state && state.avatarKey) || 'hero';
+    const activeKey = (state && state.avatarKey) || getSavedAvatarPref() || 'hero';
     openSimpleModal(
       'CHOOSE YOUR AVATAR',
-      `${
-        skinLocked
-          ? `<div class="seal-box" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-               <span>Avatar skin is locked to account <strong>${acc.username}</strong>.</span>
-               <button class="pixel-btn small gold" id="btn-avatar-manage-acc">ACCOUNT SETTINGS</button>
-             </div>`
-          : ''
-      }
-       <div class="avatar-grid">
+      `<div class="avatar-grid">
          ${AVATARS.map((av) => {
            const sel = av.key === activeKey;
            return `
-             <button class="choice-card ${sel ? 'equipped' : ''}" data-pick-avatar="${av.key}" ${skinLocked && !sel ? 'disabled' : ''} style="align-items:center;text-align:center;cursor:${skinLocked ? 'not-allowed' : 'pointer'}">
+             <button class="choice-card ${sel ? 'equipped' : ''}" data-pick-avatar="${av.key}" style="align-items:center;text-align:center;cursor:pointer">
                <img class="item-icon" src="${PixelSprites.getDataUrl(av.key, 0)}" alt="${av.name}" />
                <strong style="color:${av.color};font-size:14px">${av.name}</strong>
                <span style="font-size:11px;color:var(--muted)">${av.desc}</span>
                <span class="pixel-btn small ${sel ? 'gold' : 'primary'}" style="pointer-events:none">
-                 ${sel ? (skinLocked ? 'LOCKED' : 'ACTIVE') : 'SELECT'}
+                 ${sel ? 'ACTIVE' : 'SELECT'}
                </span>
              </button>
            `;
@@ -4364,17 +4367,9 @@
        </div>
        ${fromSettings ? `<div style="display:flex;justify-content:flex-start"><button class="pixel-btn small" id="btn-avatar-back">← SETTINGS</button></div>` : ''}`,
       (b) => {
-        const manageBtn = b.querySelector('#btn-avatar-manage-acc');
-        if (manageBtn) {
-          manageBtn.onclick = () => {
-            GameAudio.blip();
-            openAccountModal(fromSettings);
-          };
-        }
         b.querySelectorAll('[data-pick-avatar]').forEach((btn) => {
           btn.onclick = () => {
-            if (skinLocked) return;
-            state.avatarKey = btn.dataset.pickAvatar;
+            setActiveAvatar(btn.dataset.pickAvatar);
             GameAudio.victory();
             updateHud();
             openAvatarModal(fromSettings);
