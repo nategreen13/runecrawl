@@ -400,7 +400,7 @@
       { id: 'twin_polish', weight: 8, name: 'Twin Whetstone', color: '#facc15', sprite: 'item_polish', baseCost: 17, sub: 'Master Upgrade', desc: 'Permanently hones ALL stats on TWO random equipped runes!' },
       { id: 'crucible', weight: 7, name: 'Pocket Crucible', color: '#c084fc', sprite: 'item_beaker', baseCost: 9, sub: 'Lab Catalyst', desc: 'Finishes active Researcher study, or hones a rune!' },
       { id: 'satchel', weight: 7, name: 'Gilded Satchel', color: '#fde047', sprite: 'item_bag', baseCost: 13, sub: 'Passive Income', desc: 'Earn +1 bonus Coin after every fight for the rest of the run!' },
-      { id: 'barter_seal', weight: 7, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 9, sub: 'Merchant Seal', desc: 'Resets Researcher repeat cost on this floor & Heal +6 HP.' },
+      { id: 'barter_seal', weight: 7, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 9, sub: 'Merchant Seal', desc: 'Refreshes your 2 Researcher upgrades on this floor & Heal +6 HP.' },
       { id: 'heart_gold', weight: 4, name: 'Elixir of Titans', color: '#4ade80', sprite: 'item_tonic', baseCost: 19 + fBonus, sub: 'Rare Draught', desc: 'Gain +7 Max HP & Full Heal!' },
       { id: 'archmage', weight: 4, name: 'Ascension Draught', color: '#c084fc', sprite: 'item_beaker', baseCost: 21, sub: 'Rare Alchemy', desc: 'Upgrades a random equipped rune to the NEXT rarity tier!' },
       { id: 'enchant_x2', weight: 2.5 + fb * 1.2, name: 'Twin Seal Scroll', color: '#facc15', sprite: 'item_scroll', baseCost: 22 + fBonus, sub: 'Rare Enchantment', desc: 'Enchants an equipped rune to trigger TWICE (x2) every beat!' },
@@ -2997,8 +2997,9 @@
 
   function openResearcherModal() {
     const SECRET_COST = 40;
+    const MAX_RESEARCH_PER_FLOOR = 2;
     const uses = state.researchUsesThisFloor || 0;
-    const cost = 8 + uses * 8;
+    const cost = 8;
     const secretEligible = ['A', 'B', 'C', 'D'].filter((t) => getSecretSacrificeSet(t) !== null);
 
     function renderSecretSectionHtml() {
@@ -3196,7 +3197,29 @@
       return;
     }
 
-    // Case 3: Clean list of all unloaned runes inside Lab UI w/ Rarity / Type toggle (+8 Gold repeat cost per floor)
+    // Case 2b: Floor upgrade limit reached (2 per floor, resets between floors)
+    if (uses >= MAX_RESEARCH_PER_FLOOR) {
+      state.researcherVisited = true;
+      openSimpleModal(
+        'RUNE RESEARCHER // CRUCIBLE COOLING',
+        `<div class="scientist-lab-shell">
+           ${renderScientistHeader()}
+           ${renderSecretSectionHtml()}
+           <div class="seal-box">
+             <strong>Floor limit reached (2 / 2 upgrades used).</strong><br/>
+             The crucible is spent for Floor ${state.floor} — visit again on the next floor!
+           </div>
+         </div>`,
+        (b) => {
+          mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+          bindSecretButtons(b);
+        },
+        { hideMap: true }
+      );
+      return;
+    }
+
+    // Case 3: Clean list of all unloaned runes inside Lab UI w/ Rarity / Type toggle (flat 8 Coins, max 2/floor)
     state.researcherVisited = true;
     const sortMode = state.researchSortMode === 'type' ? 'type' : 'rarity';
     const typeRank = { A: 0, B: 1, C: 2, D: 3 };
@@ -3255,7 +3278,7 @@
              &#10140; ${CombatEngine.renderCoinSpan(cost)}
            </button>
          </div>
-         ${uses > 0 ? `<div style="font-size:11px;color:#94a3b8">Repeat lab surcharge this floor (+8 Coins per use, resets next floor)</div>` : ''}
+         ${uses > 0 ? `<div style="font-size:11px;color:#94a3b8">${MAX_RESEARCH_PER_FLOOR - uses} of ${MAX_RESEARCH_PER_FLOOR} floor upgrades remaining · flat 8 Coins each</div>` : `<div style="font-size:11px;color:#94a3b8">Up to ${MAX_RESEARCH_PER_FLOOR} upgrades per floor (1 at a time · 8 Coins each)</div>`}
        </div>`,
       (b) => {
         mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
@@ -3281,7 +3304,7 @@
         });
         submitBtn.onclick = () => {
           const target = state.library.find((r) => r.uid === selectedUid && !r.loaned);
-          if (!target || state.gold < cost) return;
+          if (!target || state.gold < cost || (state.researchUsesThisFloor || 0) >= MAX_RESEARCH_PER_FLOOR) return;
           state.gold -= cost;
           state.researchUsesThisFloor = (state.researchUsesThisFloor || 0) + 1;
           target.loaned = true;
@@ -4177,11 +4200,11 @@
         tab: '3. Doom',
         title: 'HOW DOOM (☠) WORKS',
         html: `
-          <p style="margin:0"><strong>Doom</strong> deals damage to its target on <strong>EVERY SINGLE BEAT</strong> after it is applied, and it <strong>stacks cleanly</strong> all battle long without decaying!</p>
+          <p style="margin:0"><strong>Doom</strong> deals damage on <strong>EVERY SINGLE BEAT</strong> after it is applied, and it <strong>stacks cleanly</strong> all battle long without decaying. Doom ticks hit <strong>Block first</strong> (both yours and the enemy's) before draining HP!</p>
           <div class="tutorial-box">
             <div class="tutorial-row-head" style="color:#c084fc">${actImg('act_doom')} Example: +2 Doom on Beat 1</div>
-            <span>• Beat 1: Apply <strong>+2 Doom</strong> → Enemy takes <strong>2 DMG</strong> (Total: 2)<br/>
-                  • Beat 2–5: Enemy takes <strong>2 DMG</strong> each beat even while you Block or Heal! (10 total DMG in Cycle 1)<br/>
+            <span>• Beat 1: Apply <strong>+2 Doom</strong> → Hits Block/HP for <strong>2 DMG</strong><br/>
+                  • Beat 2–5: Enemy takes <strong>2 Doom DMG</strong> each beat (even while you Block or Heal!)<br/>
                   • Play Onyx again on Cycle 2 → Now ticks <strong>4, then 6, then 8 DMG</strong> every beat!</span>
           </div>
           <div class="tutorial-box">
@@ -4230,7 +4253,7 @@
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#5eead4">${sprImg('researcher')} Rune Researcher</div>
-              <span>Starts at ${coinImg} <strong>8</strong> (+8 Coins each repeat use, resets every floor). Loan 1 rune and win <strong>1 fight</strong> to inspect 2 next-rarity evolutions. Dual stones offer 1 sharing each color! Visit him before clearing the last foe so it unseals.</span>
+              <span>Up to <strong>2 upgrades per floor</strong> (1 at a time, <strong>flat ${coinImg} 8 each</strong>, resets next floor). Loan 1 rune and win <strong>1 fight</strong> to inspect 2 next-rarity evolutions. Visit before clearing the last foe so it unseals.</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#e2e8f0">${sprImg('wanderer')} Hooded Arbiters</div>

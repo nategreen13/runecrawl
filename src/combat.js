@@ -1920,9 +1920,11 @@ window.CombatEngine = (function () {
         const dmgToEnemy = pAtk - blockedByEnemy;
 
         // Temporary (non-carrying) Block shields this beat's attack BEFORE persistent block
+        let tempBlkLeft = pTempBlk;
         let remainingEAtk = eAtk;
-        if (pTempBlk > 0 && remainingEAtk > 0) {
-          const tempBlocked = Math.min(pTempBlk, remainingEAtk);
+        if (tempBlkLeft > 0 && remainingEAtk > 0) {
+          const tempBlocked = Math.min(tempBlkLeft, remainingEAtk);
+          tempBlkLeft -= tempBlocked;
           remainingEAtk -= tempBlocked;
         }
         const blockedByPlayer = Math.min(snap.pBlock, remainingEAtk);
@@ -1933,9 +1935,15 @@ window.CombatEngine = (function () {
         snap.pHp = Math.max(0, snap.pHp - dmgToPlayer);
 
         function applyRetaliation(rawDmg) {
-          const blkHit = Math.min(snap.pBlock, rawDmg);
+          let rem = rawDmg;
+          if (tempBlkLeft > 0 && rem > 0) {
+            const tb = Math.min(tempBlkLeft, rem);
+            tempBlkLeft -= tb;
+            rem -= tb;
+          }
+          const blkHit = Math.min(snap.pBlock, rem);
           snap.pBlock -= blkHit;
-          const hpHit = rawDmg - blkHit;
+          const hpHit = rem - blkHit;
           snap.pHp = Math.max(0, snap.pHp - hpHit);
         }
 
@@ -1989,7 +1997,9 @@ window.CombatEngine = (function () {
           GameAudio.doom(pitchMul);
         }
         if (snap.eDoom > 0 && snap.eHp > 0) {
-          snap.eHp = Math.max(0, snap.eHp - snap.eDoom);
+          const eDoomBlocked = Math.min(snap.eBlock, snap.eDoom);
+          snap.eBlock -= eDoomBlocked;
+          snap.eHp = Math.max(0, snap.eHp - (snap.eDoom - eDoomBlocked));
         }
 
         if (eDoomApplied > 0 && (snap.eHp > 0 || eHeal > 0)) {
@@ -1997,7 +2007,15 @@ window.CombatEngine = (function () {
           GameAudio.doom(pitchMul * 0.85);
         }
         if (snap.pDoom > 0 && snap.pHp > 0) {
-          snap.pHp = Math.max(0, snap.pHp - snap.pDoom);
+          let remPDoom = snap.pDoom;
+          if (tempBlkLeft > 0) {
+            const tbDoom = Math.min(tempBlkLeft, remPDoom);
+            tempBlkLeft -= tbDoom;
+            remPDoom -= tbDoom;
+          }
+          const pDoomBlocked = Math.min(snap.pBlock, remPDoom);
+          snap.pBlock -= pDoomBlocked;
+          snap.pHp = Math.max(0, snap.pHp - (remPDoom - pDoomBlocked));
         }
 
         // Healing applies AFTER all beat damage & Doom ticks; healing back to >0 saves from 0 HP!
