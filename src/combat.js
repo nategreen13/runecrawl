@@ -1367,15 +1367,19 @@ window.CombatEngine = (function () {
     let stepTimer = null;
     let lastRaf = performance.now();
 
+    function getSlotGroupKey(t) {
+      const r = state.runes[t];
+      if (!r || !r.extraSlot) return null;
+      return getExtraSlotRuneBaseName(r) || t;
+    }
+
     function getUnlockedSubSlotCount() {
-      const distinctNames = new Set();
+      const distinctGroups = new Set();
       for (const t of sequence) {
-        const r = state.runes[t];
-        if (r && r.extraSlot) {
-          distinctNames.add(getExtraSlotRuneBaseName(r) || t);
-        }
+        const g = getSlotGroupKey(t);
+        if (g) distinctGroups.add(g);
       }
-      return Math.min(5, distinctNames.size);
+      return Math.min(5, distinctGroups.size);
     }
 
     function countRuneInPlan(t) {
@@ -1418,32 +1422,34 @@ window.CombatEngine = (function () {
         mainCounts[finalId] = (mainCounts[finalId] || 0) + 1;
       }
 
-      // Drop invalid / self-referencing / over-limit sub-slot assignments
+      // Drop sub-slots on non-slot beats, self-referencing beats, over-limit copies, or >1 slot per +SLOT rune name
       const totalCounts = { ...mainCounts };
-      const validEntries = [];
+      const usedGroups = new Set();
+      const nextSubAssignments = {};
       for (const idx of Object.keys(subAssignments)
         .map(Number)
         .sort((a, b) => a - b)) {
         const subT = subAssignments[idx];
         if (!Number.isInteger(idx) || idx < 0 || idx >= 5) continue;
+        const hostGroup = getSlotGroupKey(sequence[idx]);
+        if (!hostGroup || usedGroups.has(hostGroup)) continue;
         if (!subT || !state.runes[subT] || subT === sequence[idx]) continue;
         const subId = getRuneIdentity(subT);
         if ((totalCounts[subId] || 0) >= MAX_RUNE_PLAYS_PER_COMBAT) continue;
         totalCounts[subId] = (totalCounts[subId] || 0) + 1;
-        validEntries.push([idx, subT]);
+        usedGroups.add(hostGroup);
+        nextSubAssignments[idx] = subT;
       }
+      subAssignments = nextSubAssignments;
 
-      // Cap number of active sub-slots to distinct +SLOT runes in sequence
       const maxSub = getUnlockedSubSlotCount();
-      subAssignments = {};
-      for (const [idx, subT] of validEntries.slice(0, maxSub)) {
-        subAssignments[idx] = subT;
-      }
-
       if (maxSub === 0) {
         targetMode = 'main';
         activeSubEditIdx = null;
-      } else if (activeSubEditIdx !== null && (activeSubEditIdx < 0 || activeSubEditIdx >= 5)) {
+      } else if (
+        activeSubEditIdx !== null &&
+        (activeSubEditIdx < 0 || activeSubEditIdx >= 5 || !getSlotGroupKey(sequence[activeSubEditIdx]))
+      ) {
         targetMode = 'main';
         activeSubEditIdx = null;
       }
@@ -1621,9 +1627,15 @@ window.CombatEngine = (function () {
 
       const pRow = document.getElementById('player-beat-row');
       sanitizePlan();
-      const unlockedSubCount = getUnlockedSubSlotCount();
-      const placedSubCount = Object.keys(subAssignments).length;
-      const showEmptySubChoices = unlockedSubCount > 0 && (placedSubCount < unlockedSubCount || targetMode === 'sub') && !running;
+      const placedGroups = new Set();
+      for (const idxKey of Object.keys(subAssignments)) {
+        const gKey = getSlotGroupKey(sequence[Number(idxKey)]);
+        if (gKey) placedGroups.add(gKey);
+      }
+      const editingGroupKey =
+        !running && targetMode === 'sub' && activeSubEditIdx !== null
+          ? getSlotGroupKey(sequence[activeSubEditIdx])
+          : null;
 
       pRow.innerHTML = sequence
         .map((type, idx) => {
@@ -1633,11 +1645,13 @@ window.CombatEngine = (function () {
           const splitStyle = rTypes.length > 1 ? buildSplitBgStyle(rTypes.map((k) => GEM_SLOT_HEX[k])) : '';
           const isSel = !running && targetMode === 'main' && selectedSlot === idx;
           const isSubSel = !running && targetMode === 'sub' && activeSubEditIdx === idx;
-          const assignedSubType = subAssignments[idx] || null;
+          const hostGroup = getSlotGroupKey(type);
+          const assignedSubType = hostGroup ? subAssignments[idx] || null : null;
           const subRune = assignedSubType ? state.runes[assignedSubType] : null;
           const subTypes = subRune ? getRuneTypes(subRune) : [];
           const subSplitStyle = subTypes.length > 1 ? buildSplitBgStyle(subTypes.map((k) => GEM_SLOT_HEX[k])) : '';
-          const showThisSub = Boolean(subRune) || showEmptySubChoices;
+          const canShowEmptySlot = Boolean(hostGroup && !running && (!placedGroups.has(hostGroup) || editingGroupKey === hostGroup));
+          const showThisSub = Boolean(subRune) || canShowEmptySlot;
           const subHtml = showThisSub
             ? subRune
               ? `<div class="beat-subslot ${isSubSel ? 'sub-selected' : ''}" data-subslot="${idx}"${subSplitStyle} ${runeTipAttrs(subRune)}>
@@ -1731,8 +1745,9 @@ window.CombatEngine = (function () {
         pRow.querySelectorAll('[data-subslot]').forEach((el) => {
           el.onclick = (ev) => {
             ev.stopPropagation();
-            if (getUnlockedSubSlotCount() <= 0) return;
             const clickedIdx = Number(el.dataset.subslot);
+            const clickedGroup = getSlotGroupKey(sequence[clickedIdx]);
+            if (!clickedGroup) return;
             if (targetMode === 'sub' && activeSubEditIdx === clickedIdx && subAssignments[clickedIdx]) {
               targetMode = 'main';
               activeSubEditIdx = null;
@@ -1741,8 +1756,9 @@ window.CombatEngine = (function () {
                 targetMode === 'sub' &&
                 activeSubEditIdx !== null &&
                 activeSubEditIdx !== clickedIdx &&
+                getSlotGroupKey(sequence[activeSubEditIdx]) === clickedGroup &&
                 !subAssignments[clickedIdx] &&
-                Object.keys(subAssignments).length >= getUnlockedSubSlotCount()
+                subAssignments[activeSubEditIdx]
               ) {
                 delete subAssignments[activeSubEditIdx];
               }
@@ -1779,7 +1795,7 @@ window.CombatEngine = (function () {
         paletteMount.querySelectorAll('[data-pick]').forEach((el) => {
           el.onclick = () => {
             const pickedType = el.dataset.pick;
-            if (targetMode === 'sub' && activeSubEditIdx !== null && getUnlockedSubSlotCount() > 0) {
+            if (targetMode === 'sub' && activeSubEditIdx !== null && getSlotGroupKey(sequence[activeSubEditIdx])) {
               if (pickedType === sequence[activeSubEditIdx]) return;
               if (!canPlaceRuneInTarget(pickedType, 'sub', activeSubEditIdx)) return;
               subAssignments[activeSubEditIdx] = pickedType;
