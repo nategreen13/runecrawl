@@ -103,16 +103,187 @@ window.CombatEngine = (function () {
       secStunBeats: 2,
       desc: 'Once/fight: Shatters Enemy Block to 0, Triples Enemy Doom (min +12) & Stuns Enemy for 2 beats!',
     },
+    PYROPE: {
+      key: 'PYROPE', secretKey: 'PYROPE', name: 'Pyrope', gem: 'Pyrope',
+      color: '#f87171', slotHex: '#631d1d', sprite: 'A', tint: 'hue-rotate(-10deg) saturate(140%) brightness(110%)',
+      role: 'Veteran Nova', fx: 'meteor_fire', atk: 40, perBattleAtk: 5, pierce: 25,
+      desc: 'Once/fight: Deals 40 + 5x Battles Faced DMG (+25 Pierce vs Block)!',
+    },
+    CELESTITE: {
+      key: 'CELESTITE', secretKey: 'CELESTITE', name: 'Celestite', gem: 'Celestite',
+      color: '#7dd3fc', slotHex: '#18446b', sprite: 'B', tint: 'hue-rotate(15deg) saturate(125%) brightness(115%)',
+      role: 'Sky Bastion', fx: 'ice_fortress', blk: 60, tempBlk: 25, weakenAtk: 10,
+      desc: 'Once/fight: +60 Block, +25 Temp Block & -10 Foe ATK this beat!',
+    },
+    BISMUTH: {
+      key: 'BISMUTH', secretKey: 'BISMUTH', name: 'Bismuth', gem: 'Bismuth',
+      color: '#f472b6', slotHex: '#59204c', sprite: 'CHROME', tint: 'hue-rotate(285deg) saturate(155%) brightness(108%)',
+      role: 'Shield Thief', fx: 'flip_fire', secStealBlockMul: 2,
+      desc: 'Once/fight: Steals ALL Enemy Block for yourself & deals 2x stolen Block as DMG!',
+    },
+    MOLDAVITE: {
+      key: 'MOLDAVITE', secretKey: 'MOLDAVITE', name: 'Moldavite', gem: 'Moldavite',
+      color: '#a3e635', slotHex: '#2f4d14', sprite: 'JADE', tint: 'hue-rotate(-32deg) saturate(135%) brightness(108%)',
+      role: 'Cosmic Blight', fx: 'void_nova', doom: 18, cleanseDoom: 99, secDetonateDoom: 2,
+      desc: 'Once/fight: +18 Doom, cleanses ALL Self-Doom & ticks Enemy Doom TWICE this beat!',
+    },
+    SERAPHINITE: {
+      key: 'SERAPHINITE', secretKey: 'SERAPHINITE', name: 'Seraphinite', gem: 'Seraphinite',
+      color: '#86efac', slotHex: '#1b573b', sprite: 'D', tint: 'hue-rotate(22deg) saturate(110%) brightness(118%)',
+      role: 'Angel Wings', fx: 'boon_nova', secFullHeal: true, blk: 15, tempBlk: 35,
+      desc: 'Once/fight: Restores you to FULL HP, +15 Block & +35 Temp Block!',
+    },
+    CHAROITE: {
+      key: 'CHAROITE', secretKey: 'CHAROITE', name: 'Charoite', gem: 'Charoite',
+      color: '#d8b4fe', slotHex: '#4b226b', sprite: 'C', tint: 'hue-rotate(18deg) saturate(135%) brightness(112%)',
+      role: 'Curse Reversal', fx: 'void_nova', secSelfDoomToEnemyMul: 4, atk: 30,
+      desc: 'Once/fight: Converts all Self-Doom into 4x Enemy Doom & deals 30 DMG!',
+    },
+    LABRADORITE: {
+      key: 'LABRADORITE', secretKey: 'LABRADORITE', name: 'Labradorite', gem: 'Labradorite',
+      color: '#38bdf8', slotHex: '#1b3d59', sprite: 'OPAL', tint: 'hue-rotate(190deg) saturate(130%)',
+      role: 'Bookend Echo', fx: 'boon_nova', secEchoFirstLast: true, atk: 15, blk: 15,
+      desc: 'Once/fight: Replays BOTH Beat 1 & Beat 5 runes right now + 15 DMG & 15 Block!',
+    },
+    SPECTROLITE: {
+      key: 'SPECTROLITE', secretKey: 'SPECTROLITE', name: 'Spectrolite', gem: 'Spectrolite',
+      color: '#facc15', slotHex: '#4f3a11', sprite: 'diamond', tint: 'saturate(150%) brightness(108%)',
+      role: 'Prismatic Choir', fx: 'meteor_fire', secAllFourSlots: true,
+      desc: 'Once/fight: Unleashes ALL 4 of your equipped Ruby, Sapphire, Onyx & Emerald runes simultaneously!',
+    },
+    METEORITE: {
+      key: 'METEORITE', secretKey: 'METEORITE', name: 'Meteorite', gem: 'Meteorite',
+      color: '#fb923c', slotHex: '#592914', sprite: 'BLOODSTONE', tint: 'hue-rotate(25deg) saturate(125%) brightness(105%)',
+      role: 'Starfall Salvo', fx: 'meteor_fire', atk: 35, repeatHits: 4, pierce: 10,
+      desc: 'Once/fight: Strikes 4 TIMES for 35 DMG each (+10 Pierce — 140 DMG total)!',
+    },
+    ORICHALCUM: {
+      key: 'ORICHALCUM', secretKey: 'ORICHALCUM', name: 'Orichalcum', gem: 'Orichalcum',
+      color: '#fcd34d', slotHex: '#5c4610', sprite: 'AMBER', tint: 'hue-rotate(14deg) saturate(145%) brightness(110%)',
+      role: 'Mythic Forge', fx: 'meteor_fire', secMidFightHone: true, atk: 30, blk: 30,
+      desc: 'Once/fight: Permanently +1 Hones your active Ruby & Sapphire stones mid-fight + 30 DMG & 30 Block!',
+    },
+    TEKTITE: {
+      key: 'TEKTITE', secretKey: 'TEKTITE', name: 'Tektite', gem: 'Tektite',
+      color: '#94a3b8', slotHex: '#2c3340', sprite: 'OBSIDIAN', tint: 'hue-rotate(-25deg) saturate(85%) brightness(115%)',
+      role: 'VoidCleaver', fx: 'void_nova', secMaxHpCutPct: 25, atk: 20,
+      desc: 'Once/fight: True-cuts 25% of Enemy Max/Current HP (ignores Block) + 20 DMG!',
+    },
+    RHODONITE: {
+      key: 'RHODONITE', secretKey: 'RHODONITE', name: 'Rhodonite', gem: 'Rhodonite',
+      color: '#fda4af', slotHex: '#631d32', sprite: 'BLOODSTONE', tint: 'hue-rotate(-18deg) saturate(135%) brightness(115%)',
+      role: 'Vengeance Heart', fx: 'flip_fire', secMissingHpMul: 2, heal: 25,
+      desc: 'Once/fight: Deals 2x your missing HP as DMG & Heals 25 HP!',
+    },
+    KYANITE: {
+      key: 'KYANITE', secretKey: 'KYANITE', name: 'Kyanite', gem: 'Kyanite',
+      color: '#60a5fa', slotHex: '#183063', sprite: 'B', tint: 'hue-rotate(-14deg) saturate(145%) brightness(106%)',
+      role: 'Aegis Sanctuary', fx: 'ice_fortress', blk: 45, atk: 30, secInvulnBeats: 2,
+      desc: 'Once/fight: Grants COMPLETE Invulnerability for 2 beats + 45 Block & 30 DMG!',
+    },
+    CINNABAR: {
+      key: 'CINNABAR', secretKey: 'CINNABAR', name: 'Cinnabar', gem: 'Cinnabar',
+      color: '#ef4444', slotHex: '#631414', sprite: 'A', tint: 'hue-rotate(12deg) saturate(150%) brightness(98%)',
+      role: 'Plague Reactor', fx: 'meteor_fire', atk: 55, doom: 14, doubleEnemyDoom: true, selfDoom: 4, cleanseDoom: 6,
+      desc: 'Once/fight: 55 DMG, +14 Doom & DOUBLES Foe Doom (+4 Self-Doom, then -6 Cleanse)!',
+    },
+    PHENAKITE: {
+      key: 'PHENAKITE', secretKey: 'PHENAKITE', name: 'Phenakite', gem: 'Phenakite',
+      color: '#f8fafc', slotHex: '#3f4754', sprite: 'OPAL', tint: 'saturate(60%) brightness(120%)',
+      role: 'Total Counter', fx: 'flip_ice', secCounterEnemyMul: 3, weakenAtk: 999,
+      desc: "Once/fight: Negates Enemy's attack this beat & strikes back for 3x its intended DMG!",
+    },
+    SHUNGITE: {
+      key: 'SHUNGITE', secretKey: 'SHUNGITE', name: 'Shungite', gem: 'Shungite',
+      color: '#cbd5e1', slotHex: '#232730', sprite: 'CHROME', tint: 'brightness(78%) contrast(120%)',
+      role: 'Null Field', fx: 'void_nova', secSilenceTraits: true, atk: 25, blk: 25,
+      desc: 'Once/fight: Permanently silences ALL Enemy passive traits for this fight + 25 DMG & 25 Block!',
+    },
+    SELENITE: {
+      key: 'SELENITE', secretKey: 'SELENITE', name: 'Selenite', gem: 'Selenite',
+      color: '#e0f2fe', slotHex: '#274357', sprite: 'pearl', tint: 'hue-rotate(180deg) brightness(112%)',
+      role: 'MoonWard Aura', fx: 'ice_fortress', secHalveDamage: true, heal: 20, blk: 15,
+      desc: 'Once/fight: HALVES all Enemy attack DMG for the rest of the fight + Heal 20 & 15 Block!',
+    },
+    SUGILITE: {
+      key: 'SUGILITE', secretKey: 'SUGILITE', name: 'Sugilite', gem: 'Sugilite',
+      color: '#e879f9', slotHex: '#52175c', sprite: 'C', tint: 'hue-rotate(38deg) saturate(140%) brightness(112%)',
+      role: 'Crimson Siphon', fx: 'void_nova', secLeechAura: 12, atk: 20,
+      desc: 'Once/fight: Drains 12 Enemy HP & heals you +8 HP at the end of EVERY remaining beat + 20 DMG!',
+    },
+    STIBNITE: {
+      key: 'STIBNITE', secretKey: 'STIBNITE', name: 'Stibnite', gem: 'Stibnite',
+      color: '#94a3b8', slotHex: '#333b4a', sprite: 'CHROME', tint: 'hue-rotate(210deg) saturate(120%) brightness(92%)',
+      role: 'Soul Execution', fx: 'flip_fire', pctHp: 70, doom: 10,
+      desc: "Once/fight: Deals 70% of Enemy's current HP + 10 Doom!",
+    },
+    GALENA: {
+      key: 'GALENA', secretKey: 'GALENA', name: 'Galena', gem: 'Galena',
+      color: '#c084fc', slotHex: '#372357', sprite: 'OBSIDIAN', tint: 'hue-rotate(155deg) saturate(135%) brightness(110%)',
+      role: 'Doom Detonator', fx: 'void_nova', secDoomBurstMul: 5, atk: 20,
+      desc: 'Once/fight: Deals 5x current Enemy Doom as true piercing DMG (without removing Doom) + 20 DMG!',
+    },
+    HOWLITE: {
+      key: 'HOWLITE', secretKey: 'HOWLITE', name: 'Howlite', gem: 'Howlite',
+      color: '#f1f5f9', slotHex: '#3d454d', sprite: 'pearl', tint: 'brightness(118%) contrast(105%)',
+      role: 'Peace Seal', fx: 'boon_nova', secShatterBlock: true, weakenAtk: 99, blk: 30, heal: 20,
+      desc: 'Once/fight: Resets Enemy Block to 0, -99 Foe ATK this beat, +30 Block & Heal 20!',
+    },
+    APATITE: {
+      key: 'APATITE', secretKey: 'APATITE', name: 'Apatite', gem: 'Apatite',
+      color: '#2dd4bf', slotHex: '#124a45', sprite: 'turquoise', tint: 'hue-rotate(12deg) saturate(135%)',
+      role: 'Shield Shatter', fx: 'flip_ice', secConsumeBlockMul: 5, pierce: 999,
+      desc: 'Once/fight: Consumes ALL your Block (min 10) to deal 5x that Block as Piercing DMG!',
+    },
+    IOLITE: {
+      key: 'IOLITE', secretKey: 'IOLITE', name: 'Iolite', gem: 'Iolite',
+      color: '#818cf8', slotHex: '#22265c', sprite: 'B', tint: 'hue-rotate(36deg) saturate(135%) brightness(108%)',
+      role: 'Vault Compass', fx: 'boon_nova', gold: 25, atk: 15, blk: 15, heal: 15,
+      desc: 'Once/fight: +25 Coins, 15 DMG, 15 Block & Heal 15 HP!',
+    },
+    FULGURITE: {
+      key: 'FULGURITE', secretKey: 'FULGURITE', name: 'Fulgurite', gem: 'Fulgurite',
+      color: '#fde047', slotHex: '#594e14', sprite: 'AMBER', tint: 'hue-rotate(24deg) saturate(160%) brightness(115%)',
+      role: 'Lightning Cage', fx: 'meteor_fire', atk: 22, repeatHits: 5, secStunBeats: 1,
+      desc: 'Once/fight: Strikes 5 TIMES for 22 DMG (110 DMG) & Stuns Enemy for 1 beat!',
+    },
   };
   const SECRET_KEYS = Object.keys(SECRET_STONES);
 
-  // Super-Rare Gemstone presets ready for upcoming Special Quest / Rare Event runes
+  // 30 Gem-Named Super Runes (stackable passive relics — after collecting all 30, duplicates multiply bonuses!)
   const SUPER_GEMS = {
-    amber: { gem: 'Amber', color: '#fb923c', sprite: 'gem_amber', role: 'Echo / Trigger' },
-    diamond: { gem: 'Diamond', color: '#f8fafc', sprite: 'gem_diamond', role: 'Wild Legend' },
-    turquoise: { gem: 'Turquoise', color: '#2dd4bf', sprite: 'gem_turquoise', role: 'Bonus 6th Beat' },
-    pearl: { gem: 'Pearl', color: '#f1f5f9', sprite: 'gem_pearl', role: 'Pure Mirror' },
+    amber:         { gem: 'Amber',         color: '#fb923c', sprite: 'gem_amber',      tint: '',                                          role: 'Echo Trigger',    desc: 'Beat 5 echoes Beat 1 Attack/Block/Doom at 50% per copy.' },
+    diamond:       { gem: 'Diamond',       color: '#f8fafc', sprite: 'gem_diamond',    tint: '',                                          role: 'Opening Burst',   desc: 'Beat 1 gains +4 ATK & +4 Block per copy every cycle.' },
+    turquoise:     { gem: 'Turquoise',     color: '#2dd4bf', sprite: 'gem_turquoise',  tint: '',                                          role: 'Closing Strike',  desc: 'Beat 5 gains +8 ATK & +4 Block per copy every cycle.' },
+    pearl:         { gem: 'Pearl',         color: '#f1f5f9', sprite: 'gem_pearl',      tint: '',                                          role: 'Pure Opening',    desc: 'Combat start (Cycle 1 Beat 1) grants +4 Block & +4 HP per copy.' },
+    sunstone:      { gem: 'Sunstone',      color: '#f97316', sprite: 'gem_ruby',       tint: 'hue-rotate(20deg) saturate(140%)',          role: 'Ruby Amplifier',  desc: 'Every Ruby main beat deals +3 ATK per copy.' },
+    moonstone:     { gem: 'Moonstone',     color: '#bae6fd', sprite: 'gem_sapphire',   tint: 'hue-rotate(-15deg) brightness(122%)',       role: 'Sapphire Ward',   desc: 'Every Sapphire main beat grants +3 Block per copy.' },
+    amethyst:      { gem: 'Amethyst',      color: '#c084fc', sprite: 'gem_onyx',       tint: 'hue-rotate(-12deg) brightness(112%)',       role: 'Onyx Curse',      desc: 'Every Onyx main beat inflicts +1 Doom per copy.' },
+    peridot:       { gem: 'Peridot',       color: '#a3e635', sprite: 'gem_emerald',    tint: 'hue-rotate(-30deg) brightness(115%)',       role: 'Emerald Bloom',   desc: 'Every Emerald main beat heals +2 HP per copy.' },
+    citrine:       { gem: 'Citrine',       color: '#facc15', sprite: 'gem_amber',      tint: 'hue-rotate(15deg) brightness(118%)',        role: 'Solar Tithe',     desc: 'Start of fight +2 Coins & Beat 3 gains +2 ATK per copy.' },
+    topaz:         { gem: 'Topaz',         color: '#fbbf24', sprite: 'gem_diamond',    tint: 'hue-rotate(30deg) saturate(135%)',          role: 'Shield Piercer',  desc: 'All attacks gain +2 Pierce vs Enemy Block per copy.' },
+    garnet:        { gem: 'Garnet',        color: '#dc2626', sprite: 'gem_ruby',       tint: 'hue-rotate(-12deg) saturate(125%)',         role: 'Blood Thorns',    desc: 'Every beat gains +4 Thorns reflection per copy.' },
+    aquamarine:    { gem: 'Aquamarine',    color: '#67e8f9', sprite: 'gem_turquoise',  tint: 'hue-rotate(-18deg) brightness(115%)',       role: 'Tidal Shield',    desc: 'Every beat grants +3 Temp Block per copy.' },
+    tourmaline:    { gem: 'Tourmaline',    color: '#f472b6', sprite: 'gem_ruby',       tint: 'hue-rotate(310deg) saturate(130%)',         role: 'Beat 2 Surge',    desc: 'Beat 2 gains +5 ATK & +3 Block per copy every cycle.' },
+    tanzanite:     { gem: 'Tanzanite',     color: '#818cf8', sprite: 'gem_sapphire',   tint: 'hue-rotate(42deg) saturate(130%)',          role: 'Beat 3 Hex',      desc: 'Beat 3 inflicts +3 Doom & cleanses -1 Self-Doom per copy.' },
+    morganite:     { gem: 'Morganite',     color: '#fda4af', sprite: 'gem_pearl',      tint: 'hue-rotate(320deg) saturate(180%)',         role: 'Beat 4 Balm',     desc: 'Beat 4 grants +4 HP & +4 Block per copy every cycle.' },
+    alexandrite:   { gem: 'Alexandrite',   color: '#e879f9', sprite: 'gem_opal',       tint: 'hue-rotate(60deg) saturate(135%)',          role: 'Dual Tempo',      desc: 'Even beats gain +4 ATK; odd beats gain +4 Block per copy.' },
+    spinel:        { gem: 'Spinel',        color: '#fb7185', sprite: 'gem_ruby',       tint: 'hue-rotate(340deg) brightness(110%)',       role: 'Cycle Rage',      desc: 'From Cycle 2 onward, gain +6 ATK every beat per copy.' },
+    zircon:        { gem: 'Zircon',        color: '#94a3b8', sprite: 'gem_chrome',     tint: 'brightness(112%)',                          role: 'Disarming Gleam', desc: 'Weakens Enemy attacks by -2 ATK every beat per copy.' },
+    lapis:         { gem: 'Lapis',         color: '#2563eb', sprite: 'gem_sapphire',   tint: 'hue-rotate(15deg) saturate(140%)',          role: 'Citadel Start',   desc: 'Begin every combat with +8 starting Block per copy.' },
+    malachite:     { gem: 'Malachite',     color: '#10b981', sprite: 'gem_jade',       tint: 'hue-rotate(10deg) saturate(125%)',          role: 'Purifying Vein',  desc: 'Cleanses -1 Self-Doom at the end of every beat per copy.' },
+    fluorite:      { gem: 'Fluorite',      color: '#a78bfa', sprite: 'gem_opal',       tint: 'hue-rotate(120deg) saturate(135%)',         role: 'Sub-Slot Boost',  desc: 'Whenever a companion +SLOT triggers, gain +4 ATK & +4 Blk per copy.' },
+    kunzite:       { gem: 'Kunzite',       color: '#f0abfc', sprite: 'gem_diamond',    tint: 'hue-rotate(285deg) saturate(140%)',         role: 'Multi-Prism',     desc: 'Playing a Dual/Triple/Quad stone grants +5 HP & +3 ATK per copy.' },
+    azurite:       { gem: 'Azurite',       color: '#38bdf8', sprite: 'gem_sapphire',   tint: 'hue-rotate(-10deg) contrast(115%)',         role: 'Counter Stance',  desc: 'Whenever an Enemy blocks, gain +3 Block & +3 ATK per copy.' },
+    heliodor:      { gem: 'Heliodor',      color: '#fde047', sprite: 'gem_sec_amber',  tint: 'hue-rotate(18deg) brightness(115%)',        role: 'Blight Punisher', desc: 'When Enemy has >=5 Doom, deal +6 bonus ATK per copy.' },
+    pyrite:        { gem: 'Pyrite',        color: '#eab308', sprite: 'gem_amber',      tint: 'hue-rotate(25deg) contrast(115%)',          role: "Fool's Bounty",   desc: 'Earn +2 bonus Coins after every fight victory per copy.' },
+    tigereye:      { gem: 'Tiger Eye',     color: '#d97706', sprite: 'gem_amber',      tint: 'hue-rotate(-12deg) contrast(120%)',         role: 'Exposed Crit',    desc: 'Attacking an unblocked Enemy deals +5 bonus DMG per copy.' },
+    aventurine:    { gem: 'Aventurine',    color: '#34d399', sprite: 'gem_emerald',    tint: 'hue-rotate(22deg) brightness(110%)',        role: 'Lucky Cycle',     desc: 'Beat 1 of every cycle heals +3 HP & +1 Coin per copy.' },
+    beryl:         { gem: 'Beryl',         color: '#60a5fa', sprite: 'gem_turquoise',  tint: 'hue-rotate(30deg) saturate(120%)',          role: 'Percent Shred',   desc: 'Every attack beat adds +2% of Enemy Current HP per copy.' },
+    rhodochrosite: { gem: 'Rhodochrosite', color: '#f43f5e', sprite: 'gem_bloodstone', tint: 'hue-rotate(-20deg) brightness(115%)',       role: 'Secret Amplifier',desc: 'Every Secret Stone activation grants +15 ATK & +15 Blk per copy.' },
+    larimar:       { gem: 'Larimar',       color: '#38bdf8', sprite: 'gem_pearl',      tint: 'hue-rotate(175deg) saturate(210%)',         role: 'Serene Tide',     desc: 'Beat 5 heals +3 HP & Campfire restores extra +6% Max HP per copy.' },
   };
+  const SUPER_KEYS = Object.keys(SUPER_GEMS);
 
   // Expanded Gemstone Rune Catalog across all mechanics & rarities
   const RUNE_CATALOG = {
@@ -330,9 +501,23 @@ window.CombatEngine = (function () {
     if (GEM_META[type]) return GEM_META[type];
     if (SECRET_STONES[type]) {
       const s = SECRET_STONES[type];
-      return { key: s.key, gem: s.name, color: s.color, sprite: s.sprite, role: s.role, slotHex: s.slotHex, isSecret: true };
+      return {
+        key: s.key,
+        gem: s.name,
+        color: s.color,
+        sprite: s.sprite,
+        tint: s.tint || '',
+        role: s.role,
+        slotHex: s.slotHex,
+        isSecret: true,
+      };
     }
     return GEM_META.A;
+  }
+
+  function getRelicCopies(relics, key) {
+    if (!relics || !relics[key]) return 0;
+    return relics[key] === true ? 1 : Math.max(0, Number(relics[key]) || 0);
   }
 
   function isSecretType(type) {
@@ -610,13 +795,19 @@ window.CombatEngine = (function () {
   }
 
   function renderGemImg(type, lg = false, extraStyle = '') {
-    const src = PixelSprites.getGemDataUrl(type);
-    const styleAttr = extraStyle ? ` style="${extraStyle}"` : '';
-    return `<img class="gem-icon ${lg ? 'lg' : ''}" src="${src}" alt="${getGemMeta(type).gem}"${styleAttr} />`;
+    const meta = getGemMeta(type);
+    const spriteKey = isSecretType(type) ? (meta.sprite || type) : type;
+    const src = PixelSprites.getGemDataUrl(spriteKey);
+    const styleVal = extraStyle || (meta.tint ? `filter: ${meta.tint}` : '');
+    const styleAttr = styleVal ? ` style="${styleVal}"` : '';
+    return `<img class="gem-icon ${lg ? 'lg' : ''}" src="${src}" alt="${meta.gem}"${styleAttr} />`;
   }
 
   function renderRuneGemImg(rune, lg = false, extraStyle = '') {
     if (!rune) return '';
+    if (rune.isSecret || isSecretType(rune.type)) {
+      return renderGemImg(rune.secretKey || rune.type, lg, '');
+    }
     const types = getRuneTypes(rune);
     if (types.length > 1) {
       const src = PixelSprites.getMultiGemDataUrl(types);
@@ -629,8 +820,9 @@ window.CombatEngine = (function () {
 
   function renderSuperGemImg(key, lg = false) {
     const meta = SUPER_GEMS[key] || SUPER_GEMS.amber;
-    const src = PixelSprites.getGemDataUrl(key);
-    return `<img class="gem-icon ${lg ? 'lg' : ''}" src="${src}" alt="${meta.gem}" />`;
+    const src = PixelSprites.getDataUrl(meta.sprite || 'gem_amber', 0);
+    const styleAttr = meta.tint ? ` style="filter: ${meta.tint}"` : '';
+    return `<img class="gem-icon ${lg ? 'lg' : ''}" src="${src}" alt="${meta.gem}"${styleAttr} />`;
   }
 
   function getRuneShadeFilter(rune) {
@@ -684,7 +876,24 @@ window.CombatEngine = (function () {
     if (rune.secEqualEnemyHp) chips.push(`<span class="cond-chip" style="color:#e2e8f0;border-color:#e2e8f0">=FOE HP</span>`);
     if (rune.grantsExtraBeats) chips.push(`<span class="cond-chip" style="color:#fbbf24;border-color:#fbbf24">+${rune.grantsExtraBeats} BEATS</span>`);
     if (rune.secLifestealPct) chips.push(`<span class="cond-chip" style="color:#fb7185;border-color:#fb7185">${rune.secLifestealPct}% DRAIN</span>`);
-    if (rune.secShatterBlock) chips.push(`<span class="cond-chip" style="color:#a78bfa;border-color:#a78bfa">0🛡 3×☠ STUN</span>`);
+    if (rune.secShatterBlock) chips.push(`<span class="cond-chip" style="color:#a78bfa;border-color:#a78bfa">0🛡${rune.secTripleDoom ? ' 3×☠' : ''}${rune.secStunBeats ? ' STUN' : ''}</span>`);
+    if (rune.secStealBlockMul) chips.push(`<span class="cond-chip" style="color:#f472b6;border-color:#f472b6">STEAL🛡×${rune.secStealBlockMul}</span>`);
+    if (rune.secDetonateDoom) chips.push(`<span class="cond-chip" style="color:#a3e635;border-color:#a3e635">2×TICK</span>`);
+    if (rune.secFullHeal) chips.push(`<span class="cond-chip" style="color:#86efac;border-color:#86efac">FULL❤</span>`);
+    if (rune.secSelfDoomToEnemyMul) chips.push(`<span class="cond-chip" style="color:#d8b4fe;border-color:#d8b4fe">SELF☠→×4</span>`);
+    if (rune.secEchoFirstLast) chips.push(`<span class="cond-chip" style="color:#38bdf8;border-color:#38bdf8">B1+B5</span>`);
+    if (rune.secAllFourSlots) chips.push(`<span class="cond-chip" style="color:#facc15;border-color:#facc15">ALL 4</span>`);
+    if (rune.secMidFightHone) chips.push(`<span class="cond-chip" style="color:#fcd34d;border-color:#fcd34d">+HONE A/B</span>`);
+    if (rune.secMaxHpCutPct) chips.push(`<span class="cond-chip" style="color:#94a3b8;border-color:#94a3b8">-${rune.secMaxHpCutPct}% MAX</span>`);
+    if (rune.secMissingHpMul) chips.push(`<span class="cond-chip" style="color:#fda4af;border-color:#fda4af">2×LOST❤</span>`);
+    if (rune.secInvulnBeats) chips.push(`<span class="cond-chip" style="color:#60a5fa;border-color:#60a5fa">INVULN ${rune.secInvulnBeats}</span>`);
+    if (rune.secCounterEnemyMul) chips.push(`<span class="cond-chip" style="color:#f8fafc;border-color:#f8fafc">COUNTER×${rune.secCounterEnemyMul}</span>`);
+    if (rune.secSilenceTraits) chips.push(`<span class="cond-chip" style="color:#cbd5e1;border-color:#cbd5e1">SILENCE</span>`);
+    if (rune.secHalveDamage) chips.push(`<span class="cond-chip" style="color:#e0f2fe;border-color:#e0f2fe">½ DMG</span>`);
+    if (rune.secLeechAura) chips.push(`<span class="cond-chip" style="color:#e879f9;border-color:#e879f9">AURA ${rune.secLeechAura}</span>`);
+    if (rune.secDoomBurstMul) chips.push(`<span class="cond-chip" style="color:#c084fc;border-color:#c084fc">${rune.secDoomBurstMul}×☠ DMG</span>`);
+    if (rune.secConsumeBlockMul) chips.push(`<span class="cond-chip" style="color:#2dd4bf;border-color:#2dd4bf">EAT🛡×${rune.secConsumeBlockMul}</span>`);
+    if (rune.secStunBeats && !rune.secShatterBlock) chips.push(`<span class="cond-chip" style="color:#fde047;border-color:#fde047">STUN ${rune.secStunBeats}</span>`);
     if (rune.isSecret) chips.push(`<span class="cond-chip" style="color:#fde68a;border-color:#fde68a">1/FIGHT</span>`);
     if ((rune.repeatHits || 1) >= 2) chips.push(`<span class="cond-chip" style="color:#facc15;border-color:#facc15">⚡×${rune.repeatHits}</span>`);
     if (rune.extraSlot && !opts.hideExtraSlot) chips.push(`<span class="seq-stat" style="color:#facc15">+SLOT</span>`);
@@ -2057,7 +2266,7 @@ window.CombatEngine = (function () {
       const snap = {
         pHp: state.hp,
         pMaxHp: state.maxHp,
-        pBlock: 0,
+        pBlock: getRelicCopies(state.superRelics, 'lapis') * 8,
         pDoom: 0,
         eHp: enemy.hp,
         eBlock: enemy.startBlock || 0,
@@ -2068,6 +2277,10 @@ window.CombatEngine = (function () {
         transformedD: null,
         usedSecrets: {},
         enemyStunnedBeats: 0,
+        playerInvulnBeats: 0,
+        traitsSilenced: false,
+        playerDamageHalved: false,
+        leechAura: 0,
         cycle: 1,
         beatIdx: 0,
         beatCount: 0,
@@ -2125,6 +2338,13 @@ window.CombatEngine = (function () {
         let pMaxHp = 0;
         let pDoubleDoom = 0;
         let pLifestealPct = 0;
+        let pDetonateDoom = 1;
+        let pFullHeal = false;
+        let pConsumeBlockMul = 0;
+        let pCounterEnemyMul = 0;
+        let pDoomBurstMul = 0;
+        let secretTriggeredThisBeat = false;
+        let subTriggeredThisBeat = false;
 
         function collectRuneContribution(rObj, slotType, allowBoonCap, isEcho = false) {
           if (!rObj) return;
@@ -2221,6 +2441,7 @@ window.CombatEngine = (function () {
               return;
             }
             snap.usedSecrets[slotKey] = true;
+            secretTriggeredThisBeat = true;
             if (rObj.secDoubleBefore) {
               let echoed = 0;
               for (let prev = 0; prev < i; prev++) {
@@ -2241,16 +2462,64 @@ window.CombatEngine = (function () {
                 cls: 'good',
               });
             }
+            if (rObj.secEchoFirstLast) {
+              const b1k = sequence[0];
+              const b5k = sequence[Math.min(4, totalBeats - 1)];
+              if (battleRunes[b1k]) collectRuneContribution(battleRunes[b1k], b1k, false, true);
+              if (battleRunes[b5k]) collectRuneContribution(battleRunes[b5k], b5k, false, true);
+              snap.logs.push({ text: `✦ [Labradorite] echoed Beat 1 & Beat 5!`, cls: 'good' });
+            }
+            if (rObj.secAllFourSlots) {
+              ['A', 'B', 'C', 'D'].forEach((k) => {
+                if (battleRunes[k]) collectRuneContribution(battleRunes[k], k, k === 'D' && !snap.transformedD, true);
+              });
+              snap.logs.push({ text: `✦ [Spectrolite] unleashed all 4 elemental slots!`, cls: 'good' });
+            }
+            if (rObj.secMidFightHone) {
+              ['A', 'B'].forEach((k) => {
+                if (state.runes[k]) {
+                  applyHoneToRuneObject(state.runes[k], 1, k, true);
+                  const eff = getEffectiveRune(state.runes[k], k, state.slotBuffs);
+                  if (eff) battleRunes[k] = { ...eff, _raw: state.runes[k] };
+                }
+              });
+              snap.logs.push({ text: `✦ [Orichalcum] permanently +1 Honed your Ruby & Sapphire!`, cls: 'good' });
+            }
             if (rObj.secEqualEnemyHp) {
               pAtk += Math.max(0, snap.eHp);
               snap.logs.push({ text: `✦ [Chrome] strikes for ${snap.eHp} (Enemy HP)!`, cls: 'good' });
             }
-            if (rObj.secLifestealPct) {
-              pLifestealPct = Math.max(pLifestealPct, rObj.secLifestealPct);
+            if (rObj.secMaxHpCutPct && snap.eHp > 0) {
+              const cut = Math.max(1, Math.ceil((snap.eHp * rObj.secMaxHpCutPct) / 100));
+              snap.eHp = Math.max(0, snap.eHp - cut);
+              snap.logs.push({ text: `✦ [Tektite] sliced ${cut} true HP!`, cls: 'good' });
+            }
+            if (rObj.secMissingHpMul) {
+              const lost = Math.max(0, snap.pMaxHp - snap.pHp);
+              pAtk += lost * rObj.secMissingHpMul;
+            }
+            if (rObj.secLifestealPct) pLifestealPct = Math.max(pLifestealPct, rObj.secLifestealPct);
+            if (rObj.secFullHeal) pFullHeal = true;
+            if (rObj.secDetonateDoom) pDetonateDoom = Math.max(pDetonateDoom, rObj.secDetonateDoom);
+            if (rObj.secConsumeBlockMul) pConsumeBlockMul = Math.max(pConsumeBlockMul, rObj.secConsumeBlockMul);
+            if (rObj.secCounterEnemyMul) pCounterEnemyMul = Math.max(pCounterEnemyMul, rObj.secCounterEnemyMul);
+            if (rObj.secDoomBurstMul) pDoomBurstMul = Math.max(pDoomBurstMul, rObj.secDoomBurstMul);
+            if (rObj.secStealBlockMul) {
+              const stolen = snap.eBlock;
+              snap.eBlock = 0;
+              pBlk += stolen;
+              pAtk += stolen * rObj.secStealBlockMul;
+              snap.logs.push({ text: `✦ [Bismuth] stole ${stolen} Enemy Block (${stolen * rObj.secStealBlockMul} DMG)!`, cls: 'good' });
+            }
+            if (rObj.secSelfDoomToEnemyMul) {
+              const converted = snap.pDoom * rObj.secSelfDoomToEnemyMul;
+              snap.pDoom = 0;
+              pDoom += converted;
+              snap.logs.push({ text: `✦ [Charoite] inverted Self-Doom into +${converted} Enemy Doom!`, cls: 'good' });
             }
             if (rObj.secShatterBlock) {
               snap.eBlock = 0;
-              snap.logs.push({ text: `✦ [Obsidian] shattered Enemy Block to 0!`, cls: 'good' });
+              snap.logs.push({ text: `✦ [${rObj.name}] shattered Enemy Block to 0!`, cls: 'good' });
             }
             if (rObj.secTripleDoom) {
               const doomGain = Math.max(rObj.secTripleDoom, snap.eDoom * 2);
@@ -2258,7 +2527,23 @@ window.CombatEngine = (function () {
             }
             if (rObj.secStunBeats) {
               snap.enemyStunnedBeats += rObj.secStunBeats;
-              snap.logs.push({ text: `✦ [Obsidian] stunned ${enemy.name} for ${rObj.secStunBeats} beats!`, cls: 'good' });
+              snap.logs.push({ text: `✦ [${rObj.name}] stunned ${enemy.name} for ${rObj.secStunBeats} beat(s)!`, cls: 'good' });
+            }
+            if (rObj.secInvulnBeats) {
+              snap.playerInvulnBeats += rObj.secInvulnBeats;
+              snap.logs.push({ text: `✦ [Kyanite] grants ${rObj.secInvulnBeats} beats of Invulnerability!`, cls: 'good' });
+            }
+            if (rObj.secSilenceTraits) {
+              snap.traitsSilenced = true;
+              snap.logs.push({ text: `✦ [Shungite] silenced all ${enemy.name} traits!`, cls: 'good' });
+            }
+            if (rObj.secHalveDamage) {
+              snap.playerDamageHalved = true;
+              snap.logs.push({ text: `✦ [Selenite] halves incoming attack DMG this fight!`, cls: 'good' });
+            }
+            if (rObj.secLeechAura) {
+              snap.leechAura += rObj.secLeechAura;
+              snap.logs.push({ text: `✦ [Sugilite] awakens a +${rObj.secLeechAura} beat leech aura!`, cls: 'good' });
             }
           }
           collectRuneContribution(rObj, slotKey, allowBoonCap, false);
@@ -2274,31 +2559,92 @@ window.CombatEngine = (function () {
             resolvedSubType = snap.transformedD;
             companion = battleRunes[resolvedSubType];
           }
+          subTriggeredThisBeat = true;
           triggerRuneSlot(resolvedSubType, companion, getRuneTypes(companion).includes('D') && !snap.transformedD);
           snap.logs.push({ text: `Sub-Slot triggered [${companion.name}]!`, cls: 'good' });
         }
 
-        // Super-Rune Relic passive triggers
+        // Stackable Super-Rune Relic Passives (all 30 gem relics scale by copies owned)
         const relics = state.superRelics || {};
-        if (relics.pearl && snap.beatCount === 0) {
-          pBlk += 4;
-          pHeal += 4;
+        const rCount = (k) => getRelicCopies(relics, k);
+        if (rCount('pearl') && snap.beatCount === 0) {
+          const n = rCount('pearl');
+          pBlk += 4 * n;
+          pHeal += 4 * n;
         }
-        if (relics.diamond && i === 0) {
-          pAtk += 4;
-          pBlk += 4;
+        if (rCount('citrine') && snap.beatCount === 0) pGold += 2 * rCount('citrine');
+        if (rCount('diamond') && i === 0) {
+          const n = rCount('diamond');
+          pAtk += 4 * n;
+          pBlk += 4 * n;
         }
-        if (relics.amber && i === 4) {
+        if (rCount('aventurine') && i === 0) {
+          const n = rCount('aventurine');
+          pHeal += 3 * n;
+          pGold += n;
+        }
+        if (rCount('tourmaline') && i === 1) {
+          const n = rCount('tourmaline');
+          pAtk += 5 * n;
+          pBlk += 3 * n;
+        }
+        if (rCount('citrine') && i === 2) pAtk += 2 * rCount('citrine');
+        if (rCount('tanzanite') && i === 2) {
+          const n = rCount('tanzanite');
+          pDoom += 3 * n;
+          pCleanseDoom += n;
+        }
+        if (rCount('morganite') && i === 3) {
+          const n = rCount('morganite');
+          pHeal += 4 * n;
+          pBlk += 4 * n;
+        }
+        if (rCount('amber') && i === 4) {
           const b1Rune = battleRunes[sequence[0]];
+          const n = rCount('amber');
           if (b1Rune) {
-            pAtk += Math.ceil((b1Rune.atk || 0) * 0.5);
-            pBlk += Math.ceil((b1Rune.blk || 0) * 0.5);
-            pDoom += Math.ceil((b1Rune.doom || 0) * 0.5);
+            pAtk += Math.ceil((b1Rune.atk || 0) * 0.5 * n);
+            pBlk += Math.ceil((b1Rune.blk || 0) * 0.5 * n);
+            pDoom += Math.ceil((b1Rune.doom || 0) * 0.5 * n);
           }
         }
-        if (relics.turquoise && i === 4) {
-          pAtk += 8;
-          pBlk += 4;
+        if (rCount('turquoise') && i === 4) {
+          const n = rCount('turquoise');
+          pAtk += 8 * n;
+          pBlk += 4 * n;
+        }
+        if (rCount('larimar') && i === 4) pHeal += 3 * rCount('larimar');
+        if (rCount('sunstone') && activeType === 'A') pAtk += 3 * rCount('sunstone');
+        if (rCount('moonstone') && activeType === 'B') pBlk += 3 * rCount('moonstone');
+        if (rCount('amethyst') && activeType === 'C') pDoom += rCount('amethyst');
+        if (rCount('peridot') && activeType === 'D') pHeal += 2 * rCount('peridot');
+        if (rCount('topaz') && pAtk > 0) pPierce += 2 * rCount('topaz');
+        if (rCount('garnet')) pThorns += 4 * rCount('garnet');
+        if (rCount('aquamarine')) pTempBlk += 3 * rCount('aquamarine');
+        if (rCount('alexandrite')) {
+          const n = rCount('alexandrite');
+          if (i % 2 === 1) pAtk += 4 * n;
+          else pBlk += 4 * n;
+        }
+        if (rCount('spinel') && snap.cycle >= 2) pAtk += 6 * rCount('spinel');
+        if (rCount('zircon')) pWeakenAtk += 2 * rCount('zircon');
+        if (rCount('malachite')) pCleanseDoom += rCount('malachite');
+        if (rCount('fluorite') && subTriggeredThisBeat) {
+          const n = rCount('fluorite');
+          pAtk += 4 * n;
+          pBlk += 4 * n;
+        }
+        if (rCount('kunzite') && rune && isRuneDual(rune)) {
+          const n = rCount('kunzite');
+          pHeal += 5 * n;
+          pAtk += 3 * n;
+        }
+        if (rCount('heliodor') && snap.eDoom >= 5 && pAtk > 0) pAtk += 6 * rCount('heliodor');
+        if (rCount('beryl') && pAtk > 0) pPctHp += 2 * rCount('beryl');
+        if (rCount('rhodochrosite') && secretTriggeredThisBeat) {
+          const n = rCount('rhodochrosite');
+          pAtk += 15 * n;
+          pBlk += 15 * n;
         }
 
         snap.typeCounts[activeType] = (snap.typeCounts[activeType] || 0) + 1;
@@ -2309,7 +2655,7 @@ window.CombatEngine = (function () {
         let eDoomApplied = eMove.doomPlayer || 0;
         let eCleanseDoom = eMove.cleanseEnemyDoom || 0;
 
-        // Enemy & Boss unique traits (skip during Amber peaceful extra beats or Obsidian stun!)
+        // Enemy & Boss unique traits (skip during Amber peaceful extra beats, Obsidian stun, or Shungite silence!)
         const enemyIncapacitated = Boolean(eMove.passive) || snap.enemyStunnedBeats > 0;
         if (snap.enemyStunnedBeats > 0 && !eMove.passive) {
           snap.enemyStunnedBeats -= 1;
@@ -2320,7 +2666,7 @@ window.CombatEngine = (function () {
           eCleanseDoom = 0;
           snap.logs.push({ text: `${enemy.name} is STUNNED and cannot act!`, cls: 'good' });
         }
-        if (!enemyIncapacitated) {
+        if (!enemyIncapacitated && !snap.traitsSilenced) {
           if (enemy.trait === 'mirrorBeat5' && i === 4) {
           const b1 = enemy.moves[0] || {};
           if (b1.atk) eAtk += Math.ceil(b1.atk * 0.5);
@@ -2392,8 +2738,19 @@ window.CombatEngine = (function () {
         }
         } // end !enemyIncapacitated
 
+        if (rCount('azurite') && eBlk > 0) {
+          const n = rCount('azurite');
+          pBlk += 3 * n;
+          pAtk += 3 * n;
+        }
+        if (pCounterEnemyMul > 0 && eAtk > 0) {
+          pAtk += eAtk * pCounterEnemyMul;
+        }
         if (pWeakenAtk > 0 && eAtk > 0) {
           eAtk = Math.max(0, eAtk - pWeakenAtk);
+        }
+        if (snap.playerDamageHalved && eAtk > 0) {
+          eAtk = Math.floor(eAtk * 0.5);
         }
 
         if (pSelfDoom > 0) {
@@ -2404,11 +2761,23 @@ window.CombatEngine = (function () {
         snap.pBlock += pBlk;
         snap.eBlock += eBlk;
 
+        if (pConsumeBlockMul > 0) {
+          const eaten = Math.max(10, snap.pBlock);
+          snap.pBlock = 0;
+          pAtk += eaten * pConsumeBlockMul;
+        }
         if (pBlockToAtk > 0 && snap.pBlock > 0) {
           pAtk += Math.round(snap.pBlock * pBlockToAtk);
         }
         if (pPctHp > 0 && snap.eHp > 0) {
           pAtk += Math.max(1, Math.ceil((snap.eHp * pPctHp) / 100));
+        }
+        if (pDoomBurstMul > 0 && snap.eDoom > 0) {
+          pAtk += snap.eDoom * pDoomBurstMul;
+          pPierce += 999;
+        }
+        if (rCount('tigereye') && pAtk > 0 && snap.eBlock === 0) {
+          pAtk += 5 * rCount('tigereye');
         }
 
         if (pPierce > 0 && snap.eBlock > 0 && pAtk > 0) {
@@ -2421,7 +2790,10 @@ window.CombatEngine = (function () {
 
         // Temporary (non-carrying) Block shields this beat's attack BEFORE persistent block
         let tempBlkLeft = pTempBlk;
-        let remainingEAtk = eAtk;
+        const isInvulnThisBeat = snap.playerInvulnBeats > 0;
+        if (isInvulnThisBeat) snap.playerInvulnBeats -= 1;
+
+        let remainingEAtk = isInvulnThisBeat ? 0 : eAtk;
         if (tempBlkLeft > 0 && remainingEAtk > 0) {
           const tempBlocked = Math.min(tempBlkLeft, remainingEAtk);
           tempBlkLeft -= tempBlocked;
@@ -2438,6 +2810,7 @@ window.CombatEngine = (function () {
         }
 
         function applyRetaliation(rawDmg) {
+          if (isInvulnThisBeat) return;
           let rem = rawDmg;
           if (tempBlkLeft > 0 && rem > 0) {
             const tb = Math.min(tempBlkLeft, rem);
@@ -2453,42 +2826,44 @@ window.CombatEngine = (function () {
         if (pThorns > 0 && eAtk > 0 && snap.eHp > 0) {
           snap.eHp = Math.max(0, snap.eHp - pThorns);
         }
-        if (enemy.trait === 'thornsA' && activeType === 'A' && snap.pHp > 0 && snap.eHp > 0) {
-          snap.pHp = Math.max(0, snap.pHp - 2);
-        }
-        if (enemy.trait === 'rubyThorns' && activeType === 'A' && snap.pHp > 0 && snap.eHp > 0) {
-          applyRetaliation(3);
-          snap.logs.push({ text: `${enemy.name}: Jagged Carapace deals 3!`, cls: 'bad' });
-        }
-        if (enemy.trait === 'beat3Spite' && i === 2 && snap.pHp > 0 && snap.eHp > 0) {
-          applyRetaliation(2);
-          snap.logs.push({ text: `${enemy.name}: Cinder Trap deals 2!`, cls: 'bad' });
-        }
-        if (enemy.trait === 'bastionThorns' && blockedByEnemy > 0 && snap.pHp > 0 && snap.eHp > 0) {
-          applyRetaliation(2);
-          snap.logs.push({ text: `${enemy.name}: Bastion Plate reflects 2!`, cls: 'bad' });
-        }
-        if (enemy.trait === 'hydraRegen' && activeType === 'A' && (i === 0 || i === 4) && snap.pHp > 0 && snap.eHp > 0) {
-          applyRetaliation(2);
-          snap.logs.push({ text: `${enemy.name}: Twin Fangs snap back for 2!`, cls: 'bad' });
-        }
-        if (enemy.trait === 'startBastion' && dmgToEnemy > 0 && snap.eHp > 0) {
-          snap.eBlock += 2;
-          snap.logs.push({ text: `${enemy.name}: Living Fortress gains +2 Block!`, cls: 'warn' });
-        }
-        if (enemy.trait === 'thornAura' && dmgToEnemy > 0 && snap.pHp > 0 && snap.eHp > 0) {
-          applyRetaliation(2);
-          snap.logs.push({ text: `${enemy.name}: Briar Coat reflects 2!`, cls: 'bad' });
-        }
-        if (enemy.trait === 'thunderPulse' && (i === 1 || i === 3) && snap.pHp > 0 && snap.eHp > 0) {
-          applyRetaliation(3);
-          snap.logs.push({ text: `${enemy.name}: Storm Core zaps for 3!`, cls: 'bad' });
-        }
-        if (enemy.trait === 'leechStrike' && dmgToPlayer > 0 && snap.eHp > 0) {
-          eHeal += 2;
-        }
-        if (enemy.trait === 'bloodTribute' && dmgToPlayer > 0 && snap.eHp > 0) {
-          eHeal += 3;
+        if (!snap.traitsSilenced) {
+          if (enemy.trait === 'thornsA' && activeType === 'A' && snap.pHp > 0 && snap.eHp > 0) {
+            if (!isInvulnThisBeat) snap.pHp = Math.max(0, snap.pHp - 2);
+          }
+          if (enemy.trait === 'rubyThorns' && activeType === 'A' && snap.pHp > 0 && snap.eHp > 0) {
+            applyRetaliation(3);
+            snap.logs.push({ text: `${enemy.name}: Jagged Carapace deals 3!`, cls: 'bad' });
+          }
+          if (enemy.trait === 'beat3Spite' && i === 2 && snap.pHp > 0 && snap.eHp > 0) {
+            applyRetaliation(2);
+            snap.logs.push({ text: `${enemy.name}: Cinder Trap deals 2!`, cls: 'bad' });
+          }
+          if (enemy.trait === 'bastionThorns' && blockedByEnemy > 0 && snap.pHp > 0 && snap.eHp > 0) {
+            applyRetaliation(2);
+            snap.logs.push({ text: `${enemy.name}: Bastion Plate reflects 2!`, cls: 'bad' });
+          }
+          if (enemy.trait === 'hydraRegen' && activeType === 'A' && (i === 0 || i === 4) && snap.pHp > 0 && snap.eHp > 0) {
+            applyRetaliation(2);
+            snap.logs.push({ text: `${enemy.name}: Twin Fangs snap back for 2!`, cls: 'bad' });
+          }
+          if (enemy.trait === 'startBastion' && dmgToEnemy > 0 && snap.eHp > 0) {
+            snap.eBlock += 2;
+            snap.logs.push({ text: `${enemy.name}: Living Fortress gains +2 Block!`, cls: 'warn' });
+          }
+          if (enemy.trait === 'thornAura' && dmgToEnemy > 0 && snap.pHp > 0 && snap.eHp > 0) {
+            applyRetaliation(2);
+            snap.logs.push({ text: `${enemy.name}: Briar Coat reflects 2!`, cls: 'bad' });
+          }
+          if (enemy.trait === 'thunderPulse' && !eMove.passive && (i === 1 || i === 3) && snap.pHp > 0 && snap.eHp > 0) {
+            applyRetaliation(3);
+            snap.logs.push({ text: `${enemy.name}: Storm Core zaps for 3!`, cls: 'bad' });
+          }
+          if (enemy.trait === 'leechStrike' && dmgToPlayer > 0 && snap.eHp > 0) {
+            eHeal += 2;
+          }
+          if (enemy.trait === 'bloodTribute' && dmgToPlayer > 0 && snap.eHp > 0) {
+            eHeal += 3;
+          }
         }
 
         if (pDoom > 0) {
@@ -2505,10 +2880,12 @@ window.CombatEngine = (function () {
           actualECleanse = Math.min(snap.eDoom, eCleanseDoom);
           snap.eDoom = Math.max(0, snap.eDoom - actualECleanse);
         }
-        if (snap.eDoom > 0 && snap.eHp > 0) {
-          const eDoomBlocked = Math.min(snap.eBlock, snap.eDoom);
-          snap.eBlock -= eDoomBlocked;
-          snap.eHp = Math.max(0, snap.eHp - (snap.eDoom - eDoomBlocked));
+        for (let dt = 0; dt < pDetonateDoom; dt++) {
+          if (snap.eDoom > 0 && snap.eHp > 0) {
+            const eDoomBlocked = Math.min(snap.eBlock, snap.eDoom);
+            snap.eBlock -= eDoomBlocked;
+            snap.eHp = Math.max(0, snap.eHp - (snap.eDoom - eDoomBlocked));
+          }
         }
 
         if (eDoomApplied > 0 && (snap.eHp > 0 || eHeal > 0)) {
@@ -2519,7 +2896,7 @@ window.CombatEngine = (function () {
         if (pCleanseDoom > 0 && snap.pDoom > 0) {
           snap.pDoom = Math.max(0, snap.pDoom - pCleanseDoom);
         }
-        if (snap.pDoom > 0 && snap.pHp > 0) {
+        if (snap.pDoom > 0 && snap.pHp > 0 && !isInvulnThisBeat) {
           let remPDoom = snap.pDoom;
           if (tempBlkLeft > 0) {
             const tbDoom = Math.min(tempBlkLeft, remPDoom);
@@ -2530,6 +2907,16 @@ window.CombatEngine = (function () {
           snap.pBlock -= pDoomBlocked;
           snap.pHp = Math.max(0, snap.pHp - (remPDoom - pDoomBlocked));
         }
+
+        if (snap.leechAura > 0 && snap.eHp > 0) {
+          const drained = Math.min(snap.eHp, snap.leechAura);
+          snap.eHp = Math.max(0, snap.eHp - drained);
+          pHeal += Math.min(8, drained);
+        }
+
+        snap.maxBeatDmg = Math.max(snap.maxBeatDmg || 0, dmgToEnemy);
+        snap.maxEnemyDoom = Math.max(snap.maxEnemyDoom || 0, snap.eDoom);
+        snap.maxPlayerBlock = Math.max(snap.maxPlayerBlock || 0, snap.pBlock);
 
         // Healing applies AFTER all beat damage & Doom ticks; healing back to >0 saves from 0 HP!
         let actualEHeal = 0;
@@ -2543,7 +2930,10 @@ window.CombatEngine = (function () {
           snap.maxHpGained += pMaxHp;
           snap.pHp = Math.min(snap.pMaxHp, snap.pHp + pMaxHp);
         }
-        if (pHeal > 0) {
+        if (pFullHeal) {
+          snap.pHp = snap.pMaxHp;
+          GameAudio.heal(pitchMul);
+        } else if (pHeal > 0) {
           snap.pHp = Math.min(snap.pMaxHp, snap.pHp + pHeal);
           GameAudio.heal(pitchMul);
         }
@@ -2611,9 +3001,10 @@ window.CombatEngine = (function () {
       function finishBattle() {
         running = false;
         if (snap.eHp <= 0) {
+          const pyriteBonus = getRelicCopies(state.superRelics, 'pyrite') * 2;
           GameAudio.victory();
           snap.logs.push({
-            text: `VICTORY! Earned ${enemy.rewardGold} coins (+${snap.goldEarned} Emerald).`,
+            text: `VICTORY! Earned ${enemy.rewardGold} coins (+${snap.goldEarned + pyriteBonus} Bonus).`,
             cls: 'good',
           });
           syncUI(snap);
@@ -2625,9 +3016,13 @@ window.CombatEngine = (function () {
               outcome: 'win',
               newHp: Math.max(1, snap.pHp),
               maxHpGained: snap.maxHpGained,
-              goldEarned: enemy.rewardGold + snap.goldEarned,
+              goldEarned: enemy.rewardGold + snap.goldEarned + pyriteBonus,
               sameFirstLast: sequence[0] === sequence[Math.min(4, sequence.length - 1)],
               hpRatioRemaining: snap.pMaxHp > 0 ? snap.pHp / snap.pMaxHp : 1,
+              maxBeatDmg: snap.maxBeatDmg || 0,
+              maxEnemyDoom: snap.maxEnemyDoom || 0,
+              maxPlayerBlock: snap.maxPlayerBlock || 0,
+              cyclesUsed: snap.cycle || 1,
             });
           }, 700);
         } else {
@@ -2683,6 +3078,8 @@ window.CombatEngine = (function () {
     MAX_STANDARD_RARITY,
     GEM_META,
     SUPER_GEMS,
+    SUPER_KEYS,
+    getRelicCopies,
     SECRET_STONES,
     SECRET_KEYS,
     isSecretType,

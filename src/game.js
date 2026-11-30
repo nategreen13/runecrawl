@@ -262,7 +262,19 @@
       },
       superRelics: {},
       boughtArtifacts: [],
-      floorQuestStats: { sameFirstLastWins: 0, eliteHighHpWin: false, stonesAcquired: 0, goldSpent: 0 },
+      floorQuestStats: {
+        sameFirstLastWins: 0,
+        eliteHighHpWin: false,
+        stonesAcquired: 0,
+        goldSpent: 0,
+        winsThisFloor: 0,
+        highHpWinsThisFloor: 0,
+        fastWinsThisFloor: 0,
+        peakBeatDmg: 0,
+        peakEnemyDoom: 0,
+        peakBlock: 0,
+      },
+      floorQuests: [],
       loanedType: null,
       loanedRune: null,
       researchFightsDone: 0,
@@ -301,10 +313,99 @@
     if (!state || amt <= 0) return;
     state.gold = Math.max(0, state.gold - amt);
     if (!state.floorQuestStats) {
-      state.floorQuestStats = { sameFirstLastWins: 0, eliteHighHpWin: false, stonesAcquired: 0, goldSpent: 0 };
+      state.floorQuestStats = {
+        sameFirstLastWins: 0, eliteHighHpWin: false, stonesAcquired: 0, goldSpent: 0,
+        winsThisFloor: 0, highHpWinsThisFloor: 0, fastWinsThisFloor: 0,
+        peakBeatDmg: 0, peakEnemyDoom: 0, peakBlock: 0,
+      };
     }
     state.floorQuestStats.goldSpent = (state.floorQuestStats.goldSpent || 0) + amt;
   }
+
+  function pickSuperRelicRewardKey(excludeKeys = []) {
+    const excluded = new Set(excludeKeys);
+    const unowned = CombatEngine.SUPER_KEYS.filter(
+      (k) => !excluded.has(k) && CombatEngine.getRelicCopies(state.superRelics, k) === 0
+    );
+    if (unowned.length > 0) return pickRandom(unowned);
+    const fallbackUnowned = CombatEngine.SUPER_KEYS.filter(
+      (k) => CombatEngine.getRelicCopies(state.superRelics, k) === 0
+    );
+    if (fallbackUnowned.length > 0) return pickRandom(fallbackUnowned);
+    const pool = CombatEngine.SUPER_KEYS.filter((k) => !excluded.has(k));
+    return pickRandom(pool.length > 0 ? pool : CombatEngine.SUPER_KEYS);
+  }
+
+  function awardSuperRelic(forcedKey = null) {
+    if (!state.superRelics) state.superRelics = {};
+    const key = forcedKey || pickSuperRelicRewardKey();
+    const prev = CombatEngine.getRelicCopies(state.superRelics, key);
+    state.superRelics[key] = prev + 1;
+    return { key, copies: prev + 1 };
+  }
+
+  const QUEST_TEMPLATES = [
+    {
+      id: 'match15_2',
+      trial: 'Win 2 fights ON THIS FLOOR with the same stone in Beat 1 and Beat 5',
+      progress: (fq) => `${Math.min(2, fq.sameFirstLastWins || 0)} / 2 fights`,
+      ready: (fq) => (fq.sameFirstLastWins || 0) >= 2,
+    },
+    {
+      id: 'elite_high',
+      trial: 'Win a 4★ Extra Hard or Boss fight ON THIS FLOOR with ≥65% HP left',
+      progress: (fq) => (fq.eliteHighHpWin ? 'Completed this floor' : '0 / 1 victory'),
+      ready: (fq) => Boolean(fq.eliteHighHpWin),
+    },
+    {
+      id: 'stones_3',
+      trial: 'Acquire 3 stones ON THIS FLOOR (loot, Bazaar, or Lab)',
+      progress: (fq) => `${Math.min(3, fq.stonesAcquired || 0)} / 3 stones`,
+      ready: (fq) => (fq.stonesAcquired || 0) >= 3,
+    },
+    {
+      id: 'spend_25',
+      trial: 'Spend 25+ Coins ON THIS FLOOR',
+      progress: (fq) => `${Math.min(25, fq.goldSpent || 0)} / 25 Coins`,
+      ready: (fq) => (fq.goldSpent || 0) >= 25,
+    },
+    {
+      id: 'wins_4',
+      trial: 'Win 4 fights ON THIS FLOOR',
+      progress: (fq) => `${Math.min(4, fq.winsThisFloor || 0)} / 4 fights`,
+      ready: (fq) => (fq.winsThisFloor || 0) >= 4,
+    },
+    {
+      id: 'flawless_2',
+      trial: 'Finish 2 fights ON THIS FLOOR with ≥90% HP remaining',
+      progress: (fq) => `${Math.min(2, fq.highHpWinsThisFloor || 0)} / 2 fights`,
+      ready: (fq) => (fq.highHpWinsThisFloor || 0) >= 2,
+    },
+    {
+      id: 'speed_2',
+      trial: 'Win 2 fights ON THIS FLOOR within 1 Beat Cycle (≤1 Cycle)',
+      progress: (fq) => `${Math.min(2, fq.fastWinsThisFloor || 0)} / 2 fights`,
+      ready: (fq) => (fq.fastWinsThisFloor || 0) >= 2,
+    },
+    {
+      id: 'doom_12',
+      trial: 'Stack 12+ Doom on an enemy in one fight ON THIS FLOOR',
+      progress: (fq) => `Best: ${Math.min(12, fq.peakEnemyDoom || 0)} / 12 Doom`,
+      ready: (fq) => (fq.peakEnemyDoom || 0) >= 12,
+    },
+    {
+      id: 'block_30',
+      trial: 'Reach 30+ Block during a fight ON THIS FLOOR',
+      progress: (fq) => `Best: ${Math.min(30, fq.peakBlock || 0)} / 30 Block`,
+      ready: (fq) => (fq.peakBlock || 0) >= 30,
+    },
+    {
+      id: 'burst_45',
+      trial: 'Deal 45+ DMG in a single beat ON THIS FLOOR',
+      progress: (fq) => `Best: ${Math.min(45, fq.peakBeatDmg || 0)} / 45 DMG`,
+      ready: (fq) => (fq.peakBeatDmg || 0) >= 45,
+    },
+  ];
 
   function ensureSlotBuffs() {
     if (!state.slotBuffs) {
@@ -490,14 +591,14 @@
       { id: 'twin_polish', weight: 7, name: 'Twin Whetstone', color: '#facc15', sprite: 'item_polish', baseCost: 17, sub: 'Rune Hone (2 Cards)', desc: 'Permanently hones ALL stats on TWO random equipped runes.' },
       { id: 'crucible', weight: 7, name: 'Pocket Crucible', color: '#c084fc', sprite: 'item_beaker', baseCost: 9, sub: 'Lab Catalyst', desc: 'Finishes active Researcher study, or hones a rune!' },
       { id: 'satchel', weight: 6, name: 'Gilded Satchel', color: '#fde047', sprite: 'item_bag', baseCost: 13, sub: 'Passive Income', desc: 'Earn +1 bonus Coin after every fight for the rest of the run!' },
-      { id: 'barter_seal', weight: 6, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 9, sub: 'Merchant Seal', desc: 'Refreshes your 2 Researcher upgrades on this floor & Heal +6 HP.' },
+      { id: 'barter_seal', weight: 6, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 9, sub: 'Merchant Seal', desc: 'Refreshes your floor Researcher upgrade & Heal +6 HP.' },
       { id: 'heart_gold', weight: 4, name: 'Elixir of Titans', color: '#4ade80', sprite: 'item_tonic', baseCost: 19 + fBonus, sub: 'Rare Draught', desc: 'Gain +7 Max HP & Full Heal!' },
       { id: 'archmage', weight: 4, name: 'Ascension Draught', color: '#c084fc', sprite: 'item_beaker', baseCost: 21, sub: 'Rare Alchemy', desc: 'Upgrades a random equipped rune to the NEXT rarity tier!' },
       { id: 'enchant_x2', weight: 4 + fb * 1.1, name: 'Twin Seal Scroll', color: '#facc15', sprite: 'item_scroll', baseCost: 18 + fBonus, sub: 'Rune Replay (1 Card)', desc: 'Gives ONE currently equipped stone +1 Replay (+1x trigger per beat).' },
       { id: 'enchant_x3', weight: 1.5 + fb * 0.5, name: 'Tri-Echo Sigil', color: '#c084fc', sprite: 'item_lucky', baseCost: 28 + fBonus, sub: 'Mythic Rune Replay', desc: 'Enchants ONE currently equipped stone to trigger THREE TIMES (x3) per beat!' },
       { id: 'slot_replay', weight: 2.5 + fb * 0.8, name: `${slotReplayMeta.gem} Slot Echo Sigil`, color: slotReplayMeta.color, sprite: 'item_lucky', baseCost: 36 + fBonus, slotType: slotReplayType, sub: 'Slot Replay (Permanent Slot)', desc: `Buffs your ${slotReplayMeta.gem} SLOT (+1 Replay forever) — EVERY stone placed in ${slotReplayMeta.gem} triggers an extra time!` },
       { id: 'lucky_winner', weight: 2, name: 'Lucky Winner!', color: '#facc15', sprite: 'item_lucky', baseCost: 0, isFree: true, sub: 'Ultra-Rare Ticket', desc: 'Claim +25 Gold for FREE!!' },
-      { id: 'relic_frag', weight: 2, name: 'Super Rune Shard', color: '#2dd4bf', sprite: 'item_lucky', baseCost: 24, sub: 'Mythic Relic', desc: 'Awakens a random Super Rune passive relic (or buffs a slot)!' },
+      { id: 'relic_frag', weight: 2, name: 'Super Rune Shard', color: '#2dd4bf', sprite: 'item_lucky', baseCost: 24, sub: 'Mythic Relic', desc: 'Awakens a random Super Rune passive relic (or stacks a copy if all 30 are owned)!' },
     ];
     if (gemRune) {
       const gemMeta = CombatEngine.getGemMeta(gemRune.type);
@@ -555,7 +656,25 @@
     state.researcherVisited = false;
     state.researchUsesThisFloor = 0;
     state.shopRefreshCount = 0;
-    state.floorQuestStats = { sameFirstLastWins: 0, eliteHighHpWin: false, stonesAcquired: 0, goldSpent: 0 };
+    state.floorQuestStats = {
+      sameFirstLastWins: 0,
+      eliteHighHpWin: false,
+      stonesAcquired: 0,
+      goldSpent: 0,
+      winsThisFloor: 0,
+      highHpWinsThisFloor: 0,
+      fastWinsThisFloor: 0,
+      peakBeatDmg: 0,
+      peakEnemyDoom: 0,
+      peakBlock: 0,
+    };
+    const pickedQuests = QUEST_TEMPLATES.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+    const firstReward = pickSuperRelicRewardKey([]);
+    const secondReward = pickSuperRelicRewardKey([firstReward]);
+    state.floorQuests = [
+      { questId: pickedQuests[0].id, rewardKey: firstReward, claimed: false },
+      { questId: pickedQuests[1].id, rewardKey: secondReward, claimed: false },
+    ];
     state.exitCinematic = null;
     state.shopStock = buildShopStock(floorNum);
     state.player.x = 44;
@@ -1105,8 +1224,8 @@
 
     state.entities = [...npcAndShrineEntities, ...arenaEnemies];
 
-    // Rare hidden gold stash (~1 in 10 floors, 30-80 Coins) at a random open spot
-    if (Math.random() < 0.1) {
+    // Very rare hidden gold stash (~1 in 28 floors, 30-80 Coins) at a random open spot
+    if (Math.random() < 0.035) {
       let gx = 180;
       let gy = 148;
       for (let attempt = 0; attempt < 40; attempt++) {
@@ -1297,15 +1416,12 @@
     const closeBtn = document.getElementById('library-close');
     if (closeBtn) closeBtn.onclick = closeLibraryModal;
 
-    const SUPER_RELIC_EFFECTS = {
-      amber: 'Beat 5 echoes Beat 1 at 50% power every cycle.',
-      turquoise: 'Bonus +8 DMG & +4 Block strike at end of Beat 5.',
-      pearl: 'Beat 1 of battle grants +4 Block & +4 HP.',
-      diamond: 'Beat 1 gains +4 DMG & +4 Block every cycle.',
-    };
-    const superKeys = Object.keys(CombatEngine.SUPER_GEMS).filter((k) => state.superRelics && state.superRelics[k]);
+    const superKeys = CombatEngine.SUPER_KEYS.filter(
+      (k) => CombatEngine.getRelicCopies(state.superRelics, k) > 0
+    );
     const boughtList = Array.isArray(state.boughtArtifacts) ? state.boughtArtifacts : [];
-    const artifactTotal = superKeys.length + boughtList.reduce((sum, a) => sum + (a.qty || 1), 0);
+    const superTotal = superKeys.reduce((sum, k) => sum + CombatEngine.getRelicCopies(state.superRelics, k), 0);
+    const artifactTotal = superTotal + boughtList.reduce((sum, a) => sum + (a.qty || 1), 0);
 
     if (titleEl) {
       titleEl.textContent = activeTab === 'artifacts' ? 'LIBRARY // ARTIFACTS' : 'STONE COLLECTION';
@@ -1327,16 +1443,20 @@
     if (activeTab === 'artifacts') {
       const superCards = superKeys.map((k) => {
         const meta = CombatEngine.SUPER_GEMS[k];
+        const copies = CombatEngine.getRelicCopies(state.superRelics, k);
         return `
           <div class="choice-card equipped">
-            <div style="display:flex;align-items:center;gap:8px">
-              ${CombatEngine.renderSuperGemImg(k, true)}
-              <div>
-                <strong style="color:${meta.color};font-size:14px">${meta.gem} Super Rune</strong>
-                <div style="font-size:11px;color:var(--muted)">Passive Artifact · ${meta.role}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px">
+                ${CombatEngine.renderSuperGemImg(k, true)}
+                <div>
+                  <strong style="color:${meta.color};font-size:14px">${meta.gem} Super Rune</strong>
+                  <div style="font-size:11px;color:var(--muted)">Passive Artifact · ${meta.role}</div>
+                </div>
               </div>
+              ${copies > 1 ? `<span class="badge floor-badge" style="margin:0;padding:2px 8px">×${copies}</span>` : ''}
             </div>
-            <span style="font-size:12px;color:#fde68a">${SUPER_RELIC_EFFECTS[k] || ''}</span>
+            <span style="font-size:12px;color:#fde68a">${meta.desc || ''}</span>
           </div>
         `;
       });
@@ -1582,7 +1702,8 @@
     syncHudSafeTop();
     modalOpen = true;
     peekingMap = false;
-    const healAmt = Math.round(state.maxHp * 0.5);
+    const larimarBonus = CombatEngine.getRelicCopies(state.superRelics, 'larimar') * Math.round(state.maxHp * 0.06);
+    const healAmt = Math.round(state.maxHp * 0.5) + larimarBonus;
     const cannotHeal = state.restUsed || state.hp >= state.maxHp;
     popup.innerHTML = `
       <button class="pixel-btn primary" id="btn-rest" ${cannotHeal ? 'disabled' : ''}>
@@ -1744,14 +1865,29 @@
           entity.defeated = true;
           if (entity.isBoss) state.bossDefeated = true;
           if (!state.floorQuestStats) {
-            state.floorQuestStats = { sameFirstLastWins: 0, eliteHighHpWin: false, stonesAcquired: 0, goldSpent: 0 };
+            state.floorQuestStats = {
+              sameFirstLastWins: 0, eliteHighHpWin: false, stonesAcquired: 0, goldSpent: 0,
+              winsThisFloor: 0, highHpWinsThisFloor: 0, fastWinsThisFloor: 0,
+              peakBeatDmg: 0, peakEnemyDoom: 0, peakBlock: 0,
+            };
           }
+          const fq = state.floorQuestStats;
+          fq.winsThisFloor = (fq.winsThisFloor || 0) + 1;
           if ((entity.isElite || entity.isBoss) && (res.hpRatioRemaining ?? 1) >= 0.65) {
-            state.floorQuestStats.eliteHighHpWin = true;
+            fq.eliteHighHpWin = true;
+          }
+          if ((res.hpRatioRemaining ?? 0) >= 0.9) {
+            fq.highHpWinsThisFloor = (fq.highHpWinsThisFloor || 0) + 1;
+          }
+          if ((res.cyclesUsed || 99) <= 1) {
+            fq.fastWinsThisFloor = (fq.fastWinsThisFloor || 0) + 1;
           }
           if (res.sameFirstLast) {
-            state.floorQuestStats.sameFirstLastWins = (state.floorQuestStats.sameFirstLastWins || 0) + 1;
+            fq.sameFirstLastWins = (fq.sameFirstLastWins || 0) + 1;
           }
+          fq.peakBeatDmg = Math.max(fq.peakBeatDmg || 0, res.maxBeatDmg || 0);
+          fq.peakEnemyDoom = Math.max(fq.peakEnemyDoom || 0, res.maxEnemyDoom || 0);
+          fq.peakBlock = Math.max(fq.peakBlock || 0, res.maxPlayerBlock || 0);
 
           if (state.loanedType && !state.researchReady) {
             state.researchFightsDone += 1;
@@ -2556,20 +2692,18 @@
               GameAudio.victory();
               verdictBody = `"An impossible echo settles into your socket!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> gains <strong>+1 Replay (⚡) permanently</strong> for ANY stone inside it!`;
             } else if (verdict === 'relicSpark') {
-              const unowned = Object.keys(CombatEngine.SUPER_GEMS).filter((k) => !state.superRelics[k]);
               if (f >= 2 && Math.random() < (highStakes ? 0.35 : 0.2)) {
-                const ench = enchantRandomEquipped(highStakes && f >= 3 && Math.random() < 0.45 ? 3 : 2);
+                const ench = enchantRandomEquipped(highStakes && f >= 3 && Math.random() < 0.45 ? 3 : 2, true);
                 if (ench) {
                   GameAudio.victory();
                   verdictBody = `"Temporal ink coils around your stone!" <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(ench.type).color}" ${CombatEngine.runeTipAttrs(ench)}>${ench.name}</strong> now triggers <strong>${ench.repeatHits}x per beat</strong>!`;
                 }
               }
-              if (!verdictBody && f >= 2 && unowned.length > 0 && Math.random() < (highStakes ? 0.65 : 0.45)) {
-                const k = pickRandom(unowned);
-                state.superRelics[k] = true;
-                const sm = CombatEngine.SUPER_GEMS[k];
+              if (!verdictBody && f >= 2 && Math.random() < (highStakes ? 0.65 : 0.45)) {
+                const gained = awardSuperRelic();
+                const sm = CombatEngine.SUPER_GEMS[gained.key];
                 GameAudio.victory();
-                verdictBody = `"An ancient Super Rune awakens inside you!" Unlocked <strong style="color:${sm.color}">${sm.gem} (${sm.role})</strong>!`;
+                verdictBody = `"An ancient Super Rune awakens inside you!" Unlocked <strong style="color:${sm.color}">${sm.gem}${gained.copies > 1 ? ` ×${gained.copies}` : ''} (${sm.role})</strong>!`;
               }
               if (!verdictBody) {
                 const gift = pickGiftRune(2);
@@ -2672,59 +2806,44 @@
   }
 
   function openQuestModal() {
-    const fq = state.floorQuestStats || { sameFirstLastWins: 0, eliteHighHpWin: false, stonesAcquired: 0, goldSpent: 0 };
-    const quests = [
-      {
-        key: 'amber',
-        trial: 'Win 2 fights ON THIS FLOOR with the same stone in Beat 1 and Beat 5',
-        progress: `${Math.min(2, fq.sameFirstLastWins || 0)} / 2 fights`,
-        power: 'Beat 5 echoes Beat 1 at 50% power',
-        ready: (fq.sameFirstLastWins || 0) >= 2,
-      },
-      {
-        key: 'turquoise',
-        trial: 'Win a 4★ Extra Hard or Boss fight ON THIS FLOOR with ≥65% HP left',
-        progress: fq.eliteHighHpWin ? 'Completed this floor' : '0 / 1 victory',
-        power: 'Bonus +8 DMG & +4 Block strike at end of Beat 5',
-        ready: Boolean(fq.eliteHighHpWin),
-      },
-      {
-        key: 'pearl',
-        trial: 'Acquire 3 stones ON THIS FLOOR (loot, Bazaar, or Lab)',
-        progress: `${Math.min(3, fq.stonesAcquired || 0)} / 3 stones`,
-        power: 'Beat 1 grants +4 Block & +4 HP',
-        ready: (fq.stonesAcquired || 0) >= 3,
-      },
-      {
-        key: 'diamond',
-        trial: 'Spend 25+ Coins ON THIS FLOOR',
-        progress: `${Math.min(25, fq.goldSpent || 0)} / 25 Coins`,
-        power: 'Beat 1 gains +4 DMG & +4 Block every cycle',
-        ready: (fq.goldSpent || 0) >= 25,
-      },
-    ];
+    const fq = state.floorQuestStats || {};
+    if (!Array.isArray(state.floorQuests) || state.floorQuests.length === 0) {
+      const picked = QUEST_TEMPLATES.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+      const r1 = pickSuperRelicRewardKey([]);
+      const r2 = pickSuperRelicRewardKey([r1]);
+      state.floorQuests = [
+        { questId: picked[0].id, rewardKey: r1, claimed: false },
+        { questId: picked[1].id, rewardKey: r2, claimed: false },
+      ];
+    }
 
     openSimpleModal(
-      `ANCIENT QUEST SHRINE // FLOOR ${state.floor} TRIALS`,
-      `<p style="margin:0 0 8px;font-size:12px;color:#94a3b8">Each trial must be completed cleanly on <strong>Floor ${state.floor}</strong> (progress resets every floor).</p>
+      `ANCIENT QUEST SHRINE // FLOOR ${state.floor} TRIALS (2)`,
+      `<p style="margin:0 0 8px;font-size:12px;color:#94a3b8">Two trials roll each floor on <strong>Floor ${state.floor}</strong> only (progress resets every floor). After collecting all ${CombatEngine.SUPER_KEYS.length} Super Runes, extra copies stack!</p>
        <div class="choice-grid">
-         ${quests
-           .map((q) => {
-             const meta = CombatEngine.SUPER_GEMS[q.key];
-             const claimed = Boolean(state.superRelics[q.key]);
+         ${state.floorQuests
+           .map((entry, idx) => {
+             const tmpl = QUEST_TEMPLATES.find((q) => q.id === entry.questId) || QUEST_TEMPLATES[0];
+             const meta = CombatEngine.SUPER_GEMS[entry.rewardKey] || CombatEngine.SUPER_GEMS.amber;
+             const copies = CombatEngine.getRelicCopies(state.superRelics, entry.rewardKey);
+             const claimed = Boolean(entry.claimed);
+             const ready = !claimed && tmpl.ready(fq);
              return `
                <div class="choice-card ${claimed ? 'equipped' : ''}">
-                 <div style="display:flex;align-items:center;gap:8px">
-                   ${CombatEngine.renderSuperGemImg(q.key, true)}
-                   <strong style="color:${meta.color};font-size:15px">${meta.gem}</strong>
+                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                   <div style="display:flex;align-items:center;gap:8px">
+                     ${CombatEngine.renderSuperGemImg(entry.rewardKey, true)}
+                     <strong style="color:${meta.color};font-size:15px">${meta.gem}</strong>
+                   </div>
+                   ${copies > 0 ? `<span class="badge floor-badge" style="margin:0;padding:2px 7px">Owned ×${copies}</span>` : ''}
                  </div>
-                 <span style="font-size:12px;color:var(--muted)">${q.trial}</span>
-                 <span style="font-size:11px;color:${q.ready ? '#4ade80' : '#cbd5e1'}">Floor ${state.floor}: ${q.progress}</span>
-                 <span style="font-size:12px;color:#fde68a">${q.power}</span>
-                 <button class="pixel-btn small ${claimed ? 'gold' : q.ready ? 'primary' : ''}" data-claim-quest="${q.key}" ${
-                   claimed || !q.ready ? 'disabled' : ''
+                 <span style="font-size:12px;color:var(--muted)">${tmpl.trial}</span>
+                 <span style="font-size:11px;color:${ready || claimed ? '#4ade80' : '#cbd5e1'}">Floor ${state.floor}: ${tmpl.progress(fq)}</span>
+                 <span style="font-size:12px;color:#fde68a">${meta.desc}</span>
+                 <button class="pixel-btn small ${claimed ? 'gold' : ready ? 'primary' : ''}" data-claim-quest-idx="${idx}" ${
+                   claimed || !ready ? 'disabled' : ''
                  }>
-                   ${claimed ? 'AWAKENED' : q.ready ? 'CLAIM SUPER RUNE' : 'INCOMPLETE'}
+                   ${claimed ? 'AWAKENED' : ready ? `CLAIM ${meta.gem.toUpperCase()}` : 'INCOMPLETE'}
                  </button>
                </div>
              `;
@@ -2732,11 +2851,16 @@
            .join('')}
        </div>`,
       (b) => {
-        b.querySelectorAll('[data-claim-quest]').forEach((btn) => {
+        b.querySelectorAll('[data-claim-quest-idx]').forEach((btn) => {
           btn.onclick = () => {
-            const k = btn.dataset.claimQuest;
-            state.superRelics[k] = true;
+            const entry = state.floorQuests[Number(btn.dataset.claimQuestIdx)];
+            if (!entry || entry.claimed) return;
+            const tmpl = QUEST_TEMPLATES.find((q) => q.id === entry.questId);
+            if (!tmpl || !tmpl.ready(fq)) return;
+            entry.claimed = true;
+            awardSuperRelic(entry.rewardKey);
             GameAudio.victory();
+            updateHud();
             openQuestModal();
           };
         });
@@ -2915,12 +3039,7 @@
             state.gold += 25;
             GameAudio.victory();
           } else if (item.id === 'relic_frag') {
-            const unowned = Object.keys(CombatEngine.SUPER_GEMS).filter((k) => !state.superRelics[k]);
-            if (unowned.length > 0) {
-              state.superRelics[pickRandom(unowned)] = true;
-            } else {
-              buffRandomSlot('hone', 1);
-            }
+            awardSuperRelic();
             GameAudio.victory();
           }
 
@@ -3184,8 +3303,8 @@
   }
 
   function openResearcherModal() {
-    const SECRET_COST = 40;
-    const MAX_RESEARCH_PER_FLOOR = 2;
+    const SECRET_COST = 50;
+    const MAX_RESEARCH_PER_FLOOR = 1;
     const uses = state.researchUsesThisFloor || 0;
     const cost = 8;
     const ownedSecretKeys = new Set(Object.keys(state.secretRunes || {}));
@@ -3194,19 +3313,21 @@
 
     function renderSecretSectionHtml() {
       if (!secretEligible.length) return '';
+      const canAffordSecret = state.gold >= SECRET_COST;
       return `
         <div class="seal-box" style="display:flex;flex-direction:column;gap:8px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-            <strong>✦ SECRET STONE SYNTHESIS (${remainingSecrets.length} New Stone Types Remaining — Combines S→L)</strong>
+            <strong>✦ SECRET STONE SYNTHESIS (${remainingSecrets.length} New Stone Types Remaining — Combines S→L · ${SECRET_COST} Coins)</strong>
           </div>
+          ${!canAffordSecret ? `<div style="font-size:11px;color:#fca5a5">Need ${SECRET_COST} Coins to forge a Secret Stone (${state.gold} / ${SECRET_COST}).</div>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:8px">
             ${secretEligible
               .map((t) => {
                 const meta = CombatEngine.getGemMeta(t);
                 return `
-                  <button class="pixel-btn gold small" data-forge-secret="${t}" ${state.gold < SECRET_COST ? 'disabled' : ''}>
+                  <button class="pixel-btn gold small" data-forge-secret="${t}" ${!canAffordSecret ? 'disabled' : ''}>
                     ${CombatEngine.renderGemImg(t)}
-                    <span>FORGE NEW SECRET (${meta.gem.toUpperCase()} S→L)</span>
+                    <span>FORGE SECRET (${meta.gem.toUpperCase()} S→L)</span>
                     ${CombatEngine.renderCoinSpan(SECRET_COST)}
                   </button>
                 `;
@@ -3220,6 +3341,7 @@
     function bindSecretButtons(containerEl) {
       containerEl.querySelectorAll('[data-forge-secret]').forEach((btn) => {
         btn.onclick = () => {
+          if (btn.disabled) return;
           const t = btn.dataset.forgeSecret;
           const sac = getSecretSacrificeSet(t);
           if (!sac || state.gold < SECRET_COST) return;
@@ -3327,9 +3449,11 @@
                <button class="pixel-btn danger small" id="btn-reject-research">REJECT BOTH (TAKE ${oldRune.name.toUpperCase()} BACK)</button>
              </div>
            </div>
+           ${renderSecretSectionHtml()}
          </div>`,
         (b) => {
           mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+          bindSecretButtons(b);
           b.querySelectorAll('[data-pick-opt]').forEach((btn) => {
             btn.onclick = () => {
               const chosen = options[Number(btn.dataset.pickOpt)];
@@ -3398,17 +3522,17 @@
       return;
     }
 
-    // Case 2b: Floor upgrade limit reached (2 per floor, resets between floors)
+    // Case 2b: Floor evolution limit reached (1 per floor), Lab remains open for Secret Synthesis!
     if (uses >= MAX_RESEARCH_PER_FLOOR) {
       state.researcherVisited = true;
       openSimpleModal(
-        'RUNE RESEARCHER // CRUCIBLE COOLING',
+        'RUNE RESEARCHER // SECRET BENCH OPEN',
         `<div class="scientist-lab-shell">
            ${renderScientistHeader()}
            ${renderSecretSectionHtml()}
            <div class="seal-box">
-             <strong>Floor limit reached (2 / 2 upgrades used).</strong><br/>
-             The crucible is spent for Floor ${state.floor} — visit again on the next floor!
+             <strong>Floor evolution used (1 / 1 on Floor ${state.floor}).</strong><br/>
+             Standard crucible evolutions reset next floor — the Lab stays open for <strong>Secret Synthesis</strong> (${SECRET_COST} Coins + any S→L set)!
            </div>
          </div>`,
         (b) => {
@@ -3420,12 +3544,12 @@
       return;
     }
 
-    // Case 3: Clean list of all unloaned runes inside Lab UI w/ Rarity / Type toggle (flat 8 Coins, max 2/floor)
+    // Case 3: Clean list of all unloaned standard runes inside Lab UI (flat 8 Coins, max 1/floor)
     state.researcherVisited = true;
     const sortMode = state.researchSortMode === 'type' ? 'type' : 'rarity';
     const typeRank = { A: 0, B: 1, C: 2, D: 3 };
     const candidates = state.library
-      .filter((r) => !r.loaned)
+      .filter((r) => !r.loaned && !r.isSecret)
       .slice()
       .sort((a, b) => {
         if (sortMode === 'type') {
@@ -3479,7 +3603,7 @@
              &#10140; ${CombatEngine.renderCoinSpan(cost)}
            </button>
          </div>
-         ${uses > 0 ? `<div style="font-size:11px;color:#94a3b8">${MAX_RESEARCH_PER_FLOOR - uses} of ${MAX_RESEARCH_PER_FLOOR} floor upgrades remaining · flat 8 Coins each</div>` : `<div style="font-size:11px;color:#94a3b8">Up to ${MAX_RESEARCH_PER_FLOOR} upgrades per floor (1 at a time · 8 Coins each)</div>`}
+         <div style="font-size:11px;color:#94a3b8">1 crucible evolution per floor (${cost} Coins) · Secret Synthesis remains open anytime (${SECRET_COST} Coins + S→L set)</div>
        </div>`,
       (b) => {
         mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
@@ -4455,7 +4579,7 @@
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#5eead4">${sprImg('researcher')} Rune Researcher</div>
-              <span>Up to <strong>2 upgrades per floor</strong> (1 at a time, <strong>flat ${coinImg} 8 each</strong>, resets next floor). Loan 1 rune and win <strong>1 fight</strong> to inspect 2 next-rarity evolutions. Visit before clearing the last foe so it unseals.</span>
+              <span><strong>1 evolution per floor</strong> (<strong>flat ${coinImg} 8</strong>, resets next floor). Loan 1 rune and win <strong>1 fight</strong> to inspect 2 next-rarity evolutions. Secret Synthesis stays open even after your evolution!</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#e2e8f0">${sprImg('wanderer')} Hooded Arbiters</div>
@@ -4463,7 +4587,7 @@
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#4ade80">${sprImg('campfire')} Campfire &amp; Shrine</div>
-              <span>Rest at the Campfire once per floor for <strong>50% Max HP</strong>. On <strong>Floor 3+</strong>, complete tough <strong>same-floor trials</strong> at the <strong>Quest Shrine</strong> to unlock passive Super Relics!</span>
+              <span>Rest at the Campfire once per floor for <strong>50% Max HP</strong>. On <strong>Floor 3+</strong>, roll <strong>2 same-floor trials</strong> per floor at the <strong>Quest Shrine</strong> to unlock from <strong>30 Super Relics</strong> (stacking copies once all 30 are owned)!</span>
             </div>
           </div>
         `,
@@ -4473,8 +4597,8 @@
         title: 'SECRETS (SEC) & PRO TIPS',
         html: `
           <div class="tutorial-box" style="border-color:#facc15">
-            <div class="tutorial-row-head" style="color:#fde68a">${sprImg('brand_rune')} Secret Stone Types (SEC)</div>
-            <span>Collect <strong>1 stone of EVERY standard rarity</strong> (<strong>S, C, U, R, UR, L</strong>) of the same rune type to unlock <strong>FORGE NEW SECRET</strong> in the Lab for ${coinImg} <strong>40</strong>! Each Secret (<strong>Opal, Amber, Chrome, Jade, Bloodstone, Obsidian</strong>) is its <strong>own stone type</strong> that expands your combat bar options (5, 6, 7... choices!), plays <strong>once per fight</strong>, and packs game-changing powers.</span>
+            <div class="tutorial-row-head" style="color:#fde68a">${sprImg('brand_rune')} 30 Secret Stone Types (SEC)</div>
+            <span>Collect <strong>1 stone of EVERY standard rarity</strong> (<strong>S, C, U, R, UR, L</strong>) of the same rune type to unlock <strong>FORGE SECRET</strong> in the Lab for ${coinImg} <strong>50</strong> (strictly requires 50 Coins)! Each of the <strong>30 unique Secret Stones</strong> (Opal, Amber, Chrome, Jade, etc.) adds a new playable stone type in combat, usable <strong>once per fight</strong>.</span>
           </div>
           <div class="tutorial-mini-grid">
             <div class="tutorial-box">
