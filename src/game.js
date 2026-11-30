@@ -320,13 +320,16 @@
   }
 
   function autoEquipFallback(type) {
+    const isBackup = (r) => (String(r.desc || '').includes('(backup)') ? 1 : 0);
+    const statScore = (r) => (r.atk || 0) + (r.blk || 0) + (r.doom || 0) * 2 + (r.heal || 0) + (r.gold || 0);
     const candidates = state.library
       .filter((r) => CombatEngine.getRuneTypes(r).includes(type) && !r.loaned && !Object.entries(state.runes || {}).some(([k, eq]) => k !== type && eq && eq.uid === r.uid))
       .sort(
         (a, b) =>
           (b.rarityIdx || 0) - (a.rarityIdx || 0) ||
+          isBackup(a) - isBackup(b) ||
           (b.honedCount || 0) - (a.honedCount || 0) ||
-          (b.atk || b.blk || b.doom || b.heal || 0) - (a.atk || a.blk || a.doom || a.heal || 0)
+          statScore(b) - statScore(a)
       );
     state.runes[type] = candidates[0] || null;
   }
