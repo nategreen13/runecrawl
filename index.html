@@ -65,25 +65,27 @@
     <!-- Overlay Modal (Battle / Researcher / Rest / Victory) -->
     <div id="modal-backdrop" class="hidden">
       <div id="modal-card" class="pixel-panel">
-        <div id="modal-header">
-          <h2 id="modal-title">ENCOUNTER</h2>
-          <div style="display:flex;align-items:center;gap:6px">
-            <button id="btn-peek-map" class="pixel-btn small" title="View Dungeon Map">MAP</button>
-            <button id="modal-close" class="pixel-btn small icon-btn" aria-label="Close">X</button>
-          </div>
+        <div id="modal-corner-actions">
+          <button id="btn-peek-map" class="pixel-btn small" title="View Dungeon Map">MAP</button>
+          <button id="modal-close" class="pixel-btn small icon-btn" aria-label="Close">X</button>
         </div>
-        <div id="modal-body"></div>
+        <div id="modal-scroll">
+          <h2 id="modal-title">ENCOUNTER</h2>
+          <div id="modal-body"></div>
+        </div>
       </div>
     </div>
 
     <!-- Independent Library Overlay (stacks above active modal without losing rewards) -->
     <div id="library-backdrop" class="hidden">
       <div id="library-card" class="pixel-panel">
-        <div id="library-header">
-          <h2 id="library-title">STONE COLLECTION</h2>
+        <div id="library-corner-actions">
           <button id="library-close" class="pixel-btn small icon-btn" aria-label="Close Library">X</button>
         </div>
-        <div id="library-body"></div>
+        <div id="library-scroll">
+          <h2 id="library-title">STONE COLLECTION</h2>
+          <div id="library-body"></div>
+        </div>
       </div>
     </div>
     <!-- Floating Hover Tooltip -->

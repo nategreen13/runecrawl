@@ -1035,6 +1035,8 @@ window.CombatEngine = (function () {
     const starStr = enemy.stars ? ` ${'★'.repeat(enemy.stars)}` : '';
     titleEl.textContent = `${enemy.name.toUpperCase()}${starStr}`;
     backdrop.classList.remove('hidden');
+    const modalScroll = document.getElementById('modal-scroll');
+    if (modalScroll) modalScroll.scrollTop = 0;
 
     const availableTypes = ['A', 'B', 'C', 'D'].filter((t) => Boolean(state.runes[t]));
     let sequence = state.lastSequence

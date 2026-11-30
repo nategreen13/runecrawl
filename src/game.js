@@ -1122,11 +1122,14 @@
   }
 
   function openLibraryModal(focusType = null) {
+    syncHudSafeTop();
     libraryOpen = true;
     const locked = typeof CombatEngine.isBattleRunning === 'function' && CombatEngine.isBattleRunning();
     const types = focusType ? [focusType, ...['A', 'B', 'C', 'D'].filter((x) => x !== focusType)] : ['A', 'B', 'C', 'D'];
     const backdrop = document.getElementById('library-backdrop');
     const bodyEl = document.getElementById('library-body');
+    const scrollEl = document.getElementById('library-scroll');
+    if (scrollEl) scrollEl.scrollTop = 0;
     const closeBtn = document.getElementById('library-close');
     if (closeBtn) closeBtn.onclick = closeLibraryModal;
 
@@ -1230,6 +1233,8 @@
     const bodyEl = document.getElementById('modal-body');
     bodyEl.innerHTML = html;
     backdrop.classList.remove('hidden');
+    const scrollEl = document.getElementById('modal-scroll');
+    if (scrollEl) scrollEl.scrollTop = 0;
     const closeBtn = document.getElementById('modal-close');
     if (closeBtn) {
       closeBtn.classList.toggle('hidden', Boolean(opts.hideClose));
@@ -3955,7 +3960,7 @@
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#4ade80">${gemImg('D')} Emerald — Boon</div>
-              <span>Heals HP, generates ${coinImg} Coins, and can raise <strong>▲MaxHP</strong>. Limited per-fight triggers only cap the green Boon stats — non-green halves on Dual stones still keep firing!</span>
+              <span>Heals HP, generates ${coinImg} Coins, and can raise <strong>▲MaxHP</strong>. <strong>Cap X means X triggers (uses) per fight</strong> — not X total HP or Coins (e.g. <em>Heal 2, cap 10</em> heals up to <strong>20 HP</strong>). Only green Boon stats stop at cap; non-green stats on Dual stones still keep firing!</span>
             </div>
           </div>
           <div class="tutorial-box">
