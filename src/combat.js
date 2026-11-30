@@ -1478,6 +1478,7 @@ window.CombatEngine = (function () {
       if (m.blk) chips.push(`<span class="seq-stat" style="color:#38bdf8">${renderActionImg('act_blk')}${m.blk}</span>`);
       if (m.healEnemy) chips.push(`<span class="seq-stat" style="color:#4ade80">${renderActionImg('act_heal')}+${m.healEnemy}</span>`);
       if (m.doomPlayer) chips.push(`<span class="seq-stat" style="color:#c084fc">${renderActionImg('act_doom')}+${m.doomPlayer}</span>`);
+      if (m.cleanseEnemyDoom) chips.push(`<span class="seq-stat" style="color:#a7f3d0">-${m.cleanseEnemyDoom}${renderActionImg('act_doom')}</span>`);
       return chips.length ? `<div class="seq-stats">${chips.join('')}</div>` : `<span style="color:var(--muted)">—</span>`;
     }
 
@@ -1513,7 +1514,7 @@ window.CombatEngine = (function () {
           if (m.atk) intentTypes.push('atk');
           if (m.blk) intentTypes.push('blk');
           if (m.doomPlayer) intentTypes.push('doom');
-          if (m.healEnemy) intentTypes.push('heal');
+          if (m.healEnemy || m.cleanseEnemyDoom) intentTypes.push('heal');
           const intentCls = intentTypes.length > 1 ? 'intent-multi' : intentTypes.length === 1 ? `intent-${intentTypes[0]}` : '';
           const splitStyle = intentTypes.length > 1 ? buildSplitBgStyle(intentTypes.map((k) => ENEMY_INTENT_HEX[k])) : '';
           return `
@@ -1878,6 +1879,7 @@ window.CombatEngine = (function () {
         let eBlk = eMove.blk || 0;
         let eHeal = eMove.healEnemy || 0;
         let eDoomApplied = eMove.doomPlayer || 0;
+        let eCleanseDoom = eMove.cleanseEnemyDoom || 0;
 
         // Enemy & Boss unique traits
         if (enemy.trait === 'mirrorBeat5' && i === 4) {
@@ -1956,9 +1958,6 @@ window.CombatEngine = (function () {
 
         if (pSelfDoom > 0) {
           snap.pDoom += pSelfDoom;
-        }
-        if (pCleanseDoom > 0 && snap.pDoom > 0) {
-          snap.pDoom = Math.max(0, snap.pDoom - pCleanseDoom);
         }
 
         // Consistent Persistent Block for BOTH sides!
@@ -2057,6 +2056,12 @@ window.CombatEngine = (function () {
           snap.eDoom = Math.max(1, snap.eDoom * Math.pow(2, pDoubleDoom));
           GameAudio.doom(pitchMul);
         }
+        // Remove Doom triggers AFTER Apply Doom, BEFORE Doom tick damage
+        let actualECleanse = 0;
+        if (eCleanseDoom > 0 && snap.eHp > 0 && snap.eDoom > 0) {
+          actualECleanse = Math.min(snap.eDoom, eCleanseDoom);
+          snap.eDoom = Math.max(0, snap.eDoom - actualECleanse);
+        }
         if (snap.eDoom > 0 && snap.eHp > 0) {
           const eDoomBlocked = Math.min(snap.eBlock, snap.eDoom);
           snap.eBlock -= eDoomBlocked;
@@ -2066,6 +2071,10 @@ window.CombatEngine = (function () {
         if (eDoomApplied > 0 && (snap.eHp > 0 || eHeal > 0)) {
           snap.pDoom += eDoomApplied;
           GameAudio.doom(pitchMul * 0.85);
+        }
+        // Player Cleanse Doom triggers AFTER Apply Doom (both Self-Doom and Enemy Doom), BEFORE Doom ticks
+        if (pCleanseDoom > 0 && snap.pDoom > 0) {
+          snap.pDoom = Math.max(0, snap.pDoom - pCleanseDoom);
         }
         if (snap.pDoom > 0 && snap.pHp > 0) {
           let remPDoom = snap.pDoom;
@@ -2127,6 +2136,7 @@ window.CombatEngine = (function () {
         if (pTempBlk > 0) parts.push(`+${pTempBlk} TmpBLK`);
         if (eAtk > 0) parts.push(`Took ${dmgToPlayer}`);
         if (actualEHeal > 0) parts.push(`Foe +${actualEHeal} HP`);
+        if (actualECleanse > 0) parts.push(`Foe -${actualECleanse}☠`);
         if (snap.pDoom > 0) parts.push(`Your Doom ${snap.pDoom}`);
         if (snap.eDoom > 0) parts.push(`Foe Doom ${snap.eDoom}`);
         if (pHeal > 0) parts.push(`+${pHeal} HP`);
