@@ -254,6 +254,7 @@
       runes: startCol.equipped,
       library: startCol.library,
       superRelics: {},
+      boughtArtifacts: [],
       questStats: { eliteWins: 0, sameFirstLastWin: false },
       loanedType: null,
       loanedRune: null,
@@ -1148,19 +1149,116 @@
     }
   }
 
-  function openLibraryModal(focusType = null) {
+  function recordBoughtArtifact(item) {
+    if (!item || item.rune) return;
+    if (['vial', 'bandage', 'ration', 'lucky_winner'].includes(item.id)) return;
+    state.boughtArtifacts = Array.isArray(state.boughtArtifacts) ? state.boughtArtifacts : [];
+    const existing = state.boughtArtifacts.find((a) => a.name === item.name && a.sub === (item.sub || 'Artifact'));
+    if (existing) {
+      existing.qty = (existing.qty || 1) + 1;
+    } else {
+      state.boughtArtifacts.push({
+        id: item.id,
+        name: item.name,
+        sub: item.sub || 'Artifact',
+        desc: item.desc || '',
+        sprite: item.sprite || 'item_lucky',
+        color: item.color || '#facc15',
+        qty: 1,
+      });
+    }
+  }
+
+  function openLibraryModal(focusType = null, activeTab = 'stones') {
     syncHudSafeTop();
     libraryOpen = true;
     const locked = typeof CombatEngine.isBattleRunning === 'function' && CombatEngine.isBattleRunning();
     const types = focusType ? [focusType, ...['A', 'B', 'C', 'D'].filter((x) => x !== focusType)] : ['A', 'B', 'C', 'D'];
     const backdrop = document.getElementById('library-backdrop');
+    const titleEl = document.getElementById('library-title');
     const bodyEl = document.getElementById('library-body');
     const scrollEl = document.getElementById('library-scroll');
     if (scrollEl) scrollEl.scrollTop = 0;
     const closeBtn = document.getElementById('library-close');
     if (closeBtn) closeBtn.onclick = closeLibraryModal;
 
-    bodyEl.innerHTML = `<div class="lib-collection">
+    const SUPER_RELIC_EFFECTS = {
+      amber: 'Beat 5 echoes Beat 1 at 50% power every cycle.',
+      turquoise: 'Bonus +8 DMG & +4 Block strike at end of Beat 5.',
+      pearl: 'Beat 1 of battle grants +4 Block & +4 HP.',
+      diamond: 'Beat 1 gains +4 DMG & +4 Block every cycle.',
+    };
+    const superKeys = Object.keys(CombatEngine.SUPER_GEMS).filter((k) => state.superRelics && state.superRelics[k]);
+    const boughtList = Array.isArray(state.boughtArtifacts) ? state.boughtArtifacts : [];
+    const artifactTotal = superKeys.length + boughtList.reduce((sum, a) => sum + (a.qty || 1), 0);
+
+    if (titleEl) {
+      titleEl.textContent = activeTab === 'artifacts' ? 'LIBRARY // ARTIFACTS' : 'STONE COLLECTION';
+    }
+
+    const tabsHtml = `
+      <div class="lab-toolbar" style="margin-bottom:2px">
+        <div class="tutorial-tabs">
+          <button class="pixel-btn small ${activeTab === 'stones' ? 'gold' : ''}" data-lib-tab="stones">
+            STONES (${state.library.length})
+          </button>
+          <button class="pixel-btn small ${activeTab === 'artifacts' ? 'gold' : ''}" data-lib-tab="artifacts">
+            ARTIFACTS (${artifactTotal})
+          </button>
+        </div>
+      </div>
+    `;
+
+    if (activeTab === 'artifacts') {
+      const superCards = superKeys.map((k) => {
+        const meta = CombatEngine.SUPER_GEMS[k];
+        return `
+          <div class="choice-card equipped">
+            <div style="display:flex;align-items:center;gap:8px">
+              ${CombatEngine.renderSuperGemImg(k, true)}
+              <div>
+                <strong style="color:${meta.color};font-size:14px">${meta.gem} Super Rune</strong>
+                <div style="font-size:11px;color:var(--muted)">Passive Artifact · ${meta.role}</div>
+              </div>
+            </div>
+            <span style="font-size:12px;color:#fde68a">${SUPER_RELIC_EFFECTS[k] || ''}</span>
+          </div>
+        `;
+      });
+
+      const boughtCards = boughtList.map((art) => `
+        <div class="choice-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <img class="gem-icon lg" src="${PixelSprites.getDataUrl(art.sprite || 'item_lucky', 0)}" alt="${art.name}" />
+              <div>
+                <strong style="color:${art.color};font-size:14px">${art.name}</strong>
+                <div style="font-size:11px;color:var(--muted)">${art.sub || 'Shop Artifact'}</div>
+              </div>
+            </div>
+            ${art.qty > 1 ? `<span class="badge floor-badge" style="margin:0;padding:2px 8px">×${art.qty}</span>` : ''}
+          </div>
+          <span style="font-size:12px;color:var(--text)">${art.desc}</span>
+        </div>
+      `);
+
+      bodyEl.innerHTML = `
+        ${tabsHtml}
+        ${
+          superCards.length === 0 && boughtCards.length === 0
+            ? `<div class="tutorial-card">
+                 <span style="color:var(--muted);font-size:13px">No artifacts bought or awakened yet on this run. Visit the <strong>Gem Merchant</strong> for charms, tonics, satchels &amp; shards, or unlock Super Runes at the <strong>Quest Shrine</strong> (Floor 3+)!</span>
+               </div>`
+            : `<div class="choice-grid">
+                 ${superCards.join('')}
+                 ${boughtCards.join('')}
+               </div>`
+        }
+      `;
+    } else {
+      bodyEl.innerHTML = `
+        ${tabsHtml}
+        <div class="lib-collection">
          ${types
            .map((t) => {
              const meta = CombatEngine.getGemMeta(t);
@@ -1202,8 +1300,15 @@
            })
            .join('')}
        </div>`;
+    }
 
     backdrop.classList.remove('hidden');
+    bodyEl.querySelectorAll('[data-lib-tab]').forEach((tabBtn) => {
+      tabBtn.onclick = () => {
+        GameAudio.blip();
+        openLibraryModal(focusType, tabBtn.dataset.libTab);
+      };
+    });
     bodyEl.querySelectorAll('[data-equip-uid]').forEach((btn) => {
       btn.onclick = () => {
         if (locked) return;
@@ -1216,7 +1321,7 @@
           if (typeof CombatEngine.refreshActiveBattleUI === 'function') {
             CombatEngine.refreshActiveBattleUI();
           }
-          openLibraryModal(focusType);
+          openLibraryModal(focusType, 'stones');
         }
       };
     });
@@ -2551,6 +2656,7 @@
 
           if (!item.isFree) state.gold -= item.cost;
           item.sold = true;
+          recordBoughtArtifact(item);
 
           if (item.id === 'vial') {
             state.hp = Math.min(state.maxHp, state.hp + 12);
@@ -2648,7 +2754,8 @@
             openShopModal();
           };
         }
-      }
+      },
+      { hideMap: true }
     );
   }
 
