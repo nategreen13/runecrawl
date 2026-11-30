@@ -40,6 +40,66 @@
 
   const ACC_STORE_KEY = 'runecrawl_accounts_v1';
   const ACC_ACTIVE_KEY = 'runecrawl_active_user_v1';
+  // Paste your free Supabase Project URL & anon key here for automatic cross-computer cloud sync
+  const SUPABASE_URL = '';
+  const SUPABASE_ANON_KEY = '';
+
+  function isCloudConfigured() {
+    return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && typeof fetch === 'function');
+  }
+
+  async function cloudRpc(fnName, params) {
+    if (!isCloudConfigured()) return null;
+    try {
+      const resp = await fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/rpc/${fnName}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        },
+        body: JSON.stringify(params || {}),
+      });
+      if (!resp.ok) return { ok: false, error: `Server error (${resp.status})` };
+      return await resp.json();
+    } catch (_err) {
+      return { ok: false, networkError: true, error: 'Could not reach cloud server.' };
+    }
+  }
+
+  function encodeTransferCode(acc) {
+    try {
+      const payload = JSON.stringify({
+        username: acc.username,
+        passHash: acc.passHash,
+        lockedAvatar: acc.lockedAvatar || 'hero',
+        skinLocked: Boolean(acc.skinLocked),
+        runs: Array.isArray(acc.runs) ? acc.runs : [],
+      });
+      return `RC1:${btoa(unescape(encodeURIComponent(payload)))}`;
+    } catch (_e) {
+      return '';
+    }
+  }
+
+  function decodeTransferCode(raw) {
+    try {
+      const trimmed = String(raw || '').trim();
+      const b64 = trimmed.startsWith('RC1:') ? trimmed.slice(4) : trimmed;
+      const jsonStr = decodeURIComponent(escape(atob(b64)));
+      const parsed = JSON.parse(jsonStr);
+      if (!parsed || typeof parsed.username !== 'string' || typeof parsed.passHash !== 'string') return null;
+      return {
+        username: parsed.username.trim(),
+        passHash: parsed.passHash,
+        lockedAvatar: parsed.lockedAvatar || 'hero',
+        skinLocked: Boolean(parsed.skinLocked),
+        runs: Array.isArray(parsed.runs) ? parsed.runs.slice(0, 25) : [],
+      };
+    } catch (_e) {
+      return null;
+    }
+  }
 
   function loadAccountsMap() {
     try {
@@ -93,12 +153,45 @@
     return all[key] || null;
   }
 
-  function saveAccount(acc) {
+  function saveAccount(acc, syncCloud = true) {
     if (!acc || !acc.username) return;
     const key = acc.username.toLowerCase();
     const all = loadAccountsMap();
     all[key] = acc;
     saveAccountsMap(all);
+    if (syncCloud && isCloudConfigured() && acc.passHash) {
+      cloudRpc('rc_update_profile', {
+        p_username: acc.username,
+        p_pass_hash: acc.passHash,
+        p_locked_avatar: acc.lockedAvatar || 'hero',
+        p_skin_locked: Boolean(acc.skinLocked),
+        p_runs: Array.isArray(acc.runs) ? acc.runs : [],
+      });
+    }
+  }
+
+  async function syncActiveAccountFromCloud() {
+    if (!isCloudConfigured()) return;
+    const localAcc = getActiveAccount();
+    if (!localAcc || !localAcc.passHash) return;
+    const res = await cloudRpc('rc_login', {
+      p_username: localAcc.username,
+      p_pass_hash: localAcc.passHash,
+    });
+    if (res && res.ok && res.account) {
+      const merged = {
+        username: res.account.username || localAcc.username,
+        passHash: localAcc.passHash,
+        lockedAvatar: res.account.lockedAvatar || localAcc.lockedAvatar || 'hero',
+        skinLocked: res.account.skinLocked !== undefined ? Boolean(res.account.skinLocked) : Boolean(localAcc.skinLocked),
+        runs: Array.isArray(res.account.runs) ? res.account.runs : localAcc.runs || [],
+      };
+      saveAccount(merged, false);
+      if (state && merged.skinLocked && merged.lockedAvatar) {
+        state.avatarKey = merged.lockedAvatar;
+        updateHud();
+      }
+    }
   }
 
   function recordRunHistory(outcomeText) {
@@ -3980,15 +4073,20 @@
     );
   }
 
-  function openAccountModal(fromSettings = false, errMsg = '') {
+  function openAccountModal(fromSettings = false, errMsg = '', okMsg = '') {
     const acc = getActiveAccount();
+    const cloudMode = isCloudConfigured();
 
     if (!acc) {
       openSimpleModal(
         'ACCOUNT // SIGN IN OR REGISTER',
         `<div class="account-shell">
            <div class="tutorial-card">
-             <p style="margin:0;color:var(--muted);font-size:12px">Create a local account on this browser to lock your preferred hero avatar and track your run history.</p>
+             <p style="margin:0;color:var(--muted);font-size:12px">
+               ${cloudMode
+                 ? 'Cloud Sync Active: Sign into your account from any computer to keep your locked avatar skin and run history.'
+                 : 'Accounts save to this browser right now. Use an Account Transfer Code below to move your profile & run history to another PC anytime!'}
+             </p>
              <div style="display:flex;flex-direction:column;gap:8px">
                <label style="font-size:12px;font-weight:800">Username
                  <input class="pixel-input" id="acc-username" type="text" maxlength="20" placeholder="Enter username..." autocomplete="username" />
@@ -3998,9 +4096,17 @@
                </label>
              </div>
              ${errMsg ? `<div class="banned-box">${errMsg}</div>` : ''}
+             ${okMsg ? `<div class="seal-box">${okMsg}</div>` : ''}
              <div style="display:flex;gap:10px;flex-wrap:wrap">
                <button class="pixel-btn primary" id="btn-acc-register">CREATE ACCOUNT</button>
                <button class="pixel-btn gold" id="btn-acc-login">LOG IN</button>
+             </div>
+           </div>
+           <div class="tutorial-card">
+             <strong style="font-size:12px">Import Account Transfer Code (From Another PC)</strong>
+             <div style="display:flex;gap:8px;align-items:center">
+               <input class="pixel-input" id="acc-import-code" type="text" placeholder="Paste RC1:... code here" />
+               <button class="pixel-btn small" id="btn-acc-import" style="white-space:nowrap">IMPORT</button>
              </div>
            </div>
            ${fromSettings ? `<div><button class="pixel-btn small" id="btn-acc-back">← SETTINGS</button></div>` : ''}
@@ -4008,7 +4114,10 @@
         (b) => {
           const uInput = b.querySelector('#acc-username');
           const pInput = b.querySelector('#acc-password');
-          b.querySelector('#btn-acc-register').onclick = () => {
+          const regBtn = b.querySelector('#btn-acc-register');
+          const loginBtn = b.querySelector('#btn-acc-login');
+
+          regBtn.onclick = async () => {
             const rawU = (uInput.value || '').trim();
             const pw = pInput.value || '';
             if (rawU.length < 2) {
@@ -4019,16 +4128,29 @@
               openAccountModal(fromSettings, 'Password must be at least 3 characters.');
               return;
             }
-            const all = loadAccountsMap();
             const key = rawU.toLowerCase();
-            if (all[key]) {
+            const passHash = hashPassword(key, pw);
+            const avatar = (state && state.avatarKey) || 'hero';
+
+            if (cloudMode) {
+              regBtn.disabled = true;
+              loginBtn.disabled = true;
+              const res = await cloudRpc('rc_register', { p_username: rawU, p_pass_hash: passHash, p_avatar: avatar });
+              if (res && !res.ok && !res.networkError) {
+                openAccountModal(fromSettings, res.error || 'Could not register.');
+                return;
+              }
+            }
+
+            const all = loadAccountsMap();
+            if (!cloudMode && all[key]) {
               openAccountModal(fromSettings, 'That username already exists — try LOG IN.');
               return;
             }
             const newAcc = {
               username: rawU,
-              passHash: hashPassword(key, pw),
-              lockedAvatar: (state && state.avatarKey) || 'hero',
+              passHash,
+              lockedAvatar: avatar,
               skinLocked: true,
               runs: [],
             };
@@ -4040,13 +4162,45 @@
             updateHud();
             openAccountModal(fromSettings);
           };
-          b.querySelector('#btn-acc-login').onclick = () => {
+
+          loginBtn.onclick = async () => {
             const rawU = (uInput.value || '').trim();
             const pw = pInput.value || '';
             const key = rawU.toLowerCase();
+            const passHash = hashPassword(key, pw);
+
+            if (cloudMode) {
+              regBtn.disabled = true;
+              loginBtn.disabled = true;
+              const res = await cloudRpc('rc_login', { p_username: rawU, p_pass_hash: passHash });
+              if (res && res.ok && res.account) {
+                const synced = {
+                  username: res.account.username || rawU,
+                  passHash,
+                  lockedAvatar: res.account.lockedAvatar || 'hero',
+                  skinLocked: res.account.skinLocked !== undefined ? Boolean(res.account.skinLocked) : true,
+                  runs: Array.isArray(res.account.runs) ? res.account.runs : [],
+                };
+                saveAccount(synced, false);
+                setActiveUsername(key);
+                if (state && synced.skinLocked && synced.lockedAvatar) {
+                  state.avatarKey = synced.lockedAvatar;
+                }
+                GameAudio.victory();
+                updateHud();
+                openAccountModal(fromSettings);
+                return;
+              }
+              if (res && !res.networkError) {
+                GameAudio.hurt();
+                openAccountModal(fromSettings, res.error || 'Invalid username or password.');
+                return;
+              }
+            }
+
             const all = loadAccountsMap();
             const found = all[key];
-            if (!found || found.passHash !== hashPassword(key, pw)) {
+            if (!found || found.passHash !== passHash) {
               GameAudio.hurt();
               openAccountModal(fromSettings, 'Invalid username or password.');
               return;
@@ -4059,6 +4213,28 @@
             updateHud();
             openAccountModal(fromSettings);
           };
+
+          const impBtn = b.querySelector('#btn-acc-import');
+          const impInput = b.querySelector('#acc-import-code');
+          if (impBtn && impInput) {
+            impBtn.onclick = () => {
+              const decoded = decodeTransferCode(impInput.value);
+              if (!decoded) {
+                GameAudio.hurt();
+                openAccountModal(fromSettings, 'Invalid Account Transfer Code.');
+                return;
+              }
+              saveAccount(decoded, true);
+              setActiveUsername(decoded.username.toLowerCase());
+              if (state && decoded.skinLocked && decoded.lockedAvatar) {
+                state.avatarKey = decoded.lockedAvatar;
+              }
+              GameAudio.victory();
+              updateHud();
+              openAccountModal(fromSettings, '', `Imported account "${decoded.username}"!`);
+            };
+          }
+
           const backBtn = b.querySelector('#btn-acc-back');
           if (backBtn) {
             backBtn.onclick = () => {
@@ -4075,6 +4251,7 @@
     const bestFloor = runs.reduce((m, r) => Math.max(m, r.floor || 1), 1);
     const mostBattles = runs.reduce((m, r) => Math.max(m, r.battles || 0), 0);
     const lockedKey = acc.lockedAvatar || (state && state.avatarKey) || 'hero';
+    const transferCode = encodeTransferCode(acc);
 
     openSimpleModal(
       `ACCOUNT // ${acc.username.toUpperCase()}`,
@@ -4082,10 +4259,12 @@
          <div class="account-bar">
            <div>
              <strong style="font-size:15px;color:#fde68a">${acc.username}</strong>
-             <div style="font-size:11px;color:var(--muted)">Runs: ${runs.length} · Best Floor: ${runs.length ? bestFloor : '—'} · Max Battles: ${runs.length ? mostBattles : '—'}</div>
+             <div style="font-size:11px;color:var(--muted)">Runs: ${runs.length} · Best Floor: ${runs.length ? bestFloor : '—'} · Max Battles: ${runs.length ? mostBattles : '—'} · ${cloudMode ? 'Cloud Sync ON' : 'Local Browser'}</div>
            </div>
            <button class="pixel-btn danger small" id="btn-acc-logout">LOG OUT</button>
          </div>
+
+         ${okMsg ? `<div class="seal-box">${okMsg}</div>` : ''}
 
          <div class="tutorial-card">
            <div class="lab-toolbar">
@@ -4108,7 +4287,11 @@
          </div>
 
          <div class="tutorial-card">
-           <strong>Run History</strong>
+           <div class="lab-toolbar">
+             <strong>Run History</strong>
+             ${transferCode ? `<button class="pixel-btn small" id="btn-acc-copy-code">COPY TRANSFER CODE</button>` : ''}
+           </div>
+           ${transferCode ? `<input class="pixel-input" id="acc-export-box" type="text" readonly value="${transferCode}" style="font-size:11px;opacity:0.85" />` : ''}
            ${
              runs.length === 0
                ? `<span style="font-size:12px;color:var(--muted)">No completed runs recorded yet. Finish or reset a run after battling to log history!</span>`
@@ -4164,6 +4347,22 @@
             openAccountModal(fromSettings);
           };
         });
+        const copyBtn = b.querySelector('#btn-acc-copy-code');
+        const expBox = b.querySelector('#acc-export-box');
+        if (copyBtn && expBox) {
+          copyBtn.onclick = () => {
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(expBox.value);
+              } else {
+                expBox.select();
+                document.execCommand('copy');
+              }
+            } catch (_e) {}
+            GameAudio.blip();
+            openAccountModal(fromSettings, '', 'Transfer Code copied! Paste it into Account → Import on another PC.');
+          };
+        }
         const backBtn = b.querySelector('#btn-acc-back');
         if (backBtn) {
           backBtn.onclick = () => {
@@ -4421,5 +4620,6 @@
 
   initTooltipListeners();
   initRun();
+  syncActiveAccountFromCloud();
   requestAnimationFrame(loop);
 })();
