@@ -1937,7 +1937,8 @@
       openSimpleModal(
         'HOODED ARBITER',
         `<p style="color:var(--muted)">Only cold mist lingers among the trees. This stranger will not meet you again on this floor.</p>`,
-        () => {}
+        () => {},
+        { hideMap: true }
       );
       return;
     }
@@ -2304,7 +2305,7 @@
               verdictBody = `"A bitter omen marks your ribs." <span style="color:#fca5a5">-${dmg} HP.</span>`;
             }
             updateHud();
-            openSimpleModal(verdictTitle, `<p>${verdictBody}</p>`, () => {});
+            openSimpleModal(verdictTitle, `<p>${verdictBody}</p>`, () => {}, { hideMap: true });
           };
         });
       },
@@ -3896,7 +3897,7 @@
       const nearest = getNearestInteractable();
       if (nearest) interactWith(nearest);
     }
-    if (ev.code === 'Space' && modalOpen && !libraryOpen && !peekingMap) {
+    if ((ev.code === 'Space' || ev.code === 'Enter' || ev.code === 'NumpadEnter') && modalOpen && !libraryOpen && !peekingMap) {
       const fightBtn = document.getElementById('btn-fight');
       if (fightBtn && !fightBtn.disabled) {
         ev.preventDefault();
