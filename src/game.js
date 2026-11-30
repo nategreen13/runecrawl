@@ -40,9 +40,9 @@
 
   const ACC_STORE_KEY = 'runecrawl_accounts_v1';
   const ACC_ACTIVE_KEY = 'runecrawl_active_user_v1';
-  // Paste your free Supabase Project URL & anon key here for automatic cross-computer cloud sync
-  const SUPABASE_URL = '';
-  const SUPABASE_ANON_KEY = '';
+  // Paste your free Supabase Project URL & anon/publishable key here for automatic cross-computer cloud sync
+  const SUPABASE_URL = 'https://gahshnpazvslflzsvvia.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_CT4W6sZ4Ik-g1eJ7O1XYHg_NHsnzsj9';
 
   function isCloudConfigured() {
     return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && typeof fetch === 'function');
@@ -51,13 +51,16 @@
   async function cloudRpc(fnName, params) {
     if (!isCloudConfigured()) return null;
     try {
+      const headers = {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_ANON_KEY,
+      };
+      if (SUPABASE_ANON_KEY.startsWith('eyJ')) {
+        headers.Authorization = `Bearer ${SUPABASE_ANON_KEY}`;
+      }
       const resp = await fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/rpc/${fnName}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-        },
+        headers,
         body: JSON.stringify(params || {}),
       });
       if (!resp.ok) return { ok: false, error: `Server error (${resp.status})` };
