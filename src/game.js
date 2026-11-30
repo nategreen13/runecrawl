@@ -4377,7 +4377,7 @@
       const isEnemy = ent.kind === 'enemy';
       if (isEnemy || ent.id === hoverEntityId || ent.kind === 'shop' || ent.kind === 'quest' || ent.kind === 'researcher' || ent.kind === 'gold_drop' || (ent.kind === 'wanderer' && !ent.resolved)) {
         const starStr = isEnemy && ent.stars ? '★'.repeat(ent.stars) : '';
-        const showFullName = ent.id === hoverEntityId || !isEnemy || ent.isBoss;
+        const showFullName = ent.isBoss || !isEnemy || (ent.id === hoverEntityId && ent.stars !== 4 && !ent.isElite);
         const sealed = isFightSealedByResearcher(ent);
         const arbiterCost = ent.kind === 'wanderer' && ent.costGold ? ` ${CombatEngine.renderCoinSpan(ent.costGold)}` : '';
         const label = ent.kind === 'gold_drop'
