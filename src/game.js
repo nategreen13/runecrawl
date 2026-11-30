@@ -526,13 +526,11 @@
     return null;
   }
 
-  function enchantRandomEquipped(hits, incremental = false) {
-    const active = ['A', 'B', 'C', 'D'].map((t) => state.runes[t]).filter((r) => r && (r.repeatHits || 1) < hits);
-    const fallback = ['A', 'B', 'C', 'D'].map((t) => state.runes[t]).filter(Boolean);
-    const pool = active.length > 0 ? active : fallback;
+  function enchantRandomEquipped(mult = 2) {
+    const pool = ['A', 'B', 'C', 'D'].map((t) => state.runes[t]).filter(Boolean);
     if (!pool.length) return null;
     const chosen = pickRandom(pool);
-    chosen.repeatHits = incremental ? (chosen.repeatHits || 1) + 1 : Math.max(chosen.repeatHits || 1, hits);
+    chosen.repeatHits = (chosen.repeatHits || 1) * mult;
     return chosen;
   }
 
@@ -594,9 +592,9 @@
       { id: 'barter_seal', weight: 6, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 9, sub: 'Merchant Seal', desc: 'Refreshes your floor Researcher upgrade & Heal +6 HP.' },
       { id: 'heart_gold', weight: 4, name: 'Elixir of Titans', color: '#4ade80', sprite: 'item_tonic', baseCost: 19 + fBonus, sub: 'Rare Draught', desc: 'Gain +7 Max HP & Full Heal!' },
       { id: 'archmage', weight: 4, name: 'Ascension Draught', color: '#c084fc', sprite: 'item_beaker', baseCost: 21, sub: 'Rare Alchemy', desc: 'Upgrades a random equipped rune to the NEXT rarity tier!' },
-      { id: 'enchant_x2', weight: 4 + fb * 1.1, name: 'Twin Seal Scroll', color: '#facc15', sprite: 'item_scroll', baseCost: 18 + fBonus, sub: 'Rune Replay (1 Card)', desc: 'Gives ONE currently equipped stone +1 Replay (+1x trigger per beat).' },
-      { id: 'enchant_x3', weight: 1.5 + fb * 0.5, name: 'Tri-Echo Sigil', color: '#c084fc', sprite: 'item_lucky', baseCost: 28 + fBonus, sub: 'Mythic Rune Replay', desc: 'Enchants ONE currently equipped stone to trigger THREE TIMES (x3) per beat!' },
-      { id: 'slot_replay', weight: 2.5 + fb * 0.8, name: `${slotReplayMeta.gem} Slot Echo Sigil`, color: slotReplayMeta.color, sprite: 'item_lucky', baseCost: 36 + fBonus, slotType: slotReplayType, sub: 'Slot Replay (Permanent Slot)', desc: `Buffs your ${slotReplayMeta.gem} SLOT (+1 Replay forever) — EVERY stone placed in ${slotReplayMeta.gem} triggers an extra time!` },
+      { id: 'enchant_x2', weight: 4 + fb * 1.1, name: 'Twin Seal Scroll', color: '#facc15', sprite: 'item_scroll', baseCost: 18 + fBonus, sub: 'Rune Replay (×2 Stack)', desc: 'Choose an equipped stone to multiply its triggers by ×2 (stacks: ×2 → ×4 → ×8)!' },
+      { id: 'enchant_x3', weight: 1.5 + fb * 0.5, name: 'Tri-Echo Sigil', color: '#c084fc', sprite: 'item_lucky', baseCost: 28 + fBonus, sub: 'Mythic Rune Replay (×3)', desc: 'Choose an equipped stone to multiply its triggers by ×3 (stacks with ×2 / ×3 / Slot buffs)!' },
+      { id: 'slot_replay', weight: 2.5 + fb * 0.8, name: `${slotReplayMeta.gem} Slot Echo Sigil`, color: slotReplayMeta.color, sprite: 'item_lucky', baseCost: 36 + fBonus, slotType: slotReplayType, sub: 'Slot Replay (×2 Stack)', desc: `Multiplies your ${slotReplayMeta.gem} SLOT triggers by ×2 forever (stacks ×2 → ×4 → ×8) for ANY stone inside it!` },
       { id: 'lucky_winner', weight: 2, name: 'Lucky Winner!', color: '#facc15', sprite: 'item_lucky', baseCost: 0, isFree: true, sub: 'Ultra-Rare Ticket', desc: 'Claim +25 Gold for FREE!!' },
       { id: 'relic_frag', weight: 2, name: 'Super Rune Shard', color: '#2dd4bf', sprite: 'item_lucky', baseCost: 24, sub: 'Mythic Relic', desc: 'Awakens a random Super Rune passive relic (or stacks a copy if all 30 are owned)!' },
     ];
@@ -1327,14 +1325,14 @@
         const sb = buffs[t] || {};
         const meta = CombatEngine.getGemMeta(t);
         const slotNote = (sb.hone || sb.replay)
-          ? ` | Slot Buff: ${sb.hone ? `+${sb.hone} Hone` : ''}${sb.hone && sb.replay ? ', ' : ''}${sb.replay ? `⚡+${sb.replay} Replay` : ''}`
+          ? ` | Slot Buff: ${sb.hone ? `+${sb.hone} Hone` : ''}${sb.hone && sb.replay ? ', ' : ''}${sb.replay ? `⚡×${Math.pow(2, sb.replay)} Slot` : ''}`
           : '';
         const tipAttrs = eff
           ? CombatEngine.runeTipAttrs(eff)
           : `data-tip-title="${meta.gem} (Loaned)" data-tip-sub="Research in Progress" data-tip-desc="Win 1 fight so the Rune Researcher finishes studying this slot.${slotNote}" data-tip-color="${meta.color}"`;
         const code = raw ? CombatEngine.getRarityCode(raw.rarityIdx) : '';
         const slotTag = (sb.hone || sb.replay)
-          ? `<span class="rarity-code" style="color:#fbbf24">${sb.hone ? `+${sb.hone}H` : ''}${sb.replay ? `⚡${sb.replay}` : ''}</span>`
+          ? `<span class="rarity-code" style="color:#fbbf24">${sb.hone ? `+${sb.hone}H` : ''}${sb.replay ? `⚡×${Math.pow(2, sb.replay)}` : ''}</span>`
           : '';
         return `
           <div class="rune-chip ${!raw ? 'loaned' : ''}" data-open-lib="${t}" ${tipAttrs}>
@@ -1531,7 +1529,7 @@
              const sb = buffs[t] || {};
              const slotBadgeText = [
                sb.hone ? `+${sb.hone} Slot Hone` : '',
-               sb.replay ? `⚡+${sb.replay} Slot Replay` : '',
+               sb.replay ? `⚡×${Math.pow(2, sb.replay)} Slot` : '',
              ]
                .filter(Boolean)
                .join(' · ');
@@ -2660,7 +2658,7 @@
               GameAudio.victory();
               verdictBody = `"Twin sparks dance off his whetstone!" Honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p1.type).color}" ${CombatEngine.runeTipAttrs(p1)}>${p1.name}</strong> & <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p2.type).color}" ${CombatEngine.runeTipAttrs(p2)}>${p2.name}</strong>!`;
             } else if (verdict === 'replayCard') {
-              const ench = enchantRandomEquipped(highStakes && Math.random() < 0.35 ? 3 : 2, true);
+              const ench = enchantRandomEquipped(highStakes && Math.random() < 0.35 ? 3 : 2);
               GameAudio.victory();
               verdictBody = ench
                 ? `"Temporal ink coils around your stone!" <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(ench.type).color}" ${CombatEngine.runeTipAttrs(ench)}>${ench.name}</strong> now triggers <strong>${ench.repeatHits}x per beat</strong>!`
@@ -2681,19 +2679,20 @@
             } else if (verdict === 'slotReplay') {
               const sKey = buffRandomSlot('replay', 1);
               const sm = CombatEngine.getGemMeta(sKey);
+              const totalMult = Math.pow(2, (ensureSlotBuffs()[sKey] && ensureSlotBuffs()[sKey].replay) || 1);
               recordBoughtArtifact({
                 id: `slot_replay_${sKey}`,
-                name: `${sm.gem} Slot Replay`,
+                name: `${sm.gem} Slot Replay (×2)`,
                 sub: 'Permanent Slot Buff',
-                desc: `All stones placed in your ${sm.gem} Slot trigger +1 extra time per beat permanently.`,
+                desc: `Multiplies triggers of any stone in your ${sm.gem} Slot by ×2 (currently ×${totalMult}).`,
                 sprite: 'item_lucky',
                 color: sm.color,
               });
               GameAudio.victory();
-              verdictBody = `"An impossible echo settles into your socket!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> gains <strong>+1 Replay (⚡) permanently</strong> for ANY stone inside it!`;
+              verdictBody = `"An impossible echo settles into your socket!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> is now <strong>×${totalMult} Replay (⚡)</strong> permanently for ANY stone inside it!`;
             } else if (verdict === 'relicSpark') {
               if (f >= 2 && Math.random() < (highStakes ? 0.35 : 0.2)) {
-                const ench = enchantRandomEquipped(highStakes && f >= 3 && Math.random() < 0.45 ? 3 : 2, true);
+                const ench = enchantRandomEquipped(highStakes && f >= 3 && Math.random() < 0.45 ? 3 : 2);
                 if (ench) {
                   GameAudio.victory();
                   verdictBody = `"Temporal ink coils around your stone!" <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(ench.type).color}" ${CombatEngine.runeTipAttrs(ench)}>${ench.name}</strong> now triggers <strong>${ench.repeatHits}x per beat</strong>!`;
@@ -3029,12 +3028,52 @@
           } else if (item.id === 'archmage') {
             upgradeRandomEquippedTier();
             GameAudio.victory();
-          } else if (item.id === 'enchant_x2') {
-            enchantRandomEquipped(2, true);
-            GameAudio.victory();
-          } else if (item.id === 'enchant_x3') {
-            enchantRandomEquipped(3, false);
-            GameAudio.victory();
+          } else if (item.id === 'enchant_x2' || item.id === 'enchant_x3') {
+            const mult = item.id === 'enchant_x3' ? 3 : 2;
+            const equippedSlots = ['A', 'B', 'C', 'D'].filter((t) => state.runes[t]);
+            if (equippedSlots.length > 0) {
+              GameAudio.victory();
+              updateHud();
+              openSimpleModal(
+                `CHOOSE RUNE TO MULTIPLY (×${mult})`,
+                `<p style="margin:0 0 8px;font-size:13px;color:#fde68a">Select which equipped stone receives <strong>×${mult} Replay</strong> (stacks with existing ×2 / ×3 and Slot buffs!):</p>
+                 <div class="loot-runes-row">
+                   ${equippedSlots
+                     .map((t) => {
+                       const r = state.runes[t];
+                       const meta = CombatEngine.getGemMeta(t);
+                       const curHits = r.repeatHits || 1;
+                       const nextHits = curHits * mult;
+                       return `
+                         <button class="loot-rune-inspect" data-enchant-slot="${t}" ${CombatEngine.runeTipAttrs(r)}>
+                           <div class="loot-gem-halo">${CombatEngine.renderRuneGemImg(r, true)}</div>
+                           <div class="loot-rune-title-line">
+                             <strong style="color:${meta.color}">${r.name}</strong>
+                             <span class="rarity-code" style="color:#facc15">⚡×${curHits}→×${nextHits}</span>
+                           </div>
+                           <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(r)}</div>
+                         </button>
+                       `;
+                     })
+                     .join('')}
+                 </div>`,
+                (bPick) => {
+                  bPick.querySelectorAll('[data-enchant-slot]').forEach((btn) => {
+                    btn.onclick = () => {
+                      const chosen = state.runes[btn.dataset.enchantSlot];
+                      if (chosen) {
+                        chosen.repeatHits = (chosen.repeatHits || 1) * mult;
+                        GameAudio.victory();
+                        updateHud();
+                      }
+                      openShopModal();
+                    };
+                  });
+                },
+                { hideClose: true, hideMap: true }
+              );
+              return;
+            }
           } else if (item.id === 'lucky_winner') {
             state.gold += 25;
             GameAudio.victory();
@@ -3416,6 +3455,11 @@
       const honedSteps = oldRune.honedCount || (String(oldRune.name || '').endsWith('+') ? 1 : 0);
       if (honedSteps > 0) {
         options.forEach((opt) => applyPolishToRuneObject(opt, honedSteps, opt.type));
+      }
+      if ((oldRune.repeatHits || 1) > 1) {
+        options.forEach((opt) => {
+          opt.repeatHits = (opt.repeatHits || 1) * oldRune.repeatHits;
+        });
       }
 
       openSimpleModal(

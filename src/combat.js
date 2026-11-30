@@ -576,11 +576,12 @@ window.CombatEngine = (function () {
       applyHoneToRuneObject(eff, sb.hone, slotType, false);
     }
     if (sb.replay > 0) {
-      eff.repeatHits = (eff.repeatHits || 1) + sb.replay;
+      const slotMult = Math.pow(2, sb.replay);
+      eff.repeatHits = (eff.repeatHits || 1) * slotMult;
     }
     const notes = [];
     if (sb.hone > 0) notes.push(`+${sb.hone} Slot Hone`);
-    if (sb.replay > 0) notes.push(`+${sb.replay} Slot Replay`);
+    if (sb.replay > 0) notes.push(`⚡×${Math.pow(2, sb.replay)} Slot`);
     eff._slotBuffDesc = notes.join(', ');
     return eff;
   }
