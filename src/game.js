@@ -2998,7 +2998,7 @@
   function openResearcherModal() {
     const SECRET_COST = 40;
     const uses = state.researchUsesThisFloor || 0;
-    const cost = Math.round(8 * Math.pow(1.2, uses));
+    const cost = 8 + uses * 8;
     const secretEligible = ['A', 'B', 'C', 'D'].filter((t) => getSecretSacrificeSet(t) !== null);
 
     function renderSecretSectionHtml() {
@@ -3196,7 +3196,7 @@
       return;
     }
 
-    // Case 3: Clean list of all unloaned runes inside Lab UI w/ Rarity / Type toggle (+20% repeat cost per floor)
+    // Case 3: Clean list of all unloaned runes inside Lab UI w/ Rarity / Type toggle (+8 Gold repeat cost per floor)
     state.researcherVisited = true;
     const sortMode = state.researchSortMode === 'type' ? 'type' : 'rarity';
     const typeRank = { A: 0, B: 1, C: 2, D: 3 };
@@ -3255,7 +3255,7 @@
              &#10140; ${CombatEngine.renderCoinSpan(cost)}
            </button>
          </div>
-         ${uses > 0 ? `<div style="font-size:11px;color:#94a3b8">Repeat lab surcharge this floor (+20% per use)</div>` : ''}
+         ${uses > 0 ? `<div style="font-size:11px;color:#94a3b8">Repeat lab surcharge this floor (+8 Coins per use, resets next floor)</div>` : ''}
        </div>`,
       (b) => {
         mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
@@ -4230,7 +4230,7 @@
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#5eead4">${sprImg('researcher')} Rune Researcher</div>
-              <span>Loan 1 rune (+20% repeat fee per floor) and win <strong>1 fight</strong> to inspect 2 next-rarity evolutions. Dual stones offer 1 sharing each color! Visit him before clearing the last foe so it unseals.</span>
+              <span>Starts at ${coinImg} <strong>8</strong> (+8 Coins each repeat use, resets every floor). Loan 1 rune and win <strong>1 fight</strong> to inspect 2 next-rarity evolutions. Dual stones offer 1 sharing each color! Visit him before clearing the last foe so it unseals.</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#e2e8f0">${sprImg('wanderer')} Hooded Arbiters</div>
