@@ -4196,7 +4196,7 @@
           <div class="tutorial-mini-grid">
             <div class="tutorial-box">
               <div class="tutorial-row-head">Ordering, 3-Copy Limit &amp; Sub-Slots</div>
-              <span>Click any slot in <strong>Your Order</strong>, then pick a stone (<strong>Space / Enter</strong> to fight!). Each individual rune can appear at most <strong>3 times per fight</strong>. Stones with <strong style="color:#facc15">+SLOT</strong> act as the base card to hold <strong>1 nested companion rune</strong> inside themselves (1 slot per differently-named <strong style="color:#facc15">+SLOT</strong> card; non-slot cards never hold sub-slots).</span>
+              <span>Click any slot in <strong>Your Order</strong>, then pick a stone (<strong>Space / Enter</strong> to fight!). Each individual rune can appear at most <strong>3 times in Your Order</strong> (slotted <strong style="color:#facc15">+SLOT</strong> runes don't count toward this limit). Stones with <strong style="color:#facc15">+SLOT</strong> act as the base card to hold <strong>1 nested companion rune</strong> (1 slot per differently-named <strong style="color:#facc15">+SLOT</strong> card; non-slot cards never hold sub-slots).</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head">Heal After Damage Saves You</div>

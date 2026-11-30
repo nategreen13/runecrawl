@@ -1389,16 +1389,14 @@ window.CombatEngine = (function () {
       for (const s of sequence) {
         if (s && state.runes[s] && getRuneIdentity(s) === targetId) count += 1;
       }
-      for (const subT of Object.values(subAssignments)) {
-        if (subT && state.runes[subT] && getRuneIdentity(subT) === targetId) count += 1;
-      }
       return count;
     }
 
     function canPlaceRuneInTarget(t, mode, idx) {
       if (!t || !state.runes[t]) return false;
+      if (mode === 'sub') return true;
       const targetId = getRuneIdentity(t);
-      const currentAtTarget = mode === 'sub' ? subAssignments[idx] : sequence[idx];
+      const currentAtTarget = sequence[idx];
       if (currentAtTarget && state.runes[currentAtTarget] && getRuneIdentity(currentAtTarget) === targetId) {
         return true;
       }
@@ -1406,7 +1404,7 @@ window.CombatEngine = (function () {
     }
 
     function sanitizePlan() {
-      // Enforce max 3 plays of any individual rune across main sequence first
+      // Enforce max 3 plays of any individual rune across main sequence beats
       const mainCounts = {};
       for (let idx = 0; idx < sequence.length; idx++) {
         let t = availableTypes.includes(sequence[idx]) ? sequence[idx] : availableTypes[0];
@@ -1422,8 +1420,7 @@ window.CombatEngine = (function () {
         mainCounts[finalId] = (mainCounts[finalId] || 0) + 1;
       }
 
-      // Drop sub-slots on non-slot beats, self-referencing beats, over-limit copies, or >1 slot per +SLOT rune name
-      const totalCounts = { ...mainCounts };
+      // Drop sub-slots on non-slot beats, self-referencing beats, or >1 slot per +SLOT rune name
       const usedGroups = new Set();
       const nextSubAssignments = {};
       for (const idx of Object.keys(subAssignments)
@@ -1434,9 +1431,6 @@ window.CombatEngine = (function () {
         const hostGroup = getSlotGroupKey(sequence[idx]);
         if (!hostGroup || usedGroups.has(hostGroup)) continue;
         if (!subT || !state.runes[subT] || subT === sequence[idx]) continue;
-        const subId = getRuneIdentity(subT);
-        if ((totalCounts[subId] || 0) >= MAX_RUNE_PLAYS_PER_COMBAT) continue;
-        totalCounts[subId] = (totalCounts[subId] || 0) + 1;
         usedGroups.add(hostGroup);
         nextSubAssignments[idx] = subT;
       }
@@ -1688,7 +1682,6 @@ window.CombatEngine = (function () {
                 const gemCls = rTypes.length > 1 ? 'gem-multi' : `gem-${t}`;
                 const splitStyle = rTypes.length > 1 ? buildSplitBgStyle(rTypes.map((k) => GEM_SLOT_HEX[k])) : '';
                 const sameAsHost = hostTypeForSub === t;
-                const usedCount = rune ? countRuneInPlan(t) : 0;
                 const canFit = rune ? canPlaceRuneInTarget(t, targetMode, activeIdx) : false;
                 const overLimit = Boolean(rune && !sameAsHost && !canFit);
                 const disabled = !rune || sameAsHost || overLimit;
@@ -1699,9 +1692,9 @@ window.CombatEngine = (function () {
                       sameAsHost
                         ? `<span style="color:var(--muted);font-size:11px">SAME SLOT</span>`
                         : overLimit
-                        ? `<span style="color:#fca5a5;font-size:11px">${usedCount}/${MAX_RUNE_PLAYS_PER_COMBAT} MAX</span>`
+                        ? `<span style="color:#fca5a5;font-size:11px">MAX 3</span>`
                         : rune
-                        ? `${renderPlayerRuneSymbols(rune)}<span style="color:#fde68a;font-size:10px;opacity:0.85">${usedCount}/${MAX_RUNE_PLAYS_PER_COMBAT}</span>`
+                        ? renderPlayerRuneSymbols(rune)
                         : `<span style="color:var(--muted)">—</span>`
                     }
                   </button>
