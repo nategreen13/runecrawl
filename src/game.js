@@ -4377,14 +4377,14 @@
       const isEnemy = ent.kind === 'enemy';
       if (isEnemy || ent.id === hoverEntityId || ent.kind === 'shop' || ent.kind === 'quest' || ent.kind === 'researcher' || ent.kind === 'gold_drop' || (ent.kind === 'wanderer' && !ent.resolved)) {
         const starStr = isEnemy && ent.stars ? '★'.repeat(ent.stars) : '';
-        const showFullName = ent.id === hoverEntityId || !isEnemy || ent.isBoss || ent.isElite;
+        const showFullName = ent.id === hoverEntityId || !isEnemy || ent.isBoss;
         const sealed = isFightSealedByResearcher(ent);
         const arbiterCost = ent.kind === 'wanderer' && ent.costGold ? ` ${CombatEngine.renderCoinSpan(ent.costGold)}` : '';
         const label = ent.kind === 'gold_drop'
           ? `${CombatEngine.renderCoinSpan(ent.goldAmount, '+')}`
           : showFullName
           ? `${ent.name}${arbiterCost}${starStr ? ` <span class="map-stars">${starStr}</span>` : ''}${sealed ? ' [SEALED]' : ''}`
-          : `<span class="map-stars">${starStr}</span>`;
+          : `<span class="map-stars">${starStr}</span>${sealed ? ' [SEALED]' : ''}`;
         const cls = ent.isBoss ? 'boss' : ent.isElite ? 'elite' : ent.kind === 'shop' || ent.kind === 'gold_drop' ? 'shop' : ent.kind === 'quest' ? 'quest' : isEnemy ? 'enemy-stars' : 'hover';
         const left = Math.round(m.offsetLeft + ent.x * m.scaleX);
         const top = Math.round(m.offsetTop + (ent.y - 13) * m.scaleY);
