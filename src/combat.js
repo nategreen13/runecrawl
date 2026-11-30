@@ -10,6 +10,102 @@ window.CombatEngine = (function () {
     D: { key: 'D', gem: 'Emerald', color: '#4ade80', sprite: 'gem_emerald', role: 'Boon' },
   };
 
+  // Distinct Endgame Secret Stone Types (Rarity 6): forged in Lab; each grants a new combat rune type (1 play/fight)
+  const SECRET_STONES = {
+    OPAL: {
+      key: 'OPAL',
+      secretKey: 'OPAL',
+      name: 'Opal',
+      gem: 'Opal',
+      color: '#f0abfc',
+      slotHex: '#5c2863',
+      sprite: 'gem_opal',
+      role: 'Prism Echo',
+      fx: 'boon_nova',
+      secDoubleBefore: true,
+      atk: 15,
+      blk: 10,
+      desc: 'Once/fight: Echoes & doubles EVERY beat played before it this fight + 15 DMG & 10 Block!',
+    },
+    AMBER: {
+      key: 'AMBER',
+      secretKey: 'AMBER',
+      name: 'Amber',
+      gem: 'Amber',
+      color: '#fbbf24',
+      slotHex: '#6e4710',
+      sprite: 'gem_sec_amber',
+      role: 'Timeless Vault',
+      fx: 'meteor_fire',
+      grantsExtraBeats: 2,
+      atk: 25,
+      blk: 25,
+      doom: 6,
+      desc: 'Grants +2 peaceful extra beats per fight (Beats 6 & 7: Enemy cannot act). Once/fight: 25 DMG, 25 Blk & +6 Doom!',
+    },
+    CHROME: {
+      key: 'CHROME',
+      secretKey: 'CHROME',
+      name: 'Chrome',
+      gem: 'Chrome',
+      color: '#e2e8f0',
+      slotHex: '#3f4959',
+      sprite: 'gem_chrome',
+      role: 'Mercury Edge',
+      fx: 'flip_fire',
+      secEqualEnemyHp: true,
+      pierce: 15,
+      desc: "Once/fight: Deals damage equal to the Enemy's current HP (+15 Pierce vs Block)!",
+    },
+    JADE: {
+      key: 'JADE',
+      secretKey: 'JADE',
+      name: 'Jade',
+      gem: 'Jade',
+      color: '#34d399',
+      slotHex: '#134e3a',
+      sprite: 'gem_jade',
+      role: 'Worldheart Tablet',
+      fx: 'boon_nova',
+      maxHp: 3,
+      heal: 25,
+      cleanseDoom: 8,
+      gold: 8,
+      desc: 'Once/fight: Permanently gain +3 Max HP, Heal 25 HP, Cleanse 8 Doom & +8 Coins!',
+    },
+    BLOODSTONE: {
+      key: 'BLOODSTONE',
+      secretKey: 'BLOODSTONE',
+      name: 'Bloodstone',
+      gem: 'Bloodstone',
+      color: '#fb7185',
+      slotHex: '#591625',
+      sprite: 'gem_bloodstone',
+      role: 'Crimson Dynamo',
+      fx: 'meteor_fire',
+      blk: 20,
+      blockToAtk: 3,
+      secLifestealPct: 40,
+      desc: 'Once/fight: +20 Block, slam 300% of total Block as DMG (keeps Block) & Heal 40% of DMG dealt!',
+    },
+    OBSIDIAN: {
+      key: 'OBSIDIAN',
+      secretKey: 'OBSIDIAN',
+      name: 'Obsidian',
+      gem: 'Obsidian',
+      color: '#a78bfa',
+      slotHex: '#2e1c59',
+      sprite: 'gem_obsidian',
+      role: 'Void Stasis',
+      fx: 'void_nova',
+      secShatterBlock: true,
+      secTripleDoom: 12,
+      secStunBeats: 2,
+      desc: 'Once/fight: Shatters Enemy Block to 0, Triples Enemy Doom (min +12) & Stuns Enemy for 2 beats!',
+    },
+  };
+  const SECRET_KEYS = Object.keys(SECRET_STONES);
+
   // Super-Rare Gemstone presets ready for upcoming Special Quest / Rare Event runes
   const SUPER_GEMS = {
     amber: { gem: 'Amber', color: '#fb923c', sprite: 'gem_amber', role: 'Echo / Trigger' },
@@ -217,37 +313,6 @@ window.CombatEngine = (function () {
     ],
   };
 
-  // Absurd endgame Secret Runes (Rarity 6): forged only by combining all 6 rarities + 40 Gold in the Research Lab
-  const SECRET_RUNE_POOL = {
-    A: [
-      { name: 'Solar Cataclysm', atk: 75, repeatHits: 2, fx: 'meteor_fire', desc: 'Deal 75 DMG TWICE per beat (150 DMG)!' },
-      { name: 'Endless Fury', atk: 28, growAtkPerUse: 20, extraSlot: true, fx: 'meteor_fire', desc: '28 DMG + Sub-Slot; permanently +20 ATK each trigger!' },
-      { name: 'Executioner Prime', atk: 50, pctHp: 50, pierce: 35, fx: 'meteor_fire', desc: '50 DMG + 50% Foe HP (+35 vs Block)!' },
-      { name: 'Apocalypse Engine', atk: 42, perBattleAtk: 12, repeatHits: 2, fx: 'meteor_fire', desc: 'Deal 42 + 12x Battles Faced DMG TWICE per beat!' },
-    ],
-    B: [
-      { name: 'Invincible Spire', blk: 55, thorns: 20, fx: 'ice_fortress', desc: 'Gain 55 Block & reflect 20 Thorns!' },
-      { name: 'Titanium Fortress', blk: 35, blockToAtk: 1.5, extraSlot: true, fx: 'ice_fortress', desc: '35 Block, Slam 150% Block as DMG + Sub-Slot!' },
-      { name: 'Mirror Bastion', blk: 30, growBlkPerUse: 10, weakenAtk: 12, fx: 'ice_fortress', desc: '30 Block, -12 Foe ATK; permanently +10 Blk per trigger!' },
-      { name: 'Chrono Aegis', blk: 25, repeatHits: 3, cleanseDoom: 5, fx: 'ice_fortress', desc: '25 Blk & -5 Self-Doom THREE TIMES per beat!' },
-    ],
-    C: [
-      { name: 'Omega Plague', doom: 10, doubleEnemyDoom: true, fx: 'void_nova', desc: '+10 Foe Doom & DOUBLES all Foe Doom every trigger!' },
-      { name: 'Soul Eclipse', doom: 8, pctHp: 30, repeatHits: 2, fx: 'void_nova', desc: '+8 Doom & 30% Foe HP TWICE per beat!' },
-      { name: 'Void Singularity', doom: 7, growDoomPerUse: 3, weakenAtk: 15, extraSlot: true, fx: 'void_nova', desc: '+7 Doom, -15 Foe ATK + Sub-Slot; +3 Doom per trigger!' },
-      { name: 'Oblivion Spiral', doom: 6, perBattleAtk: 8, cleanseDoom: 10, fx: 'void_nova', desc: '+6 Doom, 8x Battles Faced DMG & -10 Self-Doom!' },
-    ],
-    D: [
-      { name: 'Philosopher Core', heal: 18, gold: 12, cleanseDoom: 4, cap: 10, fx: 'boon_nova', desc: 'Heal 18, +12 Coins & -4 Doom per trigger (cap 10)!' },
-      { name: 'Fountain Eternal', heal: 25, cleanseDoom: 8, repeatHits: 2, cap: 12, fx: 'boon_nova', desc: 'Heal 25 & -8 Doom TWICE per beat (cap 12 triggers)!' },
-      { name: 'Worldheart Seed', heal: 12, maxHp: 4, extraSlot: true, growHealPerUse: 3, cap: 8, fx: 'boon_nova', desc: 'Heal 12, +4 MaxHP + Sub-Slot; +3 Heal per trigger (cap 8)!' },
-      { types: ['D', 'A'], name: 'Midas Crown', heal: 10, gold: 18, atk: 36, cap: 8, fx: 'boon_nova', desc: '36 DMG, Heal 10 & +18 Coins per trigger (cap 8)!' },
-    ],
-    MULTI: [
-      { types: ['A', 'B', 'C', 'D'], name: 'Godstone', atk: 48, blk: 30, doom: 8, heal: 12, gold: 5, extraSlot: true, repeatHits: 2, cap: 10, fx: 'meteor_fire', desc: '48 DMG, 30 Blk, +8 Doom, Heal 12, +5 Coins + Sub-Slot — triggers TWICE!' },
-    ],
-  };
-
   let nextRuneUid = 1;
   let nextRuneSeq = 1;
   let activeBattleHook = null;
@@ -262,7 +327,94 @@ window.CombatEngine = (function () {
   }
 
   function getGemMeta(type) {
-    return GEM_META[type] || GEM_META.A;
+    if (GEM_META[type]) return GEM_META[type];
+    if (SECRET_STONES[type]) {
+      const s = SECRET_STONES[type];
+      return { key: s.key, gem: s.name, color: s.color, sprite: s.sprite, role: s.role, slotHex: s.slotHex, isSecret: true };
+    }
+    return GEM_META.A;
+  }
+
+  function isSecretType(type) {
+    return Boolean(type && SECRET_STONES[type]);
+  }
+
+  function applyHoneToRuneObject(r, times = 1, slotHint = null, mutateName = true) {
+    if (!r || times <= 0) return;
+    const t = slotHint || r.type;
+    for (let k = 0; k < times; k++) {
+      r.honedCount = (r.honedCount || 0) + 1;
+      let buffed = false;
+      if (r.atk) { r.atk += 2; buffed = true; }
+      if (r.blk) { r.blk += 2; buffed = true; }
+      if (r.tempBlk) { r.tempBlk += 2; buffed = true; }
+      if (r.thorns) { r.thorns += 1; buffed = true; }
+      if (r.pierce) { r.pierce += 1; buffed = true; }
+      if (r.condAtk) { r.condAtk += 2; buffed = true; }
+      if (r.condBlk) { r.condBlk += 2; buffed = true; }
+      if (r.bonusIfPrevA) { r.bonusIfPrevA += 1; buffed = true; }
+      if (r.pctHp) { r.pctHp += 3; buffed = true; }
+      if (r.doom) { r.doom += 1; buffed = true; }
+      if (r.heal) { r.heal += 1; buffed = true; }
+      if (r.gold) { r.gold += 1; buffed = true; }
+      if (r.weakenAtk) { r.weakenAtk += 1; buffed = true; }
+      if (r.cleanseDoom) { r.cleanseDoom += 1; buffed = true; }
+      if (r.perBattleAtk) { r.perBattleAtk += 1; buffed = true; }
+      if (r.perBattleBlk) { r.perBattleBlk += 1; buffed = true; }
+      if (r.growAtkPerUse) { r.growAtkPerUse += 1; buffed = true; }
+      if (r.growBlkPerUse) { r.growBlkPerUse += 1; buffed = true; }
+      if (r.growDoomPerUse) { r.growDoomPerUse += 1; buffed = true; }
+      if (r.growHealPerUse) { r.growHealPerUse += 1; buffed = true; }
+      if (!buffed) {
+        if (t === 'A') r.atk = (r.atk || 0) + 2;
+        else if (t === 'B') r.blk = (r.blk || 0) + 2;
+        else if (t === 'C') r.doom = (r.doom || 0) + 1;
+        else if (t === 'D') r.heal = (r.heal || 0) + 1;
+      }
+    }
+    if (mutateName) {
+      if (!String(r.name || '').endsWith('+')) r.name = `${r.name}+`;
+      if (r.honedCount > 0) {
+        const cleanDesc = String(r.desc || '').replace(/\s*\(Honed \+\d+\)$/, '');
+        r.desc = `${cleanDesc} (Honed +${r.honedCount})`;
+      }
+    }
+  }
+
+  function getEffectiveRune(rune, slotType, slotBuffs) {
+    if (!rune) return null;
+    if (rune.isSecret || isSecretType(slotType)) return rune;
+    const sb = slotBuffs && slotBuffs[slotType];
+    if (!sb || (!sb.hone && !sb.replay)) return rune;
+    const eff = { ...rune, _raw: rune };
+    if (sb.hone > 0) {
+      applyHoneToRuneObject(eff, sb.hone, slotType, false);
+    }
+    if (sb.replay > 0) {
+      eff.repeatHits = (eff.repeatHits || 1) + sb.replay;
+    }
+    const notes = [];
+    if (sb.hone > 0) notes.push(`+${sb.hone} Slot Hone`);
+    if (sb.replay > 0) notes.push(`+${sb.replay} Slot Replay`);
+    eff._slotBuffDesc = notes.join(', ');
+    return eff;
+  }
+
+  function instantiateSecretStone(secretKey) {
+    const def = SECRET_STONES[secretKey] || SECRET_STONES.OPAL;
+    return makeRuneInstance({
+      ...def,
+      type: def.key,
+      isSecret: true,
+      rarityIdx: 6,
+    });
+  }
+
+  function getSecretStoneOptions(excludeKeys = null, count = 2) {
+    const unowned = SECRET_KEYS.filter((k) => !excludeKeys || !excludeKeys.has(k));
+    const pool = unowned.length > 0 ? unowned : SECRET_KEYS;
+    const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, Math.min(count, shuffled.length)).map((k) => instantiateSecretStone(k));
   }
 
   function getRuneTypes(rune) {
@@ -452,23 +604,9 @@ window.CombatEngine = (function () {
     return instantiateCatalogEntry(type, clamped, item);
   }
 
-  function getSecretRune(type, excludeNames = null) {
-    const typePool = (SECRET_RUNE_POOL[type] || []).slice();
-    const multiPool = (SECRET_RUNE_POOL.MULTI || []).filter((m) => m.types.includes(type));
-    const isAllowed = (item) => !excludeNames || !excludeNames.has(item.name);
-
-    const unownedMulti = multiPool.filter(isAllowed);
-    if (unownedMulti.length > 0 && Math.random() < 0.2) {
-      return instantiateCatalogEntry(type, 6, unownedMulti[Math.floor(Math.random() * unownedMulti.length)]);
-    }
-    const unownedType = typePool.filter(isAllowed);
-    if (unownedType.length > 0) {
-      return instantiateCatalogEntry(type, 6, unownedType[Math.floor(Math.random() * unownedType.length)]);
-    }
-    const fallbackAll = [...typePool, ...multiPool];
-    const unownedAny = fallbackAll.filter(isAllowed);
-    const pool = unownedAny.length > 0 ? unownedAny : fallbackAll;
-    return instantiateCatalogEntry(type, 6, pool[Math.floor(Math.random() * pool.length)]);
+  function getSecretRune(type, excludeKeys = null) {
+    const opts = getSecretStoneOptions(excludeKeys, 1);
+    return opts[0] || instantiateSecretStone('OPAL');
   }
 
   function renderGemImg(type, lg = false, extraStyle = '') {
@@ -542,6 +680,12 @@ window.CombatEngine = (function () {
     if (rune.growDoomPerUse) chips.push(`<span class="cond-chip">↗+${rune.growDoomPerUse}☠</span>`);
     if (rune.growHealPerUse) chips.push(`<span class="cond-chip">↗+${rune.growHealPerUse}❤</span>`);
     if (rune.doubleEnemyDoom) chips.push(`<span class="cond-chip" style="color:#e879f9;border-color:#e879f9">2×☠!</span>`);
+    if (rune.secDoubleBefore) chips.push(`<span class="cond-chip" style="color:#f0abfc;border-color:#f0abfc">2×PRIOR</span>`);
+    if (rune.secEqualEnemyHp) chips.push(`<span class="cond-chip" style="color:#e2e8f0;border-color:#e2e8f0">=FOE HP</span>`);
+    if (rune.grantsExtraBeats) chips.push(`<span class="cond-chip" style="color:#fbbf24;border-color:#fbbf24">+${rune.grantsExtraBeats} BEATS</span>`);
+    if (rune.secLifestealPct) chips.push(`<span class="cond-chip" style="color:#fb7185;border-color:#fb7185">${rune.secLifestealPct}% DRAIN</span>`);
+    if (rune.secShatterBlock) chips.push(`<span class="cond-chip" style="color:#a78bfa;border-color:#a78bfa">0🛡 3×☠ STUN</span>`);
+    if (rune.isSecret) chips.push(`<span class="cond-chip" style="color:#fde68a;border-color:#fde68a">1/FIGHT</span>`);
     if ((rune.repeatHits || 1) >= 2) chips.push(`<span class="cond-chip" style="color:#facc15;border-color:#facc15">⚡×${rune.repeatHits}</span>`);
     if (rune.extraSlot && !opts.hideExtraSlot) chips.push(`<span class="seq-stat" style="color:#facc15">+SLOT</span>`);
     return `<div class="seq-stats">${chips.join('')}</div>`;
@@ -573,8 +717,11 @@ window.CombatEngine = (function () {
       ? `${rar} Dual (${types.map((t) => getGemMeta(t).gem).join(' / ')})`
       : `${rar} ${meta.gem} (${meta.role})`;
     let desc = rune.desc || '';
+    if (rune._slotBuffDesc) {
+      desc = `${desc} | Slot Buff: ${rune._slotBuffDesc}`;
+    }
     if ((rune.repeatHits || 1) >= 2) {
-      desc = `${desc} | Enchanted: Triggers ${rune.repeatHits}x per beat!`;
+      desc = `${desc} | Triggers ${rune.repeatHits}x per beat!`;
     }
     return `data-tip-title="${escAttr(rune.name)}" data-tip-sub="${escAttr(typeLabel)}" data-tip-desc="${escAttr(desc)}" data-tip-color="${meta.color}"`;
   }
@@ -1317,11 +1464,43 @@ window.CombatEngine = (function () {
     const modalScroll = document.getElementById('modal-scroll');
     if (modalScroll) modalScroll.scrollTop = 0;
 
-    const availableTypes = ['A', 'B', 'C', 'D'].filter((t) => Boolean(state.runes[t]));
+    const baseTypes = ['A', 'B', 'C', 'D'].filter((t) => Boolean(state.runes[t]));
+    const secretTypes = SECRET_KEYS.filter((k) => Boolean(state.secretRunes && state.secretRunes[k]));
+    const availableTypes = [...baseTypes, ...secretTypes];
+    const defaultBase = baseTypes[0] || availableTypes[0];
     const MAX_RUNE_PLAYS_PER_COMBAT = 3;
+    const MAX_SECRET_PLAYS_PER_COMBAT = 1;
+
+    const extraBeats = secretTypes.reduce(
+      (sum, k) => sum + ((state.secretRunes[k] && state.secretRunes[k].grantsExtraBeats) || 0),
+      0
+    );
+    const totalBeats = 5 + extraBeats;
+    const enemyMoves = enemy.moves.slice(0, 5);
+    while (enemyMoves.length < totalBeats) {
+      enemyMoves.push({
+        label: 'Staggered',
+        passive: true,
+        atk: 0,
+        blk: 0,
+        desc: 'Amber Sanctuary: Enemy takes NO action on this extra beat!',
+      });
+    }
+
+    function getRawRune(t) {
+      if (!t) return null;
+      if (isSecretType(t)) return (state.secretRunes && state.secretRunes[t]) || null;
+      return state.runes[t] || null;
+    }
+
+    function getDisplayRune(t) {
+      const raw = getRawRune(t);
+      if (!raw) return null;
+      return getEffectiveRune(raw, t, state.slotBuffs);
+    }
 
     function getRuneIdentity(t) {
-      const r = state.runes[t];
+      const r = getRawRune(t);
       return r ? r.uid || r.id || t : t;
     }
 
@@ -1331,15 +1510,19 @@ window.CombatEngine = (function () {
         .trim();
     }
 
+    const defaultSeq = [
+      defaultBase,
+      baseTypes[1] || defaultBase,
+      defaultBase,
+      baseTypes[2] || defaultBase,
+      baseTypes[1] || defaultBase,
+    ];
     let sequence = state.lastSequence
-      ? state.lastSequence.map((t) => (availableTypes.includes(t) ? t : availableTypes[0]))
-      : [
-          availableTypes[0],
-          availableTypes[1] || availableTypes[0],
-          availableTypes[0],
-          availableTypes[2] || availableTypes[0],
-          availableTypes[1] || availableTypes[0],
-        ];
+      ? state.lastSequence.slice(0, totalBeats).map((t) => (availableTypes.includes(t) ? t : defaultBase))
+      : defaultSeq.slice(0, totalBeats);
+    while (sequence.length < totalBeats) {
+      sequence.push(baseTypes[sequence.length % Math.max(1, baseTypes.length)] || defaultBase);
+    }
 
     let selectedSlot = 0;
     let targetMode = 'main'; // 'main' | 'sub'
@@ -1348,14 +1531,14 @@ window.CombatEngine = (function () {
     if (state.lastSubAssignments && typeof state.lastSubAssignments === 'object') {
       for (const [k, v] of Object.entries(state.lastSubAssignments)) {
         const bIdx = Number(k);
-        if (Number.isInteger(bIdx) && bIdx >= 0 && bIdx < 5 && availableTypes.includes(v)) {
+        if (Number.isInteger(bIdx) && bIdx >= 0 && bIdx < totalBeats && availableTypes.includes(v)) {
           subAssignments[bIdx] = v;
         }
       }
     } else if (
       Number.isInteger(state.lastSubBeatIdx) &&
       state.lastSubBeatIdx >= 0 &&
-      state.lastSubBeatIdx < 5 &&
+      state.lastSubBeatIdx < totalBeats &&
       state.lastSubSlotType &&
       availableTypes.includes(state.lastSubSlotType)
     ) {
@@ -1368,7 +1551,7 @@ window.CombatEngine = (function () {
     let lastRaf = performance.now();
 
     function getSlotGroupKey(t) {
-      const r = state.runes[t];
+      const r = getRawRune(t);
       if (!r || !r.extraSlot) return null;
       return getExtraSlotRuneBaseName(r) || t;
     }
@@ -1379,40 +1562,58 @@ window.CombatEngine = (function () {
         const g = getSlotGroupKey(t);
         if (g) distinctGroups.add(g);
       }
-      return Math.min(5, distinctGroups.size);
+      return Math.min(totalBeats, distinctGroups.size);
     }
 
     function countRuneInPlan(t) {
-      if (!t || !state.runes[t]) return 0;
+      if (!t || !getRawRune(t)) return 0;
       const targetId = getRuneIdentity(t);
       let count = 0;
       for (const s of sequence) {
-        if (s && state.runes[s] && getRuneIdentity(s) === targetId) count += 1;
+        if (s && getRawRune(s) && getRuneIdentity(s) === targetId) count += 1;
+      }
+      return count;
+    }
+
+    function countSecretTotal(t) {
+      if (!t || !isSecretType(t)) return 0;
+      let count = 0;
+      for (const s of sequence) {
+        if (s === t) count += 1;
+      }
+      for (const subT of Object.values(subAssignments)) {
+        if (subT === t) count += 1;
       }
       return count;
     }
 
     function canPlaceRuneInTarget(t, mode, idx) {
-      if (!t || !state.runes[t]) return false;
+      if (!t || !getRawRune(t)) return false;
+      if (isSecretType(t)) {
+        const currentAtTarget = mode === 'sub' ? subAssignments[idx] : sequence[idx];
+        if (currentAtTarget === t) return true;
+        return countSecretTotal(t) < MAX_SECRET_PLAYS_PER_COMBAT;
+      }
       if (mode === 'sub') return true;
       const targetId = getRuneIdentity(t);
       const currentAtTarget = sequence[idx];
-      if (currentAtTarget && state.runes[currentAtTarget] && getRuneIdentity(currentAtTarget) === targetId) {
+      if (currentAtTarget && getRawRune(currentAtTarget) && getRuneIdentity(currentAtTarget) === targetId) {
         return true;
       }
       return countRuneInPlan(t) < MAX_RUNE_PLAYS_PER_COMBAT;
     }
 
     function sanitizePlan() {
-      // Enforce max 3 plays of any individual rune across main sequence beats
+      // Enforce max 1 per Secret stone & max 3 per normal rune in main sequence
       const mainCounts = {};
       for (let idx = 0; idx < sequence.length; idx++) {
-        let t = availableTypes.includes(sequence[idx]) ? sequence[idx] : availableTypes[0];
+        let t = availableTypes.includes(sequence[idx]) ? sequence[idx] : defaultBase;
+        const cap = isSecretType(t) ? MAX_SECRET_PLAYS_PER_COMBAT : MAX_RUNE_PLAYS_PER_COMBAT;
         const id = getRuneIdentity(t);
-        if ((mainCounts[id] || 0) >= MAX_RUNE_PLAYS_PER_COMBAT) {
-          const fallback = availableTypes.find(
-            (cand) => (mainCounts[getRuneIdentity(cand)] || 0) < MAX_RUNE_PLAYS_PER_COMBAT
-          );
+        if ((mainCounts[id] || 0) >= cap) {
+          const fallback =
+            baseTypes.find((cand) => (mainCounts[getRuneIdentity(cand)] || 0) < MAX_RUNE_PLAYS_PER_COMBAT) ||
+            defaultBase;
           if (fallback) t = fallback;
         }
         sequence[idx] = t;
@@ -1420,17 +1621,22 @@ window.CombatEngine = (function () {
         mainCounts[finalId] = (mainCounts[finalId] || 0) + 1;
       }
 
-      // Drop sub-slots on non-slot beats, self-referencing beats, or >1 slot per +SLOT rune name
+      // Drop sub-slots on non-slot beats, self-referencing beats, duplicate Secrets (>1), or >1 slot per +SLOT rune name
       const usedGroups = new Set();
+      const usedSecrets = new Set(sequence.filter((t) => isSecretType(t)));
       const nextSubAssignments = {};
       for (const idx of Object.keys(subAssignments)
         .map(Number)
         .sort((a, b) => a - b)) {
         const subT = subAssignments[idx];
-        if (!Number.isInteger(idx) || idx < 0 || idx >= 5) continue;
+        if (!Number.isInteger(idx) || idx < 0 || idx >= totalBeats) continue;
         const hostGroup = getSlotGroupKey(sequence[idx]);
         if (!hostGroup || usedGroups.has(hostGroup)) continue;
-        if (!subT || !state.runes[subT] || subT === sequence[idx]) continue;
+        if (!subT || !getRawRune(subT) || subT === sequence[idx]) continue;
+        if (isSecretType(subT)) {
+          if (usedSecrets.has(subT)) continue;
+          usedSecrets.add(subT);
+        }
         usedGroups.add(hostGroup);
         nextSubAssignments[idx] = subT;
       }
@@ -1442,7 +1648,7 @@ window.CombatEngine = (function () {
         activeSubEditIdx = null;
       } else if (
         activeSubEditIdx !== null &&
-        (activeSubEditIdx < 0 || activeSubEditIdx >= 5 || !getSlotGroupKey(sequence[activeSubEditIdx]))
+        (activeSubEditIdx < 0 || activeSubEditIdx >= totalBeats || !getSlotGroupKey(sequence[activeSubEditIdx]))
       ) {
         targetMode = 'main';
         activeSubEditIdx = null;
@@ -1601,7 +1807,9 @@ window.CombatEngine = (function () {
       document.getElementById('e-blk-text').innerHTML = `${renderActionImg('act_blk')} ${eBlk}`;
       document.getElementById('e-doom-text').innerHTML = `${renderActionImg('act_doom')} ${eDoom}`;
 
-      document.getElementById('enemy-beat-row').innerHTML = enemy.moves
+      const eRow = document.getElementById('enemy-beat-row');
+      eRow.style.gridTemplateColumns = totalBeats > 5 ? `repeat(${totalBeats}, minmax(0, 1fr))` : '';
+      eRow.innerHTML = enemyMoves
         .map((m, idx) => {
           const intentTypes = [];
           if (m.atk) intentTypes.push('atk');
@@ -1611,15 +1819,16 @@ window.CombatEngine = (function () {
           const intentCls = intentTypes.length > 1 ? 'intent-multi' : intentTypes.length === 1 ? `intent-${intentTypes[0]}` : '';
           const splitStyle = intentTypes.length > 1 ? buildSplitBgStyle(intentTypes.map((k) => ENEMY_INTENT_HEX[k])) : '';
           return `
-          <div class="beat-slot enemy-slot ${intentCls} ${activeBeat === idx ? 'active-beat' : ''}"${splitStyle} data-tip-title="Enemy Beat ${idx + 1}" data-tip-sub="${escAttr(m.label)}" data-tip-desc="${escAttr(m.desc)}" data-tip-color="#f87171">
+          <div class="beat-slot enemy-slot ${intentCls} ${m.passive ? 'passive-beat' : ''} ${activeBeat === idx ? 'active-beat' : ''}"${splitStyle} data-tip-title="Enemy Beat ${idx + 1}" data-tip-sub="${escAttr(m.label)}" data-tip-desc="${escAttr(m.desc)}" data-tip-color="#f87171">
             <span class="beat-num">${idx + 1}</span>
-            ${renderEnemyMoveSymbols(m)}
+            ${m.passive ? `<span style="color:#fbbf24;font-size:10px;font-weight:700">REST</span>` : renderEnemyMoveSymbols(m)}
           </div>
         `;
         })
         .join('');
 
       const pRow = document.getElementById('player-beat-row');
+      pRow.style.gridTemplateColumns = totalBeats > 5 ? `repeat(${totalBeats}, minmax(0, 1fr))` : '';
       sanitizePlan();
       const placedGroups = new Set();
       for (const idxKey of Object.keys(subAssignments)) {
@@ -1631,19 +1840,31 @@ window.CombatEngine = (function () {
           ? getSlotGroupKey(sequence[activeSubEditIdx])
           : null;
 
+      function getTypeBgStyle(rTypes, fallbackType) {
+        if (rTypes.length > 1) {
+          return buildSplitBgStyle(
+            rTypes.map((k) => GEM_SLOT_HEX[k] || getGemMeta(k).slotHex || '#403731')
+          );
+        }
+        if (isSecretType(fallbackType)) {
+          return ` style="background: ${getGemMeta(fallbackType).slotHex || '#3b2454'}"`;
+        }
+        return '';
+      }
+
       pRow.innerHTML = sequence
         .map((type, idx) => {
-          const rune = state.runes[type];
+          const rune = getDisplayRune(type);
           const rTypes = rune ? getRuneTypes(rune) : [type];
-          const gemCls = rTypes.length > 1 ? 'gem-multi' : `gem-${type}`;
-          const splitStyle = rTypes.length > 1 ? buildSplitBgStyle(rTypes.map((k) => GEM_SLOT_HEX[k])) : '';
+          const gemCls = rTypes.length > 1 ? 'gem-multi' : isSecretType(type) ? 'gem-secret' : `gem-${type}`;
+          const splitStyle = getTypeBgStyle(rTypes, type);
           const isSel = !running && targetMode === 'main' && selectedSlot === idx;
           const isSubSel = !running && targetMode === 'sub' && activeSubEditIdx === idx;
           const hostGroup = getSlotGroupKey(type);
           const assignedSubType = hostGroup ? subAssignments[idx] || null : null;
-          const subRune = assignedSubType ? state.runes[assignedSubType] : null;
+          const subRune = assignedSubType ? getDisplayRune(assignedSubType) : null;
           const subTypes = subRune ? getRuneTypes(subRune) : [];
-          const subSplitStyle = subTypes.length > 1 ? buildSplitBgStyle(subTypes.map((k) => GEM_SLOT_HEX[k])) : '';
+          const subSplitStyle = subRune ? getTypeBgStyle(subTypes, assignedSubType) : '';
           const canShowEmptySlot = Boolean(hostGroup && !running && (!placedGroups.has(hostGroup) || editingGroupKey === hostGroup));
           const showThisSub = Boolean(subRune) || canShowEmptySlot;
           const subHtml = showThisSub
@@ -1673,14 +1894,15 @@ window.CombatEngine = (function () {
         const hostTypeForSub = subTargetIdx !== null ? sequence[subTargetIdx] : null;
         const activeIdx = subTargetIdx !== null ? subTargetIdx : selectedSlot;
         const canClearSub = subTargetIdx !== null && Boolean(subAssignments[subTargetIdx]);
+        const paletteKeys = ['A', 'B', 'C', 'D', ...secretTypes];
         paletteMount.innerHTML = `
           <div class="rune-palette">
-            ${['A', 'B', 'C', 'D']
+            ${paletteKeys
               .map((t) => {
-                const rune = state.runes[t];
+                const rune = getDisplayRune(t);
                 const rTypes = rune ? getRuneTypes(rune) : [t];
-                const gemCls = rTypes.length > 1 ? 'gem-multi' : `gem-${t}`;
-                const splitStyle = rTypes.length > 1 ? buildSplitBgStyle(rTypes.map((k) => GEM_SLOT_HEX[k])) : '';
+                const gemCls = rTypes.length > 1 ? 'gem-multi' : isSecretType(t) ? 'gem-secret' : `gem-${t}`;
+                const splitStyle = getTypeBgStyle(rTypes, t);
                 const sameAsHost = hostTypeForSub === t;
                 const canFit = rune ? canPlaceRuneInTarget(t, targetMode, activeIdx) : false;
                 const overLimit = Boolean(rune && !sameAsHost && !canFit);
@@ -1692,7 +1914,7 @@ window.CombatEngine = (function () {
                       sameAsHost
                         ? `<span style="color:var(--muted);font-size:11px">SAME SLOT</span>`
                         : overLimit
-                        ? `<span style="color:#fca5a5;font-size:11px">MAX 3</span>`
+                        ? `<span style="color:#fca5a5;font-size:11px">${isSecretType(t) ? 'MAX 1' : 'MAX 3'}</span>`
                         : rune
                         ? renderPlayerRuneSymbols(rune)
                         : `<span style="color:var(--muted)">—</span>`
@@ -1799,7 +2021,7 @@ window.CombatEngine = (function () {
               if (!canPlaceRuneInTarget(pickedType, 'main', selectedSlot)) return;
               sequence[selectedSlot] = pickedType;
               sanitizePlan();
-              selectedSlot = (selectedSlot + 1) % 5;
+              selectedSlot = (selectedSlot + 1) % totalBeats;
             }
             GameAudio.blip();
             syncUI(battleSnap);
@@ -1826,6 +2048,12 @@ window.CombatEngine = (function () {
       state.lastSubSlotType = firstSub ? firstSub[1] : null;
       GameAudio.blip();
 
+      const battleRunes = {};
+      for (const k of availableTypes) {
+        const eff = getDisplayRune(k);
+        if (eff) battleRunes[k] = { ...eff, _raw: getRawRune(k) };
+      }
+
       const snap = {
         pHp: state.hp,
         pMaxHp: state.maxHp,
@@ -1838,6 +2066,8 @@ window.CombatEngine = (function () {
         maxHpGained: 0,
         dTriggers: 0,
         transformedD: null,
+        usedSecrets: {},
+        enemyStunnedBeats: 0,
         cycle: 1,
         beatIdx: 0,
         beatCount: 0,
@@ -1846,7 +2076,7 @@ window.CombatEngine = (function () {
         logs: [],
       };
 
-      const maxCycles = 9; // 45 beats max before Draw / Soft-lock
+      const maxCycles = 9;
       const speedCfg =
         state.combatSpeed === 'slow'
           ? { base: 700, min: 160 }
@@ -1870,14 +2100,14 @@ window.CombatEngine = (function () {
 
         const i = snap.beatIdx;
         let activeType = sequence[i];
-        let rune = state.runes[activeType];
+        let rune = battleRunes[activeType];
 
         if (activeType === 'D' && snap.transformedD) {
           activeType = snap.transformedD;
-          rune = state.runes[activeType];
+          rune = battleRunes[activeType];
         }
 
-        const eMove = enemy.moves[i];
+        const eMove = enemyMoves[i] || { label: 'Rest', passive: true };
 
         let pAtk = 0;
         let pBlk = 0;
@@ -1894,8 +2124,9 @@ window.CombatEngine = (function () {
         let pGold = 0;
         let pMaxHp = 0;
         let pDoubleDoom = 0;
+        let pLifestealPct = 0;
 
-        function collectRuneContribution(rObj, slotType, allowBoonCap) {
+        function collectRuneContribution(rObj, slotType, allowBoonCap, isEcho = false) {
           if (!rObj) return;
           const hits = Math.max(1, rObj.repeatHits || 1);
           for (let h = 0; h < hits; h++) {
@@ -1931,20 +2162,21 @@ window.CombatEngine = (function () {
             }
 
             // Healing/Gold/MaxHP (apply cap cleanly when rune belongs to Emerald boon or carries cap)
-            if (rObj.heal || rObj.gold || rObj.maxHp) {
+            const maxHpDelta = isEcho ? 0 : rObj.maxHp || 0;
+            if (rObj.heal || rObj.gold || maxHpDelta) {
               if (allowBoonCap && rObj.cap) {
                 const cap = rObj.cap || 10;
                 if (snap.dTriggers < cap) {
                   snap.dTriggers += 1;
                   pHeal += rObj.heal || 0;
                   pGold += rObj.gold || 0;
-                  pMaxHp += rObj.maxHp || 0;
+                  pMaxHp += maxHpDelta;
                   if (rObj.transformOnCap && snap.dTriggers >= cap) {
                     const others = availableTypes.filter((t) => t !== 'D');
                     if (others.length > 0) {
                       snap.transformedD = others[Math.floor(Math.random() * others.length)];
                       snap.logs.push({
-                        text: `Emerald hit 5 triggers & transformed into [${getFullRuneName(state.runes[snap.transformedD])}]!`,
+                        text: `Emerald hit 5 triggers & transformed into [${getFullRuneName(battleRunes[snap.transformedD])}]!`,
                         cls: 'warn',
                       });
                     }
@@ -1955,29 +2187,94 @@ window.CombatEngine = (function () {
               } else {
                 pHeal += rObj.heal || 0;
                 pGold += rObj.gold || 0;
-                pMaxHp += rObj.maxHp || 0;
+                pMaxHp += maxHpDelta;
               }
             }
 
-            // Permanent per-trigger scaling stats
-            if (rObj.growAtkPerUse) rObj.atk = (rObj.atk || 0) + rObj.growAtkPerUse;
-            if (rObj.growBlkPerUse) rObj.blk = (rObj.blk || 0) + rObj.growBlkPerUse;
-            if (rObj.growDoomPerUse) rObj.doom = (rObj.doom || 0) + rObj.growDoomPerUse;
-            if (rObj.growHealPerUse) rObj.heal = (rObj.heal || 0) + rObj.growHealPerUse;
+            // Permanent per-trigger scaling stats (skip during Opal echoes so growth stays accurate)
+            if (!isEcho) {
+              if (rObj.growAtkPerUse) {
+                rObj.atk = (rObj.atk || 0) + rObj.growAtkPerUse;
+                if (rObj._raw && rObj._raw !== rObj) rObj._raw.atk = (rObj._raw.atk || 0) + rObj.growAtkPerUse;
+              }
+              if (rObj.growBlkPerUse) {
+                rObj.blk = (rObj.blk || 0) + rObj.growBlkPerUse;
+                if (rObj._raw && rObj._raw !== rObj) rObj._raw.blk = (rObj._raw.blk || 0) + rObj.growBlkPerUse;
+              }
+              if (rObj.growDoomPerUse) {
+                rObj.doom = (rObj.doom || 0) + rObj.growDoomPerUse;
+                if (rObj._raw && rObj._raw !== rObj) rObj._raw.doom = (rObj._raw.doom || 0) + rObj.growDoomPerUse;
+              }
+              if (rObj.growHealPerUse) {
+                rObj.heal = (rObj.heal || 0) + rObj.growHealPerUse;
+                if (rObj._raw && rObj._raw !== rObj) rObj._raw.heal = (rObj._raw.heal || 0) + rObj.growHealPerUse;
+              }
+            }
           }
         }
 
-        // Emerald green boon cap applies ONLY to heal/gold/maxHp parts — non-green parts always fire!
-        collectRuneContribution(rune, activeType, getRuneTypes(rune).includes('D') && !snap.transformedD);
-        const activeSubType = subAssignments[i];
-        if (activeSubType && state.runes[activeSubType] && activeSubType !== sequence[i]) {
-          let resolvedSubType = activeSubType;
-          let companion = state.runes[resolvedSubType];
-          if (resolvedSubType === 'D' && snap.transformedD && state.runes[snap.transformedD]) {
-            resolvedSubType = snap.transformedD;
-            companion = state.runes[resolvedSubType];
+        function triggerRuneSlot(slotKey, rObj, allowBoonCap) {
+          if (!rObj) return;
+          if (isSecretType(slotKey)) {
+            if (snap.usedSecrets[slotKey]) {
+              snap.logs.push({ text: `✦ [${rObj.name}] already used once this fight.`, cls: 'warn' });
+              return;
+            }
+            snap.usedSecrets[slotKey] = true;
+            if (rObj.secDoubleBefore) {
+              let echoed = 0;
+              for (let prev = 0; prev < i; prev++) {
+                const pmKey = sequence[prev];
+                const pmRune = battleRunes[pmKey];
+                if (pmRune) {
+                  collectRuneContribution(pmRune, pmKey, getRuneTypes(pmRune).includes('D') && !snap.transformedD, true);
+                  echoed += 1;
+                }
+                const psKey = subAssignments[prev];
+                const psRune = psKey ? battleRunes[psKey] : null;
+                if (psRune && psKey !== pmKey) {
+                  collectRuneContribution(psRune, psKey, getRuneTypes(psRune).includes('D') && !snap.transformedD, true);
+                }
+              }
+              snap.logs.push({
+                text: echoed > 0 ? `✦ [Opal] doubled ${echoed} prior beat(s)!` : `✦ [Opal] shines (no prior beats to double).`,
+                cls: 'good',
+              });
+            }
+            if (rObj.secEqualEnemyHp) {
+              pAtk += Math.max(0, snap.eHp);
+              snap.logs.push({ text: `✦ [Chrome] strikes for ${snap.eHp} (Enemy HP)!`, cls: 'good' });
+            }
+            if (rObj.secLifestealPct) {
+              pLifestealPct = Math.max(pLifestealPct, rObj.secLifestealPct);
+            }
+            if (rObj.secShatterBlock) {
+              snap.eBlock = 0;
+              snap.logs.push({ text: `✦ [Obsidian] shattered Enemy Block to 0!`, cls: 'good' });
+            }
+            if (rObj.secTripleDoom) {
+              const doomGain = Math.max(rObj.secTripleDoom, snap.eDoom * 2);
+              pDoom += doomGain;
+            }
+            if (rObj.secStunBeats) {
+              snap.enemyStunnedBeats += rObj.secStunBeats;
+              snap.logs.push({ text: `✦ [Obsidian] stunned ${enemy.name} for ${rObj.secStunBeats} beats!`, cls: 'good' });
+            }
           }
-          collectRuneContribution(companion, resolvedSubType, getRuneTypes(companion).includes('D') && !snap.transformedD);
+          collectRuneContribution(rObj, slotKey, allowBoonCap, false);
+        }
+
+        // Emerald green boon cap applies ONLY to heal/gold/maxHp parts — non-green parts always fire!
+        triggerRuneSlot(activeType, rune, getRuneTypes(rune).includes('D') && !snap.transformedD);
+        const activeSubType = subAssignments[i];
+        if (activeSubType && battleRunes[activeSubType] && activeSubType !== sequence[i]) {
+          let resolvedSubType = activeSubType;
+          let companion = battleRunes[resolvedSubType];
+          if (resolvedSubType === 'D' && snap.transformedD && battleRunes[snap.transformedD]) {
+            resolvedSubType = snap.transformedD;
+            companion = battleRunes[resolvedSubType];
+          }
+          triggerRuneSlot(resolvedSubType, companion, getRuneTypes(companion).includes('D') && !snap.transformedD);
           snap.logs.push({ text: `Sub-Slot triggered [${companion.name}]!`, cls: 'good' });
         }
 
@@ -1992,7 +2289,7 @@ window.CombatEngine = (function () {
           pBlk += 4;
         }
         if (relics.amber && i === 4) {
-          const b1Rune = state.runes[sequence[0]];
+          const b1Rune = battleRunes[sequence[0]];
           if (b1Rune) {
             pAtk += Math.ceil((b1Rune.atk || 0) * 0.5);
             pBlk += Math.ceil((b1Rune.blk || 0) * 0.5);
@@ -2012,8 +2309,19 @@ window.CombatEngine = (function () {
         let eDoomApplied = eMove.doomPlayer || 0;
         let eCleanseDoom = eMove.cleanseEnemyDoom || 0;
 
-        // Enemy & Boss unique traits
-        if (enemy.trait === 'mirrorBeat5' && i === 4) {
+        // Enemy & Boss unique traits (skip during Amber peaceful extra beats or Obsidian stun!)
+        const enemyIncapacitated = Boolean(eMove.passive) || snap.enemyStunnedBeats > 0;
+        if (snap.enemyStunnedBeats > 0 && !eMove.passive) {
+          snap.enemyStunnedBeats -= 1;
+          eAtk = 0;
+          eBlk = 0;
+          eHeal = 0;
+          eDoomApplied = 0;
+          eCleanseDoom = 0;
+          snap.logs.push({ text: `${enemy.name} is STUNNED and cannot act!`, cls: 'good' });
+        }
+        if (!enemyIncapacitated) {
+          if (enemy.trait === 'mirrorBeat5' && i === 4) {
           const b1 = enemy.moves[0] || {};
           if (b1.atk) eAtk += Math.ceil(b1.atk * 0.5);
           if (b1.blk) eBlk += Math.ceil(b1.blk * 0.5);
@@ -2082,6 +2390,7 @@ window.CombatEngine = (function () {
           eBlk += stole;
           snap.logs.push({ text: `${enemy.name}: Goldsnap stole ${stole} Block!`, cls: 'warn' });
         }
+        } // end !enemyIncapacitated
 
         if (pWeakenAtk > 0 && eAtk > 0) {
           eAtk = Math.max(0, eAtk - pWeakenAtk);
@@ -2124,6 +2433,9 @@ window.CombatEngine = (function () {
 
         snap.eHp = Math.max(0, snap.eHp - dmgToEnemy);
         snap.pHp = Math.max(0, snap.pHp - dmgToPlayer);
+        if (pLifestealPct > 0 && dmgToEnemy > 0) {
+          pHeal += Math.ceil((dmgToEnemy * pLifestealPct) / 100);
+        }
 
         function applyRetaliation(rawDmg) {
           let rem = rawDmg;
@@ -2289,7 +2601,7 @@ window.CombatEngine = (function () {
 
         snap.beatCount += 1;
         snap.beatIdx += 1;
-        if (snap.beatIdx >= 5) {
+        if (snap.beatIdx >= totalBeats) {
           snap.beatIdx = 0;
           snap.cycle += 1;
         }
@@ -2314,7 +2626,8 @@ window.CombatEngine = (function () {
               newHp: Math.max(1, snap.pHp),
               maxHpGained: snap.maxHpGained,
               goldEarned: enemy.rewardGold + snap.goldEarned,
-              sameFirstLast: sequence[0] === sequence[4],
+              sameFirstLast: sequence[0] === sequence[Math.min(4, sequence.length - 1)],
+              hpRatioRemaining: snap.pMaxHp > 0 ? snap.pHp / snap.pMaxHp : 1,
             });
           }, 700);
         } else {
@@ -2370,6 +2683,9 @@ window.CombatEngine = (function () {
     MAX_STANDARD_RARITY,
     GEM_META,
     SUPER_GEMS,
+    SECRET_STONES,
+    SECRET_KEYS,
+    isSecretType,
     makeRuneInstance,
     getGemMeta,
     getRuneTypes,
@@ -2377,6 +2693,9 @@ window.CombatEngine = (function () {
     getFullRuneName,
     getRarityName,
     getRarityCode,
+    applyHoneToRuneObject,
+    getEffectiveRune,
+    getSecretStoneOptions,
     createStarterRunes,
     createStartingCollection,
     getNextRarityOptions,
