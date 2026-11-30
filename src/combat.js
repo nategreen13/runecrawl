@@ -516,7 +516,7 @@ window.CombatEngine = (function () {
     return `<img class="action-icon" src="${PixelSprites.getDataUrl(iconName, 0)}" alt="" />`;
   }
 
-  function renderPlayerRuneSymbols(rune) {
+  function renderPlayerRuneSymbols(rune, opts = {}) {
     if (!rune) return `<span style="color:var(--muted)">—</span>`;
     const chips = [];
     if (rune.atk) chips.push(`<span class="seq-stat" style="color:#ef4444">${renderActionImg('act_atk')}${rune.atk}</span>`);
@@ -547,7 +547,7 @@ window.CombatEngine = (function () {
     if (rune.growHealPerUse) chips.push(`<span class="cond-chip">↗+${rune.growHealPerUse}❤</span>`);
     if (rune.doubleEnemyDoom) chips.push(`<span class="cond-chip" style="color:#e879f9;border-color:#e879f9">2×☠!</span>`);
     if ((rune.repeatHits || 1) >= 2) chips.push(`<span class="cond-chip" style="color:#facc15;border-color:#facc15">⚡×${rune.repeatHits}</span>`);
-    if (rune.extraSlot) chips.push(`<span class="seq-stat" style="color:#facc15">+SLOT</span>`);
+    if (rune.extraSlot && !opts.hideExtraSlot) chips.push(`<span class="seq-stat" style="color:#facc15">+SLOT</span>`);
     return `<div class="seq-stats">${chips.join('')}</div>`;
   }
 
@@ -1334,16 +1334,33 @@ window.CombatEngine = (function () {
 
     let selectedSlot = 0;
     let targetMode = 'main'; // 'main' | 'sub'
+    let chosenSubBeatIdx =
+      Number.isInteger(state.lastSubBeatIdx) && state.lastSubBeatIdx >= 0 && state.lastSubBeatIdx < 5
+        ? state.lastSubBeatIdx
+        : null;
     let subSlotType = state.lastSubSlotType && availableTypes.includes(state.lastSubSlotType)
       ? state.lastSubSlotType
-      : (availableTypes.includes('B') ? 'B' : availableTypes[0]);
+      : null;
     let running = false;
     let rafId = null;
     let stepTimer = null;
     let lastRaf = performance.now();
 
+    function hasExtraSlotInSeq() {
+      return sequence.some((t) => state.runes[t] && state.runes[t].extraSlot);
+    }
+
     function getActiveSubSlotIdx() {
-      return sequence.findIndex((t) => state.runes[t] && state.runes[t].extraSlot);
+      if (!hasExtraSlotInSeq()) return -1;
+      if (chosenSubBeatIdx !== null && chosenSubBeatIdx >= 0 && chosenSubBeatIdx < 5) {
+        return chosenSubBeatIdx;
+      }
+      return -1;
+    }
+
+    function isSubPlaced() {
+      const idx = getActiveSubSlotIdx();
+      return Boolean(idx >= 0 && subSlotType && state.runes[subSlotType] && subSlotType !== sequence[idx]);
     }
 
     function cleanupTimers() {
@@ -1509,7 +1526,14 @@ window.CombatEngine = (function () {
         .join('');
 
       const pRow = document.getElementById('player-beat-row');
+      const hasExtra = hasExtraSlotInSeq();
       const activeSubIdx = getActiveSubSlotIdx();
+      if (activeSubIdx >= 0 && subSlotType === sequence[activeSubIdx]) {
+        subSlotType = null;
+        state.lastSubSlotType = null;
+      }
+      const subPlaced = isSubPlaced();
+      const showSubChoices = hasExtra && (!subPlaced || targetMode === 'sub') && !running;
       const subRune = activeSubIdx >= 0 && subSlotType ? state.runes[subSlotType] : null;
       const subTypes = subRune ? getRuneTypes(subRune) : [];
       const subSplitStyle = subTypes.length > 1 ? buildSplitBgStyle(subTypes.map((k) => GEM_SLOT_HEX[k])) : '';
@@ -1522,18 +1546,22 @@ window.CombatEngine = (function () {
           const splitStyle = rTypes.length > 1 ? buildSplitBgStyle(rTypes.map((k) => GEM_SLOT_HEX[k])) : '';
           const isSel = !running && targetMode === 'main' && selectedSlot === idx;
           const isSubSel = !running && targetMode === 'sub' && activeSubIdx === idx;
-          const hasSub = idx === activeSubIdx;
-          const subHtml = hasSub
-            ? `<div class="beat-subslot ${isSubSel ? 'sub-selected' : ''}" data-subslot="${idx}"${subSplitStyle} ${subRune ? runeTipAttrs(subRune) : ''}>
-                 <span>+</span>
-                 ${subRune ? `${renderRuneGemImg(subRune)}${renderPlayerRuneSymbols(subRune)}` : `<span>Pick</span>`}
-               </div>`
+          const showThisSub = showSubChoices || (subPlaced && idx === activeSubIdx);
+          const subHtml = showThisSub
+            ? idx === activeSubIdx && subRune && subPlaced
+              ? `<div class="beat-subslot ${isSubSel ? 'sub-selected' : ''}" data-subslot="${idx}"${subSplitStyle} ${runeTipAttrs(subRune)}>
+                   <span>+SLOT</span>
+                   ${renderRuneGemImg(subRune)}${renderPlayerRuneSymbols(subRune, { hideExtraSlot: true })}
+                 </div>`
+              : `<div class="beat-subslot ${isSubSel ? 'sub-selected' : ''}" data-subslot="${idx}">
+                   <span>${isSubSel ? '+ Pick' : '+SLOT'}</span>
+                 </div>`
             : '';
           return `
             <div class="beat-slot player-slot ${gemCls} ${isSel ? 'selected' : ''} ${activeBeat === idx ? 'active-beat' : ''}" data-slot="${idx}"${splitStyle} ${runeTipAttrs(rune)}>
               <span class="beat-num">${idx + 1}</span>
               ${rune ? renderRuneGemImg(rune) : renderGemImg(type)}
-              ${renderPlayerRuneSymbols(rune)}
+              ${renderPlayerRuneSymbols(rune, { hideExtraSlot: true })}
               ${subHtml}
             </div>
           `;
@@ -1542,6 +1570,7 @@ window.CombatEngine = (function () {
 
       const paletteMount = document.getElementById('palette-mount');
       if (!running) {
+        const hostTypeForSub = targetMode === 'sub' && activeSubIdx >= 0 ? sequence[activeSubIdx] : null;
         paletteMount.innerHTML = `
           <div class="rune-palette">
             ${['A', 'B', 'C', 'D']
@@ -1550,10 +1579,11 @@ window.CombatEngine = (function () {
                 const rTypes = rune ? getRuneTypes(rune) : [t];
                 const gemCls = rTypes.length > 1 ? 'gem-multi' : `gem-${t}`;
                 const splitStyle = rTypes.length > 1 ? buildSplitBgStyle(rTypes.map((k) => GEM_SLOT_HEX[k])) : '';
+                const sameAsHost = hostTypeForSub === t;
                 return `
-                  <button class="pixel-btn rune-pick-btn ${gemCls}" data-pick="${t}"${splitStyle} ${!rune ? 'disabled' : ''} ${runeTipAttrs(rune)}>
+                  <button class="pixel-btn rune-pick-btn ${gemCls}" data-pick="${t}"${splitStyle} ${!rune || sameAsHost ? 'disabled' : ''} ${runeTipAttrs(rune)}>
                     ${rune ? renderRuneGemImg(rune) : renderGemImg(t)}
-                    ${rune ? renderPlayerRuneSymbols(rune) : `<span style="color:var(--muted)">—</span>`}
+                    ${sameAsHost ? `<span style="color:var(--muted);font-size:11px">SAME SLOT</span>` : rune ? renderPlayerRuneSymbols(rune) : `<span style="color:var(--muted)">—</span>`}
                   </button>
                 `;
               })
@@ -1594,7 +1624,19 @@ window.CombatEngine = (function () {
         pRow.querySelectorAll('[data-subslot]').forEach((el) => {
           el.onclick = (ev) => {
             ev.stopPropagation();
-            targetMode = 'sub';
+            if (!hasExtraSlotInSeq()) return;
+            const clickedIdx = Number(el.dataset.subslot);
+            if (targetMode === 'sub' && chosenSubBeatIdx === clickedIdx && isSubPlaced()) {
+              targetMode = 'main';
+            } else {
+              chosenSubBeatIdx = clickedIdx;
+              state.lastSubBeatIdx = clickedIdx;
+              if (subSlotType === sequence[clickedIdx]) {
+                subSlotType = null;
+                state.lastSubSlotType = null;
+              }
+              targetMode = 'sub';
+            }
             GameAudio.blip();
             syncUI(battleSnap);
           };
@@ -1609,12 +1651,26 @@ window.CombatEngine = (function () {
         });
         paletteMount.querySelectorAll('[data-pick]').forEach((el) => {
           el.onclick = () => {
-            if (targetMode === 'sub' && getActiveSubSlotIdx() >= 0) {
-              subSlotType = el.dataset.pick;
-              state.lastSubSlotType = subSlotType;
+            const pickedType = el.dataset.pick;
+            const curSubIdx = getActiveSubSlotIdx();
+            if (targetMode === 'sub' && curSubIdx >= 0) {
+              if (pickedType === sequence[curSubIdx]) return;
+              chosenSubBeatIdx = curSubIdx;
+              state.lastSubBeatIdx = curSubIdx;
+              subSlotType = pickedType;
+              state.lastSubSlotType = pickedType;
               targetMode = 'main';
             } else {
-              sequence[selectedSlot] = el.dataset.pick;
+              sequence[selectedSlot] = pickedType;
+              if (!hasExtraSlotInSeq()) {
+                chosenSubBeatIdx = null;
+                state.lastSubBeatIdx = null;
+                subSlotType = null;
+                state.lastSubSlotType = null;
+              } else if (chosenSubBeatIdx === selectedSlot && subSlotType === pickedType) {
+                subSlotType = null;
+                state.lastSubSlotType = null;
+              }
               selectedSlot = (selectedSlot + 1) % 5;
             }
             GameAudio.blip();
@@ -1636,7 +1692,12 @@ window.CombatEngine = (function () {
       const battlesFaced = state.battlesFaced;
       state.lastSequence = [...sequence];
       const activeSubIdx = getActiveSubSlotIdx();
-      const activeSubType = activeSubIdx >= 0 && subSlotType && state.runes[subSlotType] ? subSlotType : null;
+      const activeSubType =
+        activeSubIdx >= 0 && subSlotType && state.runes[subSlotType] && subSlotType !== sequence[activeSubIdx]
+          ? subSlotType
+          : null;
+      state.lastSubBeatIdx = activeSubType ? activeSubIdx : null;
+      state.lastSubSlotType = activeSubType;
       GameAudio.blip();
 
       const snap = {

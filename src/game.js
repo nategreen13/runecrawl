@@ -4159,7 +4159,7 @@
           <div class="tutorial-mini-grid">
             <div class="tutorial-box">
               <div class="tutorial-row-head">Ordering & Sub-Slots</div>
-              <span>Click any slot in <strong>Your Order</strong>, then pick a stone below (or press <strong>SPACE</strong> to fight!). Runes with <strong style="color:#facc15">+SLOT</strong> unlock a companion <strong>+</strong> slot on that beat!</span>
+              <span>Click any slot in <strong>Your Order</strong>, then pick a stone below (press <strong>Space / Enter</strong> to fight!). Stones with <strong style="color:#facc15">+SLOT</strong> let you place 1 companion sub-slot on <strong>any beat</strong> (using a different stone than that beat's main stone).</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head">Heal After Damage Saves You</div>
