@@ -501,9 +501,12 @@
     pendingInteractId = null;
     buildFloorTileMap();
 
-    const scale = 1 + (floorNum - 1) * 0.45;
+    const linearFloor = Math.min(floorNum, 15);
+    const over15 = Math.max(0, floorNum - 15);
+    const scale = (1 + (linearFloor - 1) * 0.45) * Math.pow(1.16, over15);
     const hpMul = (n) => Math.round(n * scale);
-    const dmgMul = (n) => Math.round(n * (1 + (floorNum - 1) * 0.3));
+    const dmgScale = (1 + (linearFloor - 1) * 0.3) * Math.pow(1.12, over15);
+    const dmgMul = (n) => Math.round(n * dmgScale);
     const doomLow = floorNum === 1 ? 1 : dmgMul(2);
 
     const slot1Pool = [
@@ -2277,8 +2280,10 @@
             updateHud();
 
             if (verdict === 'ambushDuel') {
-              const s = 1 + (f - 1) * 0.4;
-              const d = 1 + (f - 1) * 0.28;
+              const linearF = Math.min(f, 15);
+              const over15F = Math.max(0, f - 15);
+              const s = (1 + (linearF - 1) * 0.4) * Math.pow(1.16, over15F);
+              const d = (1 + (linearF - 1) * 0.28) * Math.pow(1.12, over15F);
               const arbiterFoe = {
                 id: 'arbiter_duel',
                 kind: 'enemy',
@@ -4190,8 +4195,8 @@
           </div>
           <div class="tutorial-mini-grid">
             <div class="tutorial-box">
-              <div class="tutorial-row-head">Ordering & Sub-Slots</div>
-              <span>Click any slot in <strong>Your Order</strong>, then pick a stone below (press <strong>Space / Enter</strong> to fight!). Stones with <strong style="color:#facc15">+SLOT</strong> let you place 1 companion sub-slot on <strong>any beat</strong> (using a different stone than that beat's main stone).</span>
+              <div class="tutorial-row-head">Ordering, 3-Copy Limit &amp; Sub-Slots</div>
+              <span>Click any slot in <strong>Your Order</strong>, then pick a stone (<strong>Space / Enter</strong> to fight!). Each individual rune can appear at most <strong>3 times per fight</strong> (beats + sub-slots). Every <strong>differently-named</strong> <strong style="color:#facc15">+SLOT</strong> rune grants <strong>1 companion sub-slot</strong> on any beat (must differ from that beat's main stone).</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head">Heal After Damage Saves You</div>
@@ -4219,7 +4224,7 @@
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#4ade80">${gemImg('D')} Emerald — Boon</div>
-              <span>Heals HP, generates ${coinImg} Coins, and can raise <strong>▲MaxHP</strong>. <strong>Cap X means X triggers (uses) per fight</strong> — not X total HP or Coins (e.g. <em>Heal 2, cap 10</em> heals up to <strong>20 HP</strong>). Only green Boon stats stop at cap; non-green stats on Dual stones still keep firing!</span>
+              <span>Heals HP and generates ${coinImg} Coins (only one rare <strong>Secret</strong> rune can raise <strong>▲MaxHP</strong>). <strong>Cap X means X triggers (uses) per fight</strong> — not X total HP or Coins (e.g. <em>Heal 2, cap 10</em> heals up to <strong>20 HP</strong>). Only green Boon stats stop at cap; non-green stats on Dual stones still keep firing!</span>
             </div>
           </div>
           <div class="tutorial-box">

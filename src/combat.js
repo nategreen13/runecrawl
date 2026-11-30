@@ -21,44 +21,44 @@ window.CombatEngine = (function () {
   // Expanded Gemstone Rune Catalog across all mechanics & rarities
   const RUNE_CATALOG = {
     A: {
-      Starter: [{ name: 'Shard', atk: 6, desc: 'Deal 6 DMG' }],
+      Starter: [{ name: 'Shard', atk: 8, desc: 'Deal 8 DMG' }],
       Common: [
-        { name: 'Cleaver', atk: 9, desc: 'Deal 9 DMG' },
-        { name: 'Piercer', atk: 8, pierce: 3, desc: 'Deal 8 DMG (+3 vs Block)' },
-        { name: 'Kindle', atk: 7, bonusIfPrevA: 3, desc: 'Deal 7 DMG (+3 after Ruby)' },
-        { name: 'Counterspark', atk: 5, condType: 'atk', condAtk: 6, desc: 'Deal 5 DMG (+6 if Foe attacks)' },
+        { name: 'Cleaver', atk: 13, desc: 'Deal 13 DMG' },
+        { name: 'Piercer', atk: 11, pierce: 5, desc: 'Deal 11 DMG (+5 vs Block)' },
+        { name: 'Kindle', atk: 10, bonusIfPrevA: 5, desc: 'Deal 10 DMG (+5 after Ruby)' },
+        { name: 'Counterspark', atk: 8, condType: 'atk', condAtk: 8, desc: 'Deal 8 DMG (+8 if Foe attacks)' },
       ],
       Uncommon: [
-        { name: 'Sunlit', atk: 12, desc: 'Deal 12 DMG' },
-        { name: 'Momentum', atk: 10, bonusIfPrevA: 5, desc: 'Deal 10 DMG (+5 if after Ruby)' },
-        { name: 'Pact Blade', atk: 16, selfDoom: 1, desc: 'Deal 16 DMG, gain +1 Self-Doom' },
-        { name: 'Shieldbreaker', atk: 8, condType: 'blk', condAtk: 9, desc: 'Deal 8 DMG (+9 if Foe blocks)' },
-        { name: 'Quickblade', atk: 6, extraSlot: true, desc: 'Deal 6 DMG + 1 Bonus Sub-Slot' },
+        { name: 'Sunlit', atk: 18, desc: 'Deal 18 DMG' },
+        { name: 'Momentum', atk: 15, bonusIfPrevA: 8, desc: 'Deal 15 DMG (+8 if after Ruby)' },
+        { name: 'Pact Blade', atk: 24, selfDoom: 1, desc: 'Deal 24 DMG, gain +1 Self-Doom' },
+        { name: 'Shieldbreaker', atk: 13, condType: 'blk', condAtk: 12, desc: 'Deal 13 DMG (+12 if Foe blocks)' },
+        { name: 'Quickblade', atk: 10, extraSlot: true, desc: 'Deal 10 DMG + 1 Bonus Sub-Slot' },
       ],
       Rare: [
-        { name: 'Bloodfire', atk: 16, desc: 'Deal 16 DMG' },
-        { name: 'Shatter', atk: 13, pierce: 6, desc: 'Deal 13 DMG (+6 vs Block)' },
-        { name: 'Bloodletter', atk: 7, pctHp: 16, desc: 'Deal 7 DMG + 16% Foe HP' },
-        { name: 'Sanctifier', atk: 11, cleanseDoom: 2, desc: 'Deal 11 DMG & cleanse 2 Doom' },
-        { name: 'Warbrand', atk: 11, weakenAtk: 4, desc: 'Deal 11 DMG, Foe -4 ATK this beat' },
-        { name: 'Veteran Edge', atk: 6, perBattleAtk: 2, desc: 'Deal 6 + 2x Battles Faced DMG' },
-        { name: 'Ember Growth', atk: 8, growAtkPerUse: 2, desc: 'Deal 8 DMG; permanently +2 ATK each trigger' },
+        { name: 'Bloodfire', atk: 26, desc: 'Deal 26 DMG' },
+        { name: 'Shatter', atk: 21, pierce: 9, desc: 'Deal 21 DMG (+9 vs Block)' },
+        { name: 'Bloodletter', atk: 14, pctHp: 18, desc: 'Deal 14 DMG + 18% Foe HP' },
+        { name: 'Sanctifier', atk: 19, cleanseDoom: 2, desc: 'Deal 19 DMG & cleanse 2 Doom' },
+        { name: 'Warbrand', atk: 19, weakenAtk: 5, desc: 'Deal 19 DMG, Foe -5 ATK this beat' },
+        { name: 'Veteran Edge', atk: 12, perBattleAtk: 4, desc: 'Deal 12 + 4x Battles Faced DMG' },
+        { name: 'Ember Growth', atk: 14, growAtkPerUse: 4, desc: 'Deal 14 DMG; permanently +4 ATK each trigger' },
       ],
       'Ultra Rare': [
-        { name: 'Pyreheart', atk: 21, fx: 'flip_fire', desc: 'Deal 21 DMG (Blazing Flip)' },
-        { name: 'Frostburn', atk: 18, pierce: 8, fx: 'flip_ice', desc: 'Deal 18 (+8 vs Block, Ice Leap)' },
-        { name: 'Crimson Pact', atk: 27, selfDoom: 2, fx: 'flip_fire', desc: 'Deal 27 DMG, +2 Self-Doom' },
-        { name: 'Guillotine', atk: 10, pctHp: 22, fx: 'flip_fire', desc: 'Deal 10 DMG + 22% Foe HP' },
-        { name: 'Warlord Fang', atk: 8, perBattleAtk: 3, fx: 'flip_fire', desc: 'Deal 8 + 3x Battles Faced DMG' },
-        { name: 'Bloodspiral', atk: 12, growAtkPerUse: 4, fx: 'flip_fire', desc: 'Deal 12 DMG; permanently +4 ATK each trigger' },
-        { name: 'Twinfang', atk: 11, repeatHits: 2, fx: 'flip_fire', desc: 'Deal 11 DMG TWICE per beat' },
+        { name: 'Pyreheart', atk: 36, fx: 'flip_fire', desc: 'Deal 36 DMG (Blazing Flip)' },
+        { name: 'Frostburn', atk: 30, pierce: 12, fx: 'flip_ice', desc: 'Deal 30 (+12 vs Block, Ice Leap)' },
+        { name: 'Crimson Pact', atk: 45, selfDoom: 2, fx: 'flip_fire', desc: 'Deal 45 DMG, +2 Self-Doom' },
+        { name: 'Guillotine', atk: 18, pctHp: 25, fx: 'flip_fire', desc: 'Deal 18 DMG + 25% Foe HP' },
+        { name: 'Warlord Fang', atk: 16, perBattleAtk: 6, fx: 'flip_fire', desc: 'Deal 16 + 6x Battles Faced DMG' },
+        { name: 'Bloodspiral', atk: 20, growAtkPerUse: 7, fx: 'flip_fire', desc: 'Deal 20 DMG; permanently +7 ATK each trigger' },
+        { name: 'Twinfang', atk: 19, repeatHits: 2, fx: 'flip_fire', desc: 'Deal 19 DMG TWICE per beat' },
       ],
       Legendary: [
-        { name: 'Starfire', atk: 29, fx: 'meteor_fire', desc: 'Deal 29 DMG (Solar Meteor)' },
-        { name: 'Glacierflame', atk: 25, pierce: 10, fx: 'flip_ice', desc: 'Deal 25 (+10 vs Block, Cryo Nova)' },
-        { name: 'Worldsplitter', atk: 14, pctHp: 28, weakenAtk: 5, fx: 'meteor_fire', desc: '14 DMG + 28% Foe HP, -5 Foe ATK' },
-        { name: 'Apocalypse', atk: 38, selfDoom: 2, fx: 'meteor_fire', desc: 'Deal 38 DMG, +2 Self-Doom' },
-        { name: 'Chronos Blade', atk: 10, perBattleAtk: 4, fx: 'meteor_fire', desc: 'Deal 10 + 4x Battles Faced DMG' },
+        { name: 'Starfire', atk: 52, fx: 'meteor_fire', desc: 'Deal 52 DMG (Solar Meteor)' },
+        { name: 'Glacierflame', atk: 44, pierce: 16, fx: 'flip_ice', desc: 'Deal 44 (+16 vs Block, Cryo Nova)' },
+        { name: 'Worldsplitter', atk: 26, pctHp: 30, weakenAtk: 6, fx: 'meteor_fire', desc: '26 DMG + 30% Foe HP, -6 Foe ATK' },
+        { name: 'Apocalypse', atk: 66, selfDoom: 2, fx: 'meteor_fire', desc: 'Deal 66 DMG, +2 Self-Doom' },
+        { name: 'Chronos Blade', atk: 20, perBattleAtk: 8, fx: 'meteor_fire', desc: 'Deal 20 + 8x Battles Faced DMG' },
       ],
     },
     B: {
@@ -81,7 +81,7 @@ window.CombatEngine = (function () {
         { name: 'Frostward', blk: 12, thorns: 5, fx: 'ice_shield', desc: 'Gain 12 Block, reflect 5' },
         { name: 'Pure Aegis', blk: 11, cleanseDoom: 2, desc: 'Gain 11 Block & cleanse 2 Doom' },
         { name: 'Riposte', blk: 8, condType: 'atk', condBlk: 10, desc: '8 Block (+10 if Foe attacks)' },
-        { name: 'Bashwall', blk: 9, blockToAtk: 0.5, desc: '9 Block & deal 50% Block as DMG' },
+        { name: 'Bashwall', blk: 9, blockToAtk: 0.65, desc: '9 Block & deal 65% Block as DMG' },
         { name: 'Seasoned Wall', blk: 6, perBattleBlk: 2, desc: 'Gain 6 + 2x Battles Faced Block' },
         { name: 'Living Bastion', blk: 8, growBlkPerUse: 2, desc: 'Gain 8 Block; permanently +2 Blk each trigger' },
       ],
@@ -95,42 +95,42 @@ window.CombatEngine = (function () {
       Legendary: [
         { name: 'Aegis', blk: 30, fx: 'ice_fortress', desc: 'Gain 30 Block (Cryo Citadel)' },
         { name: 'Throne', blk: 25, thorns: 8, fx: 'ice_fortress', desc: 'Gain 25 Block, reflect 8' },
-        { name: 'Omnishield', blk: 18, blockToAtk: 1.0, cleanseDoom: 3, fx: 'ice_fortress', desc: '18 Blk, Slam 100% Blk DMG, -3 Doom' },
+        { name: 'Omnishield', blk: 18, blockToAtk: 1.25, cleanseDoom: 3, fx: 'ice_fortress', desc: '18 Blk, Slam 125% Blk DMG, -3 Doom' },
       ],
     },
     C: {
       Starter: [{ name: 'Dust', doom: 1, desc: '+1 Doom (ticks each beat)' }],
       Common: [
-        { name: 'Gloom', doom: 3, selfDoom: 1, desc: '+3 Foe Doom, +1 Self-Doom' },
-        { name: 'Venom', doom: 2, desc: '+2 Doom (ticks each beat)' },
-        { name: 'Hexnull', doom: 2, cleanseDoom: 1, desc: '+2 Foe Doom, cleanse 1 Self-Doom' },
+        { name: 'Gloom', doom: 2, atk: 5, selfDoom: 1, desc: '+2 Foe Doom, 5 DMG, +1 Self-Doom' },
+        { name: 'Venom', doom: 1, atk: 5, desc: '5 DMG & +1 Doom' },
+        { name: 'Hexnull', doom: 1, atk: 4, cleanseDoom: 1, desc: '4 DMG, +1 Doom, cleanse 1 Self-Doom' },
         { name: 'Dampener', doom: 1, weakenAtk: 3, desc: '+1 Doom & Foe -3 ATK this beat' },
       ],
       Uncommon: [
-        { name: 'Blight', doom: 2, atk: 3, desc: '3 DMG & +2 Doom' },
-        { name: 'Verdict', doom: 3, desc: '+3 Doom (ticks each beat)' },
-        { name: 'Bane Pact', doom: 4, selfDoom: 1, desc: '+4 Foe Doom, +1 Self-Doom' },
-        { name: 'Interrupt', doom: 2, condType: 'healOrDoom', condAtk: 9, desc: '+2 Doom (+9 DMG if Foe heals/dooms)' },
+        { name: 'Blight', doom: 2, atk: 6, desc: '6 DMG & +2 Doom' },
+        { name: 'Verdict', doom: 2, atk: 4, desc: '4 DMG & +2 Doom' },
+        { name: 'Bane Pact', doom: 3, selfDoom: 1, desc: '+3 Foe Doom, +1 Self-Doom' },
+        { name: 'Interrupt', doom: 1, condType: 'healOrDoom', condAtk: 12, desc: '+1 Doom (+12 DMG if Foe heals/dooms)' },
         { name: 'Flux Orb', doom: 1, extraSlot: true, desc: '+1 Doom + 1 Bonus Sub-Slot' },
       ],
       Rare: [
-        { name: 'Ruin', doom: 4, desc: '+4 Doom (ticks each beat)' },
-        { name: 'Fang', doom: 3, atk: 5, desc: '5 DMG & +3 Doom' },
-        { types: ['C', 'D'], name: 'Leech Orb', doom: 3, heal: 3, cap: 8, desc: '+3 Doom & Heal 3 (Heal cap 8)' },
+        { name: 'Ruin', doom: 3, desc: '+3 Doom (ticks each beat)' },
+        { name: 'Fang', doom: 2, atk: 11, desc: '11 DMG & +2 Doom' },
+        { types: ['C', 'D'], name: 'Leech Orb', doom: 2, heal: 3, cap: 8, desc: '+2 Doom & Heal 3 (Heal cap 8)' },
         { name: 'Ruin Pulse', doom: 2, pctHp: 16, desc: '+2 Doom & 16% Foe HP DMG' },
-        { name: 'Spitebrand', doom: 2, atk: 4, perBattleAtk: 2, desc: '+2 Doom & 4 + 2x Battles Faced DMG' },
+        { name: 'Spitebrand', doom: 2, atk: 8, perBattleAtk: 3, desc: '+2 Doom & 8 + 3x Battles Faced DMG' },
       ],
       'Ultra Rare': [
-        { name: 'Abyss', doom: 6, fx: 'void_nova', desc: '+6 Doom (Arcane Storm)' },
-        { name: 'Reaper', doom: 5, atk: 6, fx: 'void_nova', desc: '6 DMG & +5 Doom' },
-        { name: 'Soul Tax', doom: 4, cleanseDoom: 2, weakenAtk: 5, fx: 'void_nova', desc: '+4 Doom, -2 Self-Doom, -5 Foe ATK' },
-        { name: 'Oblivion', doom: 8, selfDoom: 2, fx: 'void_nova', desc: '+8 Foe Doom, +2 Self-Doom' },
-        { name: 'Eternity Hex', doom: 4, growDoomPerUse: 1, fx: 'void_nova', desc: '+4 Doom; permanently +1 Doom each trigger' },
+        { name: 'Abyss', doom: 4, fx: 'void_nova', desc: '+4 Doom (Arcane Storm)' },
+        { name: 'Reaper', doom: 3, atk: 14, fx: 'void_nova', desc: '14 DMG & +3 Doom' },
+        { name: 'Soul Tax', doom: 3, cleanseDoom: 2, weakenAtk: 5, fx: 'void_nova', desc: '+3 Doom, -2 Self-Doom, -5 Foe ATK' },
+        { name: 'Oblivion', doom: 5, selfDoom: 2, fx: 'void_nova', desc: '+5 Foe Doom, +2 Self-Doom' },
+        { name: 'Eternity Hex', doom: 3, growDoomPerUse: 1, fx: 'void_nova', desc: '+3 Doom; permanently +1 Doom each trigger' },
       ],
       Legendary: [
-        { name: 'Entropy', doom: 8, fx: 'void_nova', desc: '+8 Doom (Final Collapse)' },
-        { name: 'Collapse', doom: 7, atk: 8, fx: 'void_nova', desc: '8 DMG & +7 Doom' },
-        { name: 'Singularity', doom: 6, pctHp: 22, extraSlot: true, fx: 'void_nova', desc: '+6 Doom, 22% Foe HP + Sub-Slot' },
+        { name: 'Entropy', doom: 5, fx: 'void_nova', desc: '+5 Doom (Final Collapse)' },
+        { name: 'Collapse', doom: 4, atk: 18, fx: 'void_nova', desc: '18 DMG & +4 Doom' },
+        { name: 'Singularity', doom: 4, pctHp: 22, extraSlot: true, fx: 'void_nova', desc: '+4 Doom, 22% Foe HP + Sub-Slot' },
       ],
     },
     D: {
@@ -144,24 +144,24 @@ window.CombatEngine = (function () {
       Uncommon: [
         { name: 'Vault', heal: 2, gold: 2, cap: 8, desc: 'Heal 2, +2 Coins (cap 8)' },
         { name: 'Vital', heal: 4, cap: 10, desc: 'Heal 4 HP (cap 10/fight)' },
-        { types: ['D', 'A'], name: 'Briar', heal: 2, atk: 5, cap: 10, desc: 'Heal 2 (cap 10) & 5 DMG' },
+        { types: ['D', 'A'], name: 'Briar', heal: 2, atk: 9, cap: 10, desc: 'Heal 2 (cap 10) & 9 DMG' },
         { name: 'Sprout', heal: 2, extraSlot: true, cap: 8, desc: 'Heal 2 + Bonus Sub-Slot (cap 8)' },
       ],
       Rare: [
         { name: 'Alchemist', heal: 3, gold: 2, cap: 5, transformOnCap: true, desc: 'Heal 3, +2 Coins (morphs after 5!)' },
         { name: 'Phoenix', heal: 6, cap: 8, desc: 'Heal 6 HP (cap 8/fight)' },
         { name: 'Panacea', heal: 4, cleanseDoom: 2, weakenAtk: 3, cap: 8, desc: 'Heal 4, -2 Doom, -3 Foe ATK (cap 8)' },
-        { types: ['D', 'A'], name: 'Bloodmoss', heal: 4, atk: 9, cap: 8, desc: 'Heal 4 (cap 8) & 9 DMG' },
+        { types: ['D', 'A'], name: 'Bloodmoss', heal: 4, atk: 16, cap: 8, desc: 'Heal 4 (cap 8) & 16 DMG' },
       ],
       'Ultra Rare': [
         { name: 'Royal', heal: 4, gold: 3, cap: 5, transformOnCap: true, fx: 'boon_flip', desc: 'Heal 4, +3 Coins (morphs after 5!)' },
-        { name: 'Heart', heal: 4, maxHp: 1, cap: 4, fx: 'boon_flip', desc: '+1 Max HP, Heal 4 (cap 4!)' },
+        { name: 'Heart', heal: 6, tempBlk: 8, cleanseDoom: 1, cap: 8, fx: 'boon_flip', desc: 'Heal 6, +8 Temp Blk, -1 Doom (cap 8)' },
         { types: ['D', 'B'], name: 'Verdant Pact', heal: 7, blk: 6, selfDoom: 1, cap: 8, fx: 'boon_flip', desc: 'Heal 7 (cap 8), +6 Blk, +1 Self-Doom' },
       ],
       Legendary: [
         { name: 'Crown', heal: 6, gold: 4, cap: 5, transformOnCap: true, fx: 'boon_nova', desc: 'Heal 6, +4 Coins (morphs after 5!)' },
-        { name: 'Immortal', heal: 7, maxHp: 1, cap: 5, fx: 'boon_nova', desc: '+1 Max HP, Heal 7 (cap 5!)' },
-        { name: 'Yggdrasil', heal: 6, maxHp: 1, cleanseDoom: 3, extraSlot: true, cap: 5, fx: 'boon_nova', desc: '+1 MaxHP, Heal 6, -3 Doom + Sub-Slot' },
+        { name: 'Immortal', heal: 10, blk: 6, cap: 8, fx: 'boon_nova', desc: 'Heal 10 & +6 Block (cap 8)' },
+        { name: 'Yggdrasil', heal: 8, cleanseDoom: 3, extraSlot: true, cap: 8, fx: 'boon_nova', desc: 'Heal 8, -3 Doom + Sub-Slot (cap 8)' },
       ],
     },
   };
@@ -169,34 +169,34 @@ window.CombatEngine = (function () {
   // Multi-type Runes (can be equipped in EITHER matching slot; never Common, more frequent at Rare/UR/Legendary)
   const DUAL_RUNE_POOL = {
     Uncommon: [
-      { types: ['A', 'B'], name: 'Runeforge', atk: 7, blk: 7, desc: '7 DMG & 7 Block' },
+      { types: ['A', 'B'], name: 'Runeforge', atk: 11, blk: 7, desc: '11 DMG & 7 Block' },
       { types: ['C', 'D'], name: 'Duskpetal', doom: 2, heal: 2, cap: 10, desc: '+2 Doom & Heal 2 (Heal cap 10)' },
-      { types: ['A', 'D'], name: 'Siphon Edge', atk: 8, heal: 3, cap: 10, desc: '8 DMG & Heal 3 (Heal cap 10)' },
+      { types: ['A', 'D'], name: 'Siphon Edge', atk: 12, heal: 3, cap: 10, desc: '12 DMG & Heal 3 (Heal cap 10)' },
       { types: ['B', 'D'], name: 'Soothing Gem', blk: 7, heal: 3, cap: 10, desc: '7 Blk & Heal 3 (Heal cap 10)' },
     ],
     Rare: [
-      { types: ['A', 'B'], name: 'Spellblade', atk: 10, blk: 9, desc: '10 DMG & 9 Block' },
-      { types: ['B', 'C'], name: 'Shadowsteel', blk: 10, doom: 3, desc: '10 Blk & +3 Doom' },
-      { types: ['A', 'C'], name: 'Soulthorn', atk: 10, doom: 3, desc: '10 DMG & +3 Doom' },
-      { types: ['A', 'D'], name: 'Verdant Edge', atk: 11, heal: 4, cap: 8, desc: '11 DMG & Heal 4 (Heal cap 8)' },
+      { types: ['A', 'B'], name: 'Spellblade', atk: 17, blk: 9, desc: '17 DMG & 9 Block' },
+      { types: ['B', 'C'], name: 'Shadowsteel', blk: 10, doom: 2, desc: '10 Blk & +2 Doom' },
+      { types: ['A', 'C'], name: 'Soulthorn', atk: 16, doom: 2, desc: '16 DMG & +2 Doom' },
+      { types: ['A', 'D'], name: 'Verdant Edge', atk: 18, heal: 4, cap: 8, desc: '18 DMG & Heal 4 (Heal cap 8)' },
       { types: ['B', 'D'], name: 'Mossguard', blk: 10, heal: 4, cap: 8, desc: '10 Blk & Heal 4 (Heal cap 8)' },
     ],
     'Ultra Rare': [
-      { types: ['A', 'B'], name: 'Aegisflare', atk: 15, blk: 13, fx: 'flip_fire', desc: '15 DMG & 13 Blk' },
-      { types: ['A', 'C'], name: 'Crimson Dusk', atk: 14, doom: 4, fx: 'flip_fire', desc: '14 DMG & +4 Doom' },
-      { types: ['A', 'D'], name: 'Sunbloom', atk: 15, heal: 5, cap: 8, fx: 'boon_flip', desc: '15 DMG & Heal 5 (Heal cap 8)' },
-      { types: ['B', 'C'], name: 'Voidwall', blk: 14, doom: 4, fx: 'ice_dome', desc: '14 Blk & +4 Doom' },
+      { types: ['A', 'B'], name: 'Aegisflare', atk: 25, blk: 13, fx: 'flip_fire', desc: '25 DMG & 13 Blk' },
+      { types: ['A', 'C'], name: 'Crimson Dusk', atk: 24, doom: 3, fx: 'flip_fire', desc: '24 DMG & +3 Doom' },
+      { types: ['A', 'D'], name: 'Sunbloom', atk: 25, heal: 5, cap: 8, fx: 'boon_flip', desc: '25 DMG & Heal 5 (Heal cap 8)' },
+      { types: ['B', 'C'], name: 'Voidwall', blk: 14, doom: 3, fx: 'ice_dome', desc: '14 Blk & +3 Doom' },
       { types: ['B', 'D'], name: 'Lifeguard', blk: 14, heal: 5, cleanseDoom: 2, cap: 8, fx: 'ice_dome', desc: '14 Blk, Heal 5, -2 Doom (Heal cap 8)' },
-      { types: ['C', 'D'], name: 'Blightbloom', doom: 5, heal: 5, gold: 2, cap: 8, fx: 'void_nova', desc: '+5 Doom, Heal 5, +2 Coins (Heal cap 8)' },
+      { types: ['C', 'D'], name: 'Blightbloom', doom: 3, heal: 5, gold: 2, cap: 8, fx: 'void_nova', desc: '+3 Doom, Heal 5, +2 Coins (Heal cap 8)' },
     ],
     Legendary: [
-      { types: ['A', 'B'], name: 'Prismatic Edge', atk: 20, blk: 18, extraSlot: true, fx: 'meteor_fire', desc: '20 DMG, 18 Blk + Sub-Slot' },
-      { types: ['A', 'C'], name: 'Astral Fang', atk: 18, doom: 6, pctHp: 18, fx: 'void_nova', desc: '18 DMG, +6 Doom, +18% Foe HP' },
-      { types: ['A', 'D'], name: 'Dawnblade', atk: 19, heal: 6, maxHp: 1, cap: 6, fx: 'meteor_fire', desc: '19 DMG, Heal 6, +1 MaxHP (Heal cap 6)' },
-      { types: ['A', 'D'], name: 'Eternity Flame', atk: 12, heal: 4, growAtkPerUse: 5, cap: 8, fx: 'meteor_fire', desc: '12 DMG, Heal 4 (cap 8); permanently +5 ATK each trigger' },
-      { types: ['B', 'C'], name: 'Voidspire', blk: 18, doom: 6, cleanseDoom: 2, fx: 'ice_fortress', desc: '18 Blk, +6 Doom, -2 Self-Doom' },
+      { types: ['A', 'B'], name: 'Prismatic Edge', atk: 34, blk: 18, extraSlot: true, fx: 'meteor_fire', desc: '34 DMG, 18 Blk + Sub-Slot' },
+      { types: ['A', 'C'], name: 'Astral Fang', atk: 32, doom: 4, pctHp: 20, fx: 'void_nova', desc: '32 DMG, +4 Doom, +20% Foe HP' },
+      { types: ['A', 'D'], name: 'Dawnblade', atk: 34, heal: 7, cap: 8, fx: 'meteor_fire', desc: '34 DMG & Heal 7 (Heal cap 8)' },
+      { types: ['A', 'D'], name: 'Eternity Flame', atk: 20, heal: 4, growAtkPerUse: 8, cap: 8, fx: 'meteor_fire', desc: '20 DMG, Heal 4 (cap 8); permanently +8 ATK each trigger' },
+      { types: ['B', 'C'], name: 'Voidspire', blk: 18, doom: 4, cleanseDoom: 2, fx: 'ice_fortress', desc: '18 Blk, +4 Doom, -2 Self-Doom' },
       { types: ['B', 'D'], name: 'Everguard', blk: 18, heal: 6, cleanseDoom: 2, cap: 6, fx: 'ice_fortress', desc: '18 Blk, Heal 6, -2 Doom (Heal cap 6)' },
-      { types: ['C', 'D'], name: 'Twilight Crown', doom: 6, heal: 6, maxHp: 1, cleanseDoom: 3, cap: 6, fx: 'boon_nova', desc: '+6 Doom, Heal 6, +1 MaxHP, -3 Doom (Heal cap 6)' },
+      { types: ['C', 'D'], name: 'Twilight Crown', doom: 4, heal: 7, cleanseDoom: 3, cap: 8, fx: 'boon_nova', desc: '+4 Doom, Heal 7, -3 Self-Doom (Heal cap 8)' },
     ],
   };
 
@@ -205,25 +205,25 @@ window.CombatEngine = (function () {
   // Exceptionally rare Triple & Quad-type stones for Ultra Rare & Legendary tiers
   const TRIPLE_QUAD_POOL = {
     'Ultra Rare': [
-      { types: ['A', 'B', 'D'], name: 'Trinity Edge', atk: 12, blk: 11, heal: 4, cap: 8, fx: 'flip_fire', desc: '12 DMG, 11 Blk, Heal 4 (cap 8)' },
-      { types: ['A', 'B', 'C'], name: 'Void Prism', atk: 13, blk: 11, doom: 4, fx: 'void_nova', desc: '13 DMG, 11 Blk & +4 Doom' },
-      { types: ['B', 'C', 'D'], name: 'Blightheart', blk: 12, doom: 4, heal: 5, cap: 8, fx: 'ice_dome', desc: '12 Blk, +4 Doom, Heal 5 (cap 8)' },
+      { types: ['A', 'B', 'D'], name: 'Trinity Edge', atk: 20, blk: 11, heal: 4, cap: 8, fx: 'flip_fire', desc: '20 DMG, 11 Blk, Heal 4 (cap 8)' },
+      { types: ['A', 'B', 'C'], name: 'Void Prism', atk: 22, blk: 11, doom: 3, fx: 'void_nova', desc: '22 DMG, 11 Blk & +3 Doom' },
+      { types: ['B', 'C', 'D'], name: 'Blightheart', blk: 12, doom: 3, heal: 5, cap: 8, fx: 'ice_dome', desc: '12 Blk, +3 Doom, Heal 5 (cap 8)' },
     ],
     Legendary: [
-      { types: ['A', 'B', 'D'], name: 'Celestial Edge', atk: 16, blk: 15, heal: 6, cap: 8, fx: 'meteor_fire', desc: '16 DMG, 15 Blk, Heal 6 (cap 8)' },
-      { types: ['A', 'C', 'D'], name: 'Eclipsed Crown', atk: 16, doom: 5, heal: 6, cap: 8, fx: 'void_nova', desc: '16 DMG, +5 Doom, Heal 6 (cap 8)' },
-      { types: ['A', 'B', 'C', 'D'], name: 'Omnigem', atk: 15, blk: 14, doom: 5, heal: 5, extraSlot: true, cap: 8, fx: 'meteor_fire', desc: '15 DMG, 14 Blk, +5 Doom, Heal 5 + Sub-Slot (cap 8)' },
-      { types: ['A', 'B', 'C', 'D'], name: 'Prismheart', atk: 18, blk: 16, doom: 6, heal: 6, cleanseDoom: 3, cap: 8, fx: 'boon_nova', desc: '18 DMG, 16 Blk, +6 Doom, Heal 6, -3 Doom (cap 8)' },
+      { types: ['A', 'B', 'D'], name: 'Celestial Edge', atk: 28, blk: 15, heal: 6, cap: 8, fx: 'meteor_fire', desc: '28 DMG, 15 Blk, Heal 6 (cap 8)' },
+      { types: ['A', 'C', 'D'], name: 'Eclipsed Crown', atk: 28, doom: 4, heal: 6, cap: 8, fx: 'void_nova', desc: '28 DMG, +4 Doom, Heal 6 (cap 8)' },
+      { types: ['A', 'B', 'C', 'D'], name: 'Omnigem', atk: 26, blk: 14, doom: 4, heal: 5, extraSlot: true, cap: 8, fx: 'meteor_fire', desc: '26 DMG, 14 Blk, +4 Doom, Heal 5 + Sub-Slot (cap 8)' },
+      { types: ['A', 'B', 'C', 'D'], name: 'Prismheart', atk: 30, blk: 16, doom: 4, heal: 6, cleanseDoom: 3, cap: 8, fx: 'boon_nova', desc: '30 DMG, 16 Blk, +4 Doom, Heal 6, -3 Doom (cap 8)' },
     ],
   };
 
   // Absurd endgame Secret Runes (Rarity 6): forged only by combining all 6 rarities + 40 Gold in the Research Lab
   const SECRET_RUNE_POOL = {
     A: [
-      { name: 'Solar Cataclysm', atk: 45, repeatHits: 2, fx: 'meteor_fire', desc: 'Deal 45 DMG TWICE per beat (90 DMG)!' },
-      { name: 'Endless Fury', atk: 15, growAtkPerUse: 12, extraSlot: true, fx: 'meteor_fire', desc: '15 DMG + Sub-Slot; permanently +12 ATK each trigger!' },
-      { name: 'Executioner Prime', atk: 30, pctHp: 45, pierce: 25, fx: 'meteor_fire', desc: '30 DMG + 45% Foe HP (+25 vs Block)!' },
-      { name: 'Apocalypse Engine', atk: 25, perBattleAtk: 8, repeatHits: 2, fx: 'meteor_fire', desc: 'Deal 25 + 8x Battles Faced DMG TWICE per beat!' },
+      { name: 'Solar Cataclysm', atk: 75, repeatHits: 2, fx: 'meteor_fire', desc: 'Deal 75 DMG TWICE per beat (150 DMG)!' },
+      { name: 'Endless Fury', atk: 28, growAtkPerUse: 20, extraSlot: true, fx: 'meteor_fire', desc: '28 DMG + Sub-Slot; permanently +20 ATK each trigger!' },
+      { name: 'Executioner Prime', atk: 50, pctHp: 50, pierce: 35, fx: 'meteor_fire', desc: '50 DMG + 50% Foe HP (+35 vs Block)!' },
+      { name: 'Apocalypse Engine', atk: 42, perBattleAtk: 12, repeatHits: 2, fx: 'meteor_fire', desc: 'Deal 42 + 12x Battles Faced DMG TWICE per beat!' },
     ],
     B: [
       { name: 'Invincible Spire', blk: 55, thorns: 20, fx: 'ice_fortress', desc: 'Gain 55 Block & reflect 20 Thorns!' },
@@ -232,19 +232,19 @@ window.CombatEngine = (function () {
       { name: 'Chrono Aegis', blk: 25, repeatHits: 3, cleanseDoom: 5, fx: 'ice_fortress', desc: '25 Blk & -5 Self-Doom THREE TIMES per beat!' },
     ],
     C: [
-      { name: 'Omega Plague', doom: 18, doubleEnemyDoom: true, fx: 'void_nova', desc: '+18 Foe Doom & DOUBLES all Foe Doom every trigger!' },
-      { name: 'Soul Eclipse', doom: 14, pctHp: 35, repeatHits: 2, fx: 'void_nova', desc: '+14 Doom & 35% Foe HP TWICE per beat!' },
-      { name: 'Void Singularity', doom: 12, growDoomPerUse: 6, weakenAtk: 15, extraSlot: true, fx: 'void_nova', desc: '+12 Doom, -15 Foe ATK + Sub-Slot; +6 Doom per trigger!' },
-      { name: 'Oblivion Spiral', doom: 10, perBattleAtk: 6, cleanseDoom: 10, fx: 'void_nova', desc: '+10 Doom, 6x Battles Faced DMG & -10 Self-Doom!' },
+      { name: 'Omega Plague', doom: 10, doubleEnemyDoom: true, fx: 'void_nova', desc: '+10 Foe Doom & DOUBLES all Foe Doom every trigger!' },
+      { name: 'Soul Eclipse', doom: 8, pctHp: 30, repeatHits: 2, fx: 'void_nova', desc: '+8 Doom & 30% Foe HP TWICE per beat!' },
+      { name: 'Void Singularity', doom: 7, growDoomPerUse: 3, weakenAtk: 15, extraSlot: true, fx: 'void_nova', desc: '+7 Doom, -15 Foe ATK + Sub-Slot; +3 Doom per trigger!' },
+      { name: 'Oblivion Spiral', doom: 6, perBattleAtk: 8, cleanseDoom: 10, fx: 'void_nova', desc: '+6 Doom, 8x Battles Faced DMG & -10 Self-Doom!' },
     ],
     D: [
-      { name: 'Philosopher Core', heal: 15, gold: 10, maxHp: 3, cap: 10, fx: 'boon_nova', desc: 'Heal 15, +10 Coins & +3 MaxHP per trigger (cap 10)!' },
+      { name: 'Philosopher Core', heal: 18, gold: 12, cleanseDoom: 4, cap: 10, fx: 'boon_nova', desc: 'Heal 18, +12 Coins & -4 Doom per trigger (cap 10)!' },
       { name: 'Fountain Eternal', heal: 25, cleanseDoom: 8, repeatHits: 2, cap: 12, fx: 'boon_nova', desc: 'Heal 25 & -8 Doom TWICE per beat (cap 12 triggers)!' },
       { name: 'Worldheart Seed', heal: 12, maxHp: 4, extraSlot: true, growHealPerUse: 3, cap: 8, fx: 'boon_nova', desc: 'Heal 12, +4 MaxHP + Sub-Slot; +3 Heal per trigger (cap 8)!' },
-      { types: ['D', 'A'], name: 'Midas Crown', heal: 10, gold: 18, atk: 24, cap: 8, fx: 'boon_nova', desc: '24 DMG, Heal 10 & +18 Coins per trigger (cap 8)!' },
+      { types: ['D', 'A'], name: 'Midas Crown', heal: 10, gold: 18, atk: 36, cap: 8, fx: 'boon_nova', desc: '36 DMG, Heal 10 & +18 Coins per trigger (cap 8)!' },
     ],
     MULTI: [
-      { types: ['A', 'B', 'C', 'D'], name: 'Godstone', atk: 30, blk: 30, doom: 12, heal: 12, gold: 5, extraSlot: true, repeatHits: 2, cap: 10, fx: 'meteor_fire', desc: '30 DMG, 30 Blk, +12 Doom, Heal 12, +5 Coins + Sub-Slot — triggers TWICE!' },
+      { types: ['A', 'B', 'C', 'D'], name: 'Godstone', atk: 48, blk: 30, doom: 8, heal: 12, gold: 5, extraSlot: true, repeatHits: 2, cap: 10, fx: 'meteor_fire', desc: '48 DMG, 30 Blk, +8 Doom, Heal 12, +5 Coins + Sub-Slot — triggers TWICE!' },
     ],
   };
 
@@ -1318,6 +1318,19 @@ window.CombatEngine = (function () {
     if (modalScroll) modalScroll.scrollTop = 0;
 
     const availableTypes = ['A', 'B', 'C', 'D'].filter((t) => Boolean(state.runes[t]));
+    const MAX_RUNE_PLAYS_PER_COMBAT = 3;
+
+    function getRuneIdentity(t) {
+      const r = state.runes[t];
+      return r ? r.uid || r.id || t : t;
+    }
+
+    function getExtraSlotRuneBaseName(r) {
+      return String((r && r.name) || '')
+        .replace(/\++$/, '')
+        .trim();
+    }
+
     let sequence = state.lastSequence
       ? state.lastSequence.map((t) => (availableTypes.includes(t) ? t : availableTypes[0]))
       : [
@@ -1330,34 +1343,118 @@ window.CombatEngine = (function () {
 
     let selectedSlot = 0;
     let targetMode = 'main'; // 'main' | 'sub'
-    let chosenSubBeatIdx =
-      Number.isInteger(state.lastSubBeatIdx) && state.lastSubBeatIdx >= 0 && state.lastSubBeatIdx < 5
-        ? state.lastSubBeatIdx
-        : null;
-    let subSlotType = state.lastSubSlotType && availableTypes.includes(state.lastSubSlotType)
-      ? state.lastSubSlotType
-      : null;
+    let activeSubEditIdx = null;
+    let subAssignments = {};
+    if (state.lastSubAssignments && typeof state.lastSubAssignments === 'object') {
+      for (const [k, v] of Object.entries(state.lastSubAssignments)) {
+        const bIdx = Number(k);
+        if (Number.isInteger(bIdx) && bIdx >= 0 && bIdx < 5 && availableTypes.includes(v)) {
+          subAssignments[bIdx] = v;
+        }
+      }
+    } else if (
+      Number.isInteger(state.lastSubBeatIdx) &&
+      state.lastSubBeatIdx >= 0 &&
+      state.lastSubBeatIdx < 5 &&
+      state.lastSubSlotType &&
+      availableTypes.includes(state.lastSubSlotType)
+    ) {
+      subAssignments[state.lastSubBeatIdx] = state.lastSubSlotType;
+    }
+
     let running = false;
     let rafId = null;
     let stepTimer = null;
     let lastRaf = performance.now();
 
-    function hasExtraSlotInSeq() {
-      return sequence.some((t) => state.runes[t] && state.runes[t].extraSlot);
-    }
-
-    function getActiveSubSlotIdx() {
-      if (!hasExtraSlotInSeq()) return -1;
-      if (chosenSubBeatIdx !== null && chosenSubBeatIdx >= 0 && chosenSubBeatIdx < 5) {
-        return chosenSubBeatIdx;
+    function getUnlockedSubSlotCount() {
+      const distinctNames = new Set();
+      for (const t of sequence) {
+        const r = state.runes[t];
+        if (r && r.extraSlot) {
+          distinctNames.add(getExtraSlotRuneBaseName(r) || t);
+        }
       }
-      return -1;
+      return Math.min(5, distinctNames.size);
     }
 
-    function isSubPlaced() {
-      const idx = getActiveSubSlotIdx();
-      return Boolean(idx >= 0 && subSlotType && state.runes[subSlotType] && subSlotType !== sequence[idx]);
+    function countRuneInPlan(t) {
+      if (!t || !state.runes[t]) return 0;
+      const targetId = getRuneIdentity(t);
+      let count = 0;
+      for (const s of sequence) {
+        if (s && state.runes[s] && getRuneIdentity(s) === targetId) count += 1;
+      }
+      for (const subT of Object.values(subAssignments)) {
+        if (subT && state.runes[subT] && getRuneIdentity(subT) === targetId) count += 1;
+      }
+      return count;
     }
+
+    function canPlaceRuneInTarget(t, mode, idx) {
+      if (!t || !state.runes[t]) return false;
+      const targetId = getRuneIdentity(t);
+      const currentAtTarget = mode === 'sub' ? subAssignments[idx] : sequence[idx];
+      if (currentAtTarget && state.runes[currentAtTarget] && getRuneIdentity(currentAtTarget) === targetId) {
+        return true;
+      }
+      return countRuneInPlan(t) < MAX_RUNE_PLAYS_PER_COMBAT;
+    }
+
+    function sanitizePlan() {
+      // Enforce max 3 plays of any individual rune across main sequence first
+      const mainCounts = {};
+      for (let idx = 0; idx < sequence.length; idx++) {
+        let t = availableTypes.includes(sequence[idx]) ? sequence[idx] : availableTypes[0];
+        const id = getRuneIdentity(t);
+        if ((mainCounts[id] || 0) >= MAX_RUNE_PLAYS_PER_COMBAT) {
+          const fallback = availableTypes.find(
+            (cand) => (mainCounts[getRuneIdentity(cand)] || 0) < MAX_RUNE_PLAYS_PER_COMBAT
+          );
+          if (fallback) t = fallback;
+        }
+        sequence[idx] = t;
+        const finalId = getRuneIdentity(t);
+        mainCounts[finalId] = (mainCounts[finalId] || 0) + 1;
+      }
+
+      // Drop invalid / self-referencing / over-limit sub-slot assignments
+      const totalCounts = { ...mainCounts };
+      const validEntries = [];
+      for (const idx of Object.keys(subAssignments)
+        .map(Number)
+        .sort((a, b) => a - b)) {
+        const subT = subAssignments[idx];
+        if (!Number.isInteger(idx) || idx < 0 || idx >= 5) continue;
+        if (!subT || !state.runes[subT] || subT === sequence[idx]) continue;
+        const subId = getRuneIdentity(subT);
+        if ((totalCounts[subId] || 0) >= MAX_RUNE_PLAYS_PER_COMBAT) continue;
+        totalCounts[subId] = (totalCounts[subId] || 0) + 1;
+        validEntries.push([idx, subT]);
+      }
+
+      // Cap number of active sub-slots to distinct +SLOT runes in sequence
+      const maxSub = getUnlockedSubSlotCount();
+      subAssignments = {};
+      for (const [idx, subT] of validEntries.slice(0, maxSub)) {
+        subAssignments[idx] = subT;
+      }
+
+      if (maxSub === 0) {
+        targetMode = 'main';
+        activeSubEditIdx = null;
+      } else if (activeSubEditIdx !== null && (activeSubEditIdx < 0 || activeSubEditIdx >= 5)) {
+        targetMode = 'main';
+        activeSubEditIdx = null;
+      }
+
+      state.lastSubAssignments = { ...subAssignments };
+      const firstSub = Object.entries(subAssignments)[0];
+      state.lastSubBeatIdx = firstSub ? Number(firstSub[0]) : null;
+      state.lastSubSlotType = firstSub ? firstSub[1] : null;
+    }
+
+    sanitizePlan();
 
     function cleanupTimers() {
       if (rafId) cancelAnimationFrame(rafId);
@@ -1523,17 +1620,10 @@ window.CombatEngine = (function () {
         .join('');
 
       const pRow = document.getElementById('player-beat-row');
-      const hasExtra = hasExtraSlotInSeq();
-      const activeSubIdx = getActiveSubSlotIdx();
-      if (activeSubIdx >= 0 && subSlotType === sequence[activeSubIdx]) {
-        subSlotType = null;
-        state.lastSubSlotType = null;
-      }
-      const subPlaced = isSubPlaced();
-      const showSubChoices = hasExtra && (!subPlaced || targetMode === 'sub') && !running;
-      const subRune = activeSubIdx >= 0 && subSlotType ? state.runes[subSlotType] : null;
-      const subTypes = subRune ? getRuneTypes(subRune) : [];
-      const subSplitStyle = subTypes.length > 1 ? buildSplitBgStyle(subTypes.map((k) => GEM_SLOT_HEX[k])) : '';
+      sanitizePlan();
+      const unlockedSubCount = getUnlockedSubSlotCount();
+      const placedSubCount = Object.keys(subAssignments).length;
+      const showEmptySubChoices = unlockedSubCount > 0 && (placedSubCount < unlockedSubCount || targetMode === 'sub') && !running;
 
       pRow.innerHTML = sequence
         .map((type, idx) => {
@@ -1542,10 +1632,14 @@ window.CombatEngine = (function () {
           const gemCls = rTypes.length > 1 ? 'gem-multi' : `gem-${type}`;
           const splitStyle = rTypes.length > 1 ? buildSplitBgStyle(rTypes.map((k) => GEM_SLOT_HEX[k])) : '';
           const isSel = !running && targetMode === 'main' && selectedSlot === idx;
-          const isSubSel = !running && targetMode === 'sub' && activeSubIdx === idx;
-          const showThisSub = showSubChoices || (subPlaced && idx === activeSubIdx);
+          const isSubSel = !running && targetMode === 'sub' && activeSubEditIdx === idx;
+          const assignedSubType = subAssignments[idx] || null;
+          const subRune = assignedSubType ? state.runes[assignedSubType] : null;
+          const subTypes = subRune ? getRuneTypes(subRune) : [];
+          const subSplitStyle = subTypes.length > 1 ? buildSplitBgStyle(subTypes.map((k) => GEM_SLOT_HEX[k])) : '';
+          const showThisSub = Boolean(subRune) || showEmptySubChoices;
           const subHtml = showThisSub
-            ? idx === activeSubIdx && subRune && subPlaced
+            ? subRune
               ? `<div class="beat-subslot ${isSubSel ? 'sub-selected' : ''}" data-subslot="${idx}"${subSplitStyle} ${runeTipAttrs(subRune)}>
                    <span>+SLOT</span>
                    ${renderRuneGemImg(subRune)}${renderPlayerRuneSymbols(subRune, { hideExtraSlot: true })}
@@ -1567,7 +1661,10 @@ window.CombatEngine = (function () {
 
       const paletteMount = document.getElementById('palette-mount');
       if (!running) {
-        const hostTypeForSub = targetMode === 'sub' && activeSubIdx >= 0 ? sequence[activeSubIdx] : null;
+        const subTargetIdx = targetMode === 'sub' && activeSubEditIdx !== null ? activeSubEditIdx : null;
+        const hostTypeForSub = subTargetIdx !== null ? sequence[subTargetIdx] : null;
+        const activeIdx = subTargetIdx !== null ? subTargetIdx : selectedSlot;
+        const canClearSub = subTargetIdx !== null && Boolean(subAssignments[subTargetIdx]);
         paletteMount.innerHTML = `
           <div class="rune-palette">
             ${['A', 'B', 'C', 'D']
@@ -1577,14 +1674,27 @@ window.CombatEngine = (function () {
                 const gemCls = rTypes.length > 1 ? 'gem-multi' : `gem-${t}`;
                 const splitStyle = rTypes.length > 1 ? buildSplitBgStyle(rTypes.map((k) => GEM_SLOT_HEX[k])) : '';
                 const sameAsHost = hostTypeForSub === t;
+                const usedCount = rune ? countRuneInPlan(t) : 0;
+                const canFit = rune ? canPlaceRuneInTarget(t, targetMode, activeIdx) : false;
+                const overLimit = Boolean(rune && !sameAsHost && !canFit);
+                const disabled = !rune || sameAsHost || overLimit;
                 return `
-                  <button class="pixel-btn rune-pick-btn ${gemCls}" data-pick="${t}"${splitStyle} ${!rune || sameAsHost ? 'disabled' : ''} ${runeTipAttrs(rune)}>
+                  <button class="pixel-btn rune-pick-btn ${gemCls}" data-pick="${t}"${splitStyle} ${disabled ? 'disabled' : ''} ${runeTipAttrs(rune)}>
                     ${rune ? renderRuneGemImg(rune) : renderGemImg(t)}
-                    ${sameAsHost ? `<span style="color:var(--muted);font-size:11px">SAME SLOT</span>` : rune ? renderPlayerRuneSymbols(rune) : `<span style="color:var(--muted)">—</span>`}
+                    ${
+                      sameAsHost
+                        ? `<span style="color:var(--muted);font-size:11px">SAME SLOT</span>`
+                        : overLimit
+                        ? `<span style="color:#fca5a5;font-size:11px">${usedCount}/${MAX_RUNE_PLAYS_PER_COMBAT} MAX</span>`
+                        : rune
+                        ? `${renderPlayerRuneSymbols(rune)}<span style="color:#fde68a;font-size:10px;opacity:0.85">${usedCount}/${MAX_RUNE_PLAYS_PER_COMBAT}</span>`
+                        : `<span style="color:var(--muted)">—</span>`
+                    }
                   </button>
                 `;
               })
               .join('')}
+            ${canClearSub ? `<button class="pixel-btn" id="btn-clear-subslot" style="font-size:11px">CLEAR +SLOT</button>` : ''}
           </div>
         `;
       } else {
@@ -1621,26 +1731,46 @@ window.CombatEngine = (function () {
         pRow.querySelectorAll('[data-subslot]').forEach((el) => {
           el.onclick = (ev) => {
             ev.stopPropagation();
-            if (!hasExtraSlotInSeq()) return;
+            if (getUnlockedSubSlotCount() <= 0) return;
             const clickedIdx = Number(el.dataset.subslot);
-            if (targetMode === 'sub' && chosenSubBeatIdx === clickedIdx && isSubPlaced()) {
+            if (targetMode === 'sub' && activeSubEditIdx === clickedIdx && subAssignments[clickedIdx]) {
               targetMode = 'main';
+              activeSubEditIdx = null;
             } else {
-              chosenSubBeatIdx = clickedIdx;
-              state.lastSubBeatIdx = clickedIdx;
-              if (subSlotType === sequence[clickedIdx]) {
-                subSlotType = null;
-                state.lastSubSlotType = null;
+              if (
+                targetMode === 'sub' &&
+                activeSubEditIdx !== null &&
+                activeSubEditIdx !== clickedIdx &&
+                !subAssignments[clickedIdx] &&
+                Object.keys(subAssignments).length >= getUnlockedSubSlotCount()
+              ) {
+                delete subAssignments[activeSubEditIdx];
               }
+              activeSubEditIdx = clickedIdx;
               targetMode = 'sub';
+              sanitizePlan();
             }
             GameAudio.blip();
             syncUI(battleSnap);
           };
         });
+        const clearSubBtn = document.getElementById('btn-clear-subslot');
+        if (clearSubBtn) {
+          clearSubBtn.onclick = () => {
+            if (targetMode === 'sub' && activeSubEditIdx !== null && subAssignments[activeSubEditIdx]) {
+              delete subAssignments[activeSubEditIdx];
+              targetMode = 'main';
+              activeSubEditIdx = null;
+              sanitizePlan();
+              GameAudio.blip();
+              syncUI(battleSnap);
+            }
+          };
+        }
         pRow.querySelectorAll('[data-slot]').forEach((el) => {
           el.onclick = () => {
             targetMode = 'main';
+            activeSubEditIdx = null;
             selectedSlot = Number(el.dataset.slot);
             GameAudio.blip();
             syncUI(battleSnap);
@@ -1649,25 +1779,17 @@ window.CombatEngine = (function () {
         paletteMount.querySelectorAll('[data-pick]').forEach((el) => {
           el.onclick = () => {
             const pickedType = el.dataset.pick;
-            const curSubIdx = getActiveSubSlotIdx();
-            if (targetMode === 'sub' && curSubIdx >= 0) {
-              if (pickedType === sequence[curSubIdx]) return;
-              chosenSubBeatIdx = curSubIdx;
-              state.lastSubBeatIdx = curSubIdx;
-              subSlotType = pickedType;
-              state.lastSubSlotType = pickedType;
+            if (targetMode === 'sub' && activeSubEditIdx !== null && getUnlockedSubSlotCount() > 0) {
+              if (pickedType === sequence[activeSubEditIdx]) return;
+              if (!canPlaceRuneInTarget(pickedType, 'sub', activeSubEditIdx)) return;
+              subAssignments[activeSubEditIdx] = pickedType;
               targetMode = 'main';
+              activeSubEditIdx = null;
+              sanitizePlan();
             } else {
+              if (!canPlaceRuneInTarget(pickedType, 'main', selectedSlot)) return;
               sequence[selectedSlot] = pickedType;
-              if (!hasExtraSlotInSeq()) {
-                chosenSubBeatIdx = null;
-                state.lastSubBeatIdx = null;
-                subSlotType = null;
-                state.lastSubSlotType = null;
-              } else if (chosenSubBeatIdx === selectedSlot && subSlotType === pickedType) {
-                subSlotType = null;
-                state.lastSubSlotType = null;
-              }
+              sanitizePlan();
               selectedSlot = (selectedSlot + 1) % 5;
             }
             GameAudio.blip();
@@ -1681,6 +1803,7 @@ window.CombatEngine = (function () {
 
     function startBattle() {
       if (running) return;
+      sanitizePlan();
       const seqKey = sequence.join('');
       if (enemy.bannedOrders.includes(seqKey)) return;
 
@@ -1688,13 +1811,10 @@ window.CombatEngine = (function () {
       state.battlesFaced = (state.battlesFaced || 0) + 1;
       const battlesFaced = state.battlesFaced;
       state.lastSequence = [...sequence];
-      const activeSubIdx = getActiveSubSlotIdx();
-      const activeSubType =
-        activeSubIdx >= 0 && subSlotType && state.runes[subSlotType] && subSlotType !== sequence[activeSubIdx]
-          ? subSlotType
-          : null;
-      state.lastSubBeatIdx = activeSubType ? activeSubIdx : null;
-      state.lastSubSlotType = activeSubType;
+      state.lastSubAssignments = { ...subAssignments };
+      const firstSub = Object.entries(subAssignments)[0];
+      state.lastSubBeatIdx = firstSub ? Number(firstSub[0]) : null;
+      state.lastSubSlotType = firstSub ? firstSub[1] : null;
       GameAudio.blip();
 
       const snap = {
@@ -1840,9 +1960,15 @@ window.CombatEngine = (function () {
 
         // Emerald green boon cap applies ONLY to heal/gold/maxHp parts — non-green parts always fire!
         collectRuneContribution(rune, activeType, getRuneTypes(rune).includes('D') && !snap.transformedD);
-        if (i === activeSubIdx && activeSubType && state.runes[activeSubType]) {
-          const companion = state.runes[activeSubType];
-          collectRuneContribution(companion, activeSubType, getRuneTypes(companion).includes('D') && !snap.transformedD);
+        const activeSubType = subAssignments[i];
+        if (activeSubType && state.runes[activeSubType] && activeSubType !== sequence[i]) {
+          let resolvedSubType = activeSubType;
+          let companion = state.runes[resolvedSubType];
+          if (resolvedSubType === 'D' && snap.transformedD && state.runes[snap.transformedD]) {
+            resolvedSubType = snap.transformedD;
+            companion = state.runes[resolvedSubType];
+          }
+          collectRuneContribution(companion, resolvedSubType, getRuneTypes(companion).includes('D') && !snap.transformedD);
           snap.logs.push({ text: `Sub-Slot triggered [${companion.name}]!`, cls: 'good' });
         }
 
