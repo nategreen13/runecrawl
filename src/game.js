@@ -1278,16 +1278,6 @@
     }
   }
 
-  function getRemainingEnemies() {
-    return state.entities.filter((e) => e.kind === 'enemy' && !e.defeated);
-  }
-
-  function isFightSealedByResearcher(enemy) {
-    if (!enemy || enemy.kind !== 'enemy' || enemy.defeated) return false;
-    if (state.researcherVisited) return false;
-    return getRemainingEnemies().length <= 1;
-  }
-
   let faviconSynced = false;
   function syncBrandFavicon() {
     if (faviconSynced) return;
@@ -1864,19 +1854,6 @@
   }
 
   function startEnemyEncounter(entity, opts = {}) {
-    if (!opts.noSealCheck && isFightSealedByResearcher(entity)) {
-      openSimpleModal(
-        "RESEARCHER'S ARCANE SEAL",
-        `<div class="seal-box">
-           <strong>This final fight is sealed!</strong><br/>
-           Speak with the <strong>Rune Researcher</strong> on Floor ${state.floor} before clearing the last foe.
-         </div>
-         <button class="pixel-btn primary" id="ok-seal">GOT IT</button>`,
-        (b) => (b.querySelector('#ok-seal').onclick = closeModal)
-      );
-      return;
-    }
-
     stopActiveScene();
     syncHudSafeTop();
     modalOpen = true;
@@ -4091,8 +4068,8 @@
     if (nearest) {
       const actionLabel =
         nearest.kind === 'enemy'
-          ? isFightSealedByResearcher(nearest)
-            ? `Inspect Arcane Seal (${nearest.name})`
+          ? (nearest.stars === 4 || nearest.isElite) && !nearest.isBoss
+            ? `Fight ${'★'.repeat(nearest.stars || 4)}`
             : `Fight ${nearest.name}`
           : nearest.kind === 'campfire'
           ? 'Rest at Campfire'
@@ -4529,20 +4506,10 @@
         ctx.fillRect(Math.round(ent.x + 7), Math.round(ent.y - 10 - pop), 1, 2);
       }
 
-      // Arcane Seal around final unvisited-researcher enemy
-      if (ent.kind === 'enemy' && isFightSealedByResearcher(ent)) {
-        const rad = 11 + Math.sin(nowMs / 200) * 1.5;
-        ctx.strokeStyle = '#c084fc';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(ent.x, ent.y - 2, rad, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Researcher indicator (! if ready, or purple pulse if sealing final fight)
-      if (ent.kind === 'researcher' && (state.researchReady || (!state.researcherVisited && getRemainingEnemies().length <= 1))) {
+      // Researcher indicator (! when research evolution is ready)
+      if (ent.kind === 'researcher' && state.researchReady) {
         const bob = (Math.floor(nowMs / 250) % 2) * -1;
-        ctx.fillStyle = state.researchReady ? '#facc15' : '#c084fc';
+        ctx.fillStyle = '#facc15';
         ctx.fillRect(Math.round(ent.x - 1), Math.round(ent.y - 19 + bob), 2, 5);
         ctx.fillRect(Math.round(ent.x - 1), Math.round(ent.y - 13 + bob), 2, 2);
       }
@@ -4593,13 +4560,12 @@
       if (isEnemy || ent.id === hoverEntityId || ent.kind === 'shop' || ent.kind === 'quest' || ent.kind === 'researcher' || ent.kind === 'gold_drop' || (ent.kind === 'wanderer' && !ent.resolved)) {
         const starStr = isEnemy && ent.stars ? '★'.repeat(ent.stars) : '';
         const showFullName = ent.isBoss || !isEnemy || (ent.id === hoverEntityId && ent.stars !== 4 && !ent.isElite);
-        const sealed = isFightSealedByResearcher(ent);
         const arbiterCost = ent.kind === 'wanderer' && ent.costGold ? ` ${CombatEngine.renderCoinSpan(ent.costGold)}` : '';
         const label = ent.kind === 'gold_drop'
           ? `${CombatEngine.renderCoinSpan(ent.goldAmount, '+')}`
           : showFullName
-          ? `${ent.name}${arbiterCost}${starStr ? ` <span class="map-stars">${starStr}</span>` : ''}${sealed ? ' [SEALED]' : ''}`
-          : `<span class="map-stars">${starStr}</span>${sealed ? ' [SEALED]' : ''}`;
+          ? `${ent.name}${arbiterCost}${starStr ? ` <span class="map-stars">${starStr}</span>` : ''}`
+          : `<span class="map-stars">${starStr}</span>`;
         const cls = ent.isBoss ? 'boss' : ent.isElite ? 'elite' : ent.kind === 'shop' || ent.kind === 'gold_drop' ? 'shop' : ent.kind === 'quest' ? 'quest' : isEnemy ? 'enemy-stars' : 'hover';
         const left = Math.round(m.offsetLeft + ent.x * m.scaleX);
         const top = Math.round(m.offsetTop + (ent.y - 13) * m.scaleY);
