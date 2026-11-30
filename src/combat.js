@@ -303,11 +303,7 @@ window.CombatEngine = (function () {
 
   function createStartingCollection() {
     const equipped = createStarterRunes();
-    const weakRuby = makeRuneInstance({ type: 'A', rarityIdx: 0, name: 'Splinter', atk: 3, desc: 'Deal 3 DMG (backup)' });
-    const weakSapphire = makeRuneInstance({ type: 'B', rarityIdx: 0, name: 'Cracked', blk: 2, desc: 'Gain 2 Block (backup)' });
-    const weakOnyx = makeRuneInstance({ type: 'C', rarityIdx: 0, name: 'Ash', atk: 3, desc: 'Deal 3 DMG (backup)' });
-    const weakEmerald = makeRuneInstance({ type: 'D', rarityIdx: 0, name: 'Dewdrop', heal: 1, cap: 6, desc: 'Heal 1 HP (cap 6, backup)' });
-    const library = [equipped.A, weakRuby, equipped.B, weakSapphire, equipped.C, weakOnyx, equipped.D, weakEmerald];
+    const library = [equipped.A, equipped.B, equipped.C, equipped.D];
     return { equipped, library };
   }
 
