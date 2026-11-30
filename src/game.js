@@ -38,11 +38,108 @@
     { key: 'avatar_rogue', name: 'Shadow Rogue', color: '#2dd4bf', desc: 'Twilight-scarf dungeon stalker.' },
   ];
 
+  const ACC_STORE_KEY = 'runecrawl_accounts_v1';
+  const ACC_ACTIVE_KEY = 'runecrawl_active_user_v1';
+
+  function loadAccountsMap() {
+    try {
+      const raw = window.localStorage ? window.localStorage.getItem(ACC_STORE_KEY) : null;
+      return raw ? JSON.parse(raw) : {};
+    } catch (_e) {
+      return {};
+    }
+  }
+
+  function saveAccountsMap(map) {
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(ACC_STORE_KEY, JSON.stringify(map));
+      }
+    } catch (_e) {}
+  }
+
+  function getActiveUsername() {
+    try {
+      return (window.localStorage && window.localStorage.getItem(ACC_ACTIVE_KEY)) || '';
+    } catch (_e) {
+      return '';
+    }
+  }
+
+  function setActiveUsername(name) {
+    try {
+      if (!window.localStorage) return;
+      if (name) window.localStorage.setItem(ACC_ACTIVE_KEY, name);
+      else window.localStorage.removeItem(ACC_ACTIVE_KEY);
+    } catch (_e) {}
+  }
+
+  function hashPassword(username, pw) {
+    const src = `RC:${String(username).toLowerCase()}:${String(pw)}`;
+    let h1 = 2166136261;
+    let h2 = 33554467;
+    for (let i = 0; i < src.length; i++) {
+      h1 ^= src.charCodeAt(i);
+      h1 = Math.imul(h1, 16777619);
+      h2 = Math.imul(h2 ^ src.charCodeAt(i), 2246822519);
+    }
+    return `${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}`;
+  }
+
+  function getActiveAccount() {
+    const key = String(getActiveUsername() || '').toLowerCase();
+    if (!key) return null;
+    const all = loadAccountsMap();
+    return all[key] || null;
+  }
+
+  function saveAccount(acc) {
+    if (!acc || !acc.username) return;
+    const key = acc.username.toLowerCase();
+    const all = loadAccountsMap();
+    all[key] = acc;
+    saveAccountsMap(all);
+  }
+
+  function recordRunHistory(outcomeText) {
+    if (!state || state.runRecorded) return;
+    const acc = getActiveAccount();
+    if (!acc) return;
+    state.runRecorded = true;
+    const now = new Date();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const dateStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    const runeSummary = ['A', 'B', 'C', 'D'].map((t) => {
+      const r = state.runes && state.runes[t];
+      return r ? `${r.name} (${CombatEngine.getRarityCode(r.rarityIdx)})` : 'Loaned';
+    });
+    acc.runs = Array.isArray(acc.runs) ? acc.runs : [];
+    acc.runs.unshift({
+      date: dateStr,
+      outcome: outcomeText || 'Ended Run',
+      floor: state.floor || 1,
+      battles: state.battlesFaced || 0,
+      avatarKey: state.avatarKey || 'hero',
+      gold: state.gold || 0,
+      runes: runeSummary,
+    });
+    if (acc.runs.length > 25) acc.runs.length = 25;
+    saveAccount(acc);
+  }
+
   function initRun() {
     const startCol = CombatEngine.createStartingCollection();
     const prevSpeed = state && state.combatSpeed ? state.combatSpeed : 'medium';
     const prevHideTips = state ? Boolean(state.hideFightTooltips) : false;
-    const prevAvatar = state && state.avatarKey ? state.avatarKey : 'hero';
+    const prevSort = state && state.researchSortMode ? state.researchSortMode : 'rarity';
+    const acc = getActiveAccount();
+    const prevAvatar = acc && acc.skinLocked && acc.lockedAvatar
+      ? acc.lockedAvatar
+      : state && state.avatarKey
+      ? state.avatarKey
+      : acc && acc.lockedAvatar
+      ? acc.lockedAvatar
+      : 'hero';
     state = {
       floor: 1,
       hp: 44,
@@ -50,7 +147,9 @@
       gold: 20,
       combatSpeed: prevSpeed,
       hideFightTooltips: prevHideTips,
+      researchSortMode: prevSort,
       avatarKey: prevAvatar,
+      runRecorded: false,
       runes: startCol.equipped,
       library: startCol.library,
       superRelics: {},
@@ -1000,8 +1099,9 @@
     }
     const peekBtn = document.getElementById('btn-peek-map');
     if (peekBtn) {
-      peekBtn.classList.remove('hidden');
+      peekBtn.classList.toggle('hidden', Boolean(opts.hideMap));
       peekBtn.onclick = () => {
+        if (opts.hideMap) return;
         GameAudio.blip();
         setMapPeek(true);
       };
@@ -1167,8 +1267,9 @@
     moveTarget = null;
     const peekBtn = document.getElementById('btn-peek-map');
     if (peekBtn) {
-      peekBtn.classList.remove('hidden');
+      peekBtn.classList.toggle('hidden', Boolean(opts.hideMap));
       peekBtn.onclick = () => {
+        if (opts.hideMap) return;
         GameAudio.blip();
         setMapPeek(true);
       };
@@ -1210,6 +1311,7 @@
         } else if (res.outcome === 'loss') {
           state.hp = 0;
           state.gameOver = true;
+          recordRunHistory(`Defeated by ${entity.name}`);
           updateHud();
           openSimpleModal(
             'DEFEATED',
@@ -2656,7 +2758,8 @@
               mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
               b2.querySelector('#btn-secret-claim').onclick = closeModal;
               b2.querySelector('#btn-secret-done').onclick = closeModal;
-            }
+            },
+            { hideMap: true }
           );
         };
       });
@@ -2741,10 +2844,12 @@
               (b2) => {
                 mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
                 b2.querySelector('#btn-leave-insult').onclick = closeModal;
-              }
+              },
+              { hideMap: true }
             );
           };
-        }
+        },
+        { hideMap: true }
       );
       return;
     }
@@ -2766,18 +2871,31 @@
         (b) => {
           mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
           bindSecretButtons(b);
-        }
+        },
+        { hideMap: true }
       );
       return;
     }
 
-    // Case 3: Clean list of all unloaned runes inside Lab UI sorted by rarity (+20% repeat cost per floor)
+    // Case 3: Clean list of all unloaned runes inside Lab UI w/ Rarity / Type toggle (+20% repeat cost per floor)
     state.researcherVisited = true;
+    const sortMode = state.researchSortMode === 'type' ? 'type' : 'rarity';
+    const typeRank = { A: 0, B: 1, C: 2, D: 3 };
     const candidates = state.library
       .filter((r) => !r.loaned)
       .slice()
       .sort((a, b) => {
+        if (sortMode === 'type') {
+          const ta = typeRank[a.type] ?? 9;
+          const tb = typeRank[b.type] ?? 9;
+          if (ta !== tb) return ta - tb;
+          if ((a.rarityIdx || 0) !== (b.rarityIdx || 0)) return (a.rarityIdx || 0) - (b.rarityIdx || 0);
+          return (a.acquiredSeq || 0) - (b.acquiredSeq || 0);
+        }
         if ((a.rarityIdx || 0) !== (b.rarityIdx || 0)) return (a.rarityIdx || 0) - (b.rarityIdx || 0);
+        const ta = typeRank[a.type] ?? 9;
+        const tb = typeRank[b.type] ?? 9;
+        if (ta !== tb) return ta - tb;
         return (a.acquiredSeq || 0) - (b.acquiredSeq || 0);
       });
     let selectedUid = (candidates.find((r) => (r.rarityIdx || 0) < CombatEngine.MAX_STANDARD_RARITY) || {}).uid || null;
@@ -2787,6 +2905,12 @@
       `<div class="scientist-lab-shell">
          ${renderScientistHeader()}
          ${renderSecretSectionHtml()}
+         <div class="lab-toolbar">
+           <span style="font-size:12px;color:var(--muted)">Choose a stone to evolve (1 fight):</span>
+           <button class="pixel-btn small" id="btn-lab-sort">
+             ${sortMode === 'rarity' ? 'SORT: BY RARITY' : 'SORT: BY TYPE'}
+           </button>
+         </div>
          <div class="researcher-lab">
            <div class="researcher-list">
              ${candidates
@@ -2817,6 +2941,14 @@
       (b) => {
         mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
         bindSecretButtons(b);
+        const sortBtn = b.querySelector('#btn-lab-sort');
+        if (sortBtn) {
+          sortBtn.onclick = () => {
+            state.researchSortMode = state.researchSortMode === 'type' ? 'rarity' : 'type';
+            GameAudio.blip();
+            openResearcherModal();
+          };
+        }
         const submitBtn = b.querySelector('#btn-submit-research');
         const toggleBtns = b.querySelectorAll('[data-pick-uid]');
         toggleBtns.forEach((btn) => {
@@ -2847,7 +2979,8 @@
           GameAudio.blip();
           closeModal();
         };
-      }
+      },
+      { hideMap: true }
     );
   }
 
@@ -3598,6 +3731,8 @@
   });
 
   window.addEventListener('keydown', (ev) => {
+    const tag = ev.target && ev.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     GameAudio.unlock();
     keys[ev.code] = true;
     if (ev.code === 'Escape' && libraryOpen) {
@@ -3605,6 +3740,8 @@
       return;
     }
     if (ev.code === 'KeyM' && modalOpen && !libraryOpen) {
+      const peekBtn = document.getElementById('btn-peek-map');
+      if (!peekingMap && peekBtn && peekBtn.classList.contains('hidden')) return;
       setMapPeek(!peekingMap);
       return;
     }
@@ -3843,20 +3980,225 @@
     );
   }
 
+  function openAccountModal(fromSettings = false, errMsg = '') {
+    const acc = getActiveAccount();
+
+    if (!acc) {
+      openSimpleModal(
+        'ACCOUNT // SIGN IN OR REGISTER',
+        `<div class="account-shell">
+           <div class="tutorial-card">
+             <p style="margin:0;color:var(--muted);font-size:12px">Create a local account on this browser to lock your preferred hero avatar and track your run history.</p>
+             <div style="display:flex;flex-direction:column;gap:8px">
+               <label style="font-size:12px;font-weight:800">Username
+                 <input class="pixel-input" id="acc-username" type="text" maxlength="20" placeholder="Enter username..." autocomplete="username" />
+               </label>
+               <label style="font-size:12px;font-weight:800">Password
+                 <input class="pixel-input" id="acc-password" type="password" maxlength="40" placeholder="Enter password..." autocomplete="current-password" />
+               </label>
+             </div>
+             ${errMsg ? `<div class="banned-box">${errMsg}</div>` : ''}
+             <div style="display:flex;gap:10px;flex-wrap:wrap">
+               <button class="pixel-btn primary" id="btn-acc-register">CREATE ACCOUNT</button>
+               <button class="pixel-btn gold" id="btn-acc-login">LOG IN</button>
+             </div>
+           </div>
+           ${fromSettings ? `<div><button class="pixel-btn small" id="btn-acc-back">← SETTINGS</button></div>` : ''}
+         </div>`,
+        (b) => {
+          const uInput = b.querySelector('#acc-username');
+          const pInput = b.querySelector('#acc-password');
+          b.querySelector('#btn-acc-register').onclick = () => {
+            const rawU = (uInput.value || '').trim();
+            const pw = pInput.value || '';
+            if (rawU.length < 2) {
+              openAccountModal(fromSettings, 'Username must be at least 2 characters.');
+              return;
+            }
+            if (pw.length < 3) {
+              openAccountModal(fromSettings, 'Password must be at least 3 characters.');
+              return;
+            }
+            const all = loadAccountsMap();
+            const key = rawU.toLowerCase();
+            if (all[key]) {
+              openAccountModal(fromSettings, 'That username already exists — try LOG IN.');
+              return;
+            }
+            const newAcc = {
+              username: rawU,
+              passHash: hashPassword(key, pw),
+              lockedAvatar: (state && state.avatarKey) || 'hero',
+              skinLocked: true,
+              runs: [],
+            };
+            all[key] = newAcc;
+            saveAccountsMap(all);
+            setActiveUsername(key);
+            if (state) state.avatarKey = newAcc.lockedAvatar;
+            GameAudio.victory();
+            updateHud();
+            openAccountModal(fromSettings);
+          };
+          b.querySelector('#btn-acc-login').onclick = () => {
+            const rawU = (uInput.value || '').trim();
+            const pw = pInput.value || '';
+            const key = rawU.toLowerCase();
+            const all = loadAccountsMap();
+            const found = all[key];
+            if (!found || found.passHash !== hashPassword(key, pw)) {
+              GameAudio.hurt();
+              openAccountModal(fromSettings, 'Invalid username or password.');
+              return;
+            }
+            setActiveUsername(key);
+            if (state && found.skinLocked && found.lockedAvatar) {
+              state.avatarKey = found.lockedAvatar;
+            }
+            GameAudio.victory();
+            updateHud();
+            openAccountModal(fromSettings);
+          };
+          const backBtn = b.querySelector('#btn-acc-back');
+          if (backBtn) {
+            backBtn.onclick = () => {
+              GameAudio.blip();
+              openSettingsModal();
+            };
+          }
+        }
+      );
+      return;
+    }
+
+    const runs = Array.isArray(acc.runs) ? acc.runs : [];
+    const bestFloor = runs.reduce((m, r) => Math.max(m, r.floor || 1), 1);
+    const mostBattles = runs.reduce((m, r) => Math.max(m, r.battles || 0), 0);
+    const lockedKey = acc.lockedAvatar || (state && state.avatarKey) || 'hero';
+
+    openSimpleModal(
+      `ACCOUNT // ${acc.username.toUpperCase()}`,
+      `<div class="account-shell">
+         <div class="account-bar">
+           <div>
+             <strong style="font-size:15px;color:#fde68a">${acc.username}</strong>
+             <div style="font-size:11px;color:var(--muted)">Runs: ${runs.length} · Best Floor: ${runs.length ? bestFloor : '—'} · Max Battles: ${runs.length ? mostBattles : '—'}</div>
+           </div>
+           <button class="pixel-btn danger small" id="btn-acc-logout">LOG OUT</button>
+         </div>
+
+         <div class="tutorial-card">
+           <div class="lab-toolbar">
+             <strong>Preferred Avatar Skin Lock</strong>
+             <button class="pixel-btn small ${acc.skinLocked ? 'gold' : ''}" id="btn-acc-toggle-lock">
+               ${acc.skinLocked ? 'LOCK SKIN: ON' : 'LOCK SKIN: OFF'}
+             </button>
+           </div>
+           <div class="account-avatar-strip">
+             ${AVATARS.map((av) => {
+               const sel = av.key === lockedKey;
+               return `
+                 <button class="pixel-btn small ${sel ? 'gold' : ''}" data-acc-avatar="${av.key}" style="display:inline-flex;align-items:center;gap:6px">
+                   <img class="gem-icon" src="${PixelSprites.getDataUrl(av.key, 0)}" alt="${av.name}" />
+                   <span>${av.name}</span>
+                 </button>
+               `;
+             }).join('')}
+           </div>
+         </div>
+
+         <div class="tutorial-card">
+           <strong>Run History</strong>
+           ${
+             runs.length === 0
+               ? `<span style="font-size:12px;color:var(--muted)">No completed runs recorded yet. Finish or reset a run after battling to log history!</span>`
+               : `<div class="run-history-list">
+                    ${runs
+                      .map((run) => {
+                        const avSrc = PixelSprites.getDataUrl(run.avatarKey || 'hero', 0);
+                        return `
+                          <div class="run-history-row">
+                            <div style="display:flex;align-items:center;gap:8px">
+                              <img class="gem-icon lg" src="${avSrc}" alt="" />
+                              <div>
+                                <div><strong>Floor ${run.floor}</strong> · ${run.battles} Battles · <span style="color:#fca5a5">${run.outcome}</span></div>
+                                <div style="font-size:11px;color:var(--muted)">${(run.runes || []).join(' · ')}</div>
+                              </div>
+                            </div>
+                            <span style="font-size:11px;color:var(--muted);white-space:nowrap">${run.date || ''}</span>
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  </div>`
+           }
+         </div>
+         ${fromSettings ? `<div><button class="pixel-btn small" id="btn-acc-back">← SETTINGS</button></div>` : ''}
+       </div>`,
+      (b) => {
+        b.querySelector('#btn-acc-logout').onclick = () => {
+          setActiveUsername('');
+          GameAudio.blip();
+          updateHud();
+          openAccountModal(fromSettings);
+        };
+        b.querySelector('#btn-acc-toggle-lock').onclick = () => {
+          acc.skinLocked = !acc.skinLocked;
+          if (acc.skinLocked) {
+            acc.lockedAvatar = acc.lockedAvatar || (state && state.avatarKey) || 'hero';
+            if (state) state.avatarKey = acc.lockedAvatar;
+          }
+          saveAccount(acc);
+          GameAudio.blip();
+          updateHud();
+          openAccountModal(fromSettings);
+        };
+        b.querySelectorAll('[data-acc-avatar]').forEach((btn) => {
+          btn.onclick = () => {
+            acc.lockedAvatar = btn.dataset.accAvatar;
+            acc.skinLocked = true;
+            saveAccount(acc);
+            if (state) state.avatarKey = acc.lockedAvatar;
+            GameAudio.victory();
+            updateHud();
+            openAccountModal(fromSettings);
+          };
+        });
+        const backBtn = b.querySelector('#btn-acc-back');
+        if (backBtn) {
+          backBtn.onclick = () => {
+            GameAudio.blip();
+            openSettingsModal();
+          };
+        }
+      }
+    );
+  }
+
   function openAvatarModal(fromSettings = false) {
-    const activeKey = (state && state.avatarKey) || 'hero';
+    const acc = getActiveAccount();
+    const skinLocked = Boolean(acc && acc.skinLocked && acc.lockedAvatar);
+    const activeKey = skinLocked ? acc.lockedAvatar : (state && state.avatarKey) || 'hero';
     openSimpleModal(
       'CHOOSE YOUR AVATAR',
-      `<div class="choice-grid">
+      `${
+        skinLocked
+          ? `<div class="seal-box" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+               <span>Avatar skin is locked to account <strong>${acc.username}</strong>.</span>
+               <button class="pixel-btn small gold" id="btn-avatar-manage-acc">ACCOUNT SETTINGS</button>
+             </div>`
+          : ''
+      }
+       <div class="choice-grid">
          ${AVATARS.map((av) => {
            const sel = av.key === activeKey;
            return `
-             <button class="choice-card ${sel ? 'equipped' : ''}" data-pick-avatar="${av.key}" style="align-items:center;text-align:center;cursor:pointer">
+             <button class="choice-card ${sel ? 'equipped' : ''}" data-pick-avatar="${av.key}" ${skinLocked && !sel ? 'disabled' : ''} style="align-items:center;text-align:center;cursor:${skinLocked ? 'not-allowed' : 'pointer'}">
                <img class="item-icon" src="${PixelSprites.getDataUrl(av.key, 0)}" alt="${av.name}" />
                <strong style="color:${av.color};font-size:14px">${av.name}</strong>
                <span style="font-size:11px;color:var(--muted)">${av.desc}</span>
                <span class="pixel-btn small ${sel ? 'gold' : 'primary'}" style="pointer-events:none">
-                 ${sel ? 'ACTIVE' : 'SELECT'}
+                 ${sel ? (skinLocked ? 'LOCKED' : 'ACTIVE') : 'SELECT'}
                </span>
              </button>
            `;
@@ -3864,8 +4206,16 @@
        </div>
        ${fromSettings ? `<div style="display:flex;justify-content:flex-start"><button class="pixel-btn small" id="btn-avatar-back">← SETTINGS</button></div>` : ''}`,
       (b) => {
+        const manageBtn = b.querySelector('#btn-avatar-manage-acc');
+        if (manageBtn) {
+          manageBtn.onclick = () => {
+            GameAudio.blip();
+            openAccountModal(fromSettings);
+          };
+        }
         b.querySelectorAll('[data-pick-avatar]').forEach((btn) => {
           btn.onclick = () => {
+            if (skinLocked) return;
             state.avatarKey = btn.dataset.pickAvatar;
             GameAudio.victory();
             updateHud();
@@ -3890,10 +4240,15 @@
     const labelMap = { slow: 'Slow', medium: 'Medium', fast: 'Fast' };
     const tipsOn = !state.hideFightTooltips;
     const curAv = AVATARS.find((a) => a.key === (state.avatarKey || 'hero')) || AVATARS[0];
+    const acc = getActiveAccount();
 
     openSimpleModal(
       'SETTINGS // OPTIONS',
       `<div class="choice-grid">
+         <div class="choice-card">
+           <strong>Account (${acc ? acc.username : 'Guest'})</strong>
+           <button class="pixel-btn gold" id="settings-account">${acc ? 'PROFILE & HISTORY' : 'LOGIN / REGISTER'}</button>
+         </div>
          <div class="choice-card">
            <strong>How To Play</strong>
            <button class="pixel-btn gold" id="settings-tutorial">OPEN TUTORIAL</button>
@@ -3920,6 +4275,10 @@
          </div>
        </div>`,
       (b) => {
+        b.querySelector('#settings-account').onclick = () => {
+          GameAudio.blip();
+          openAccountModal(true);
+        };
         b.querySelector('#settings-tutorial').onclick = () => {
           GameAudio.blip();
           openTutorialModal(0);
@@ -3945,6 +4304,9 @@
           openSettingsModal();
         };
         b.querySelector('#settings-new-run').onclick = () => {
+          if ((state.battlesFaced || 0) > 0 || state.floor > 1) {
+            recordRunHistory('Ended Run');
+          }
           GameAudio.blip();
           closeModal();
           initRun();
