@@ -1872,8 +1872,23 @@ html, body {
 .account-avatar-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
+  max-height: 150px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 10px;
+}
+
+.avatar-grid .choice-card {
+  padding: 10px 8px;
+  gap: 5px;
+  margin-bottom: 2px;
 }
 
 .run-history-list {

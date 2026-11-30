@@ -36,6 +36,18 @@
     { key: 'avatar_void', name: 'Onyx Warlock', color: '#c084fc', desc: 'Horned twilight doom mystic.' },
     { key: 'avatar_paladin', name: 'Sun Paladin', color: '#facc15', desc: 'Gilded dawnplate champion.' },
     { key: 'avatar_rogue', name: 'Shadow Rogue', color: '#2dd4bf', desc: 'Twilight-scarf dungeon stalker.' },
+    { key: 'avatar_frost', name: 'Frostweaver', color: '#38bdf8', desc: 'Ice-crowned glacial sorcerer.' },
+    { key: 'avatar_amber', name: 'Solar Monk', color: '#fb923c', desc: 'Blazing headband fist adept.' },
+    { key: 'avatar_iron', name: 'Iron Sentinel', color: '#9ca3af', desc: 'Unbreakable plate juggernaut.' },
+    { key: 'avatar_reaper', name: 'Plague Doctor', color: '#4ade80', desc: 'Beak-masked alchemical shade.' },
+    { key: 'avatar_samurai', name: 'Crimson Ronin', color: '#ef4444', desc: 'Horned kabuto blade master.' },
+    { key: 'avatar_king', name: 'Rune Monarch', color: '#facc15', desc: 'Crowned sovereign of the vault.' },
+    { key: 'avatar_slime', name: 'Slime Squire', color: '#2dd4bf', desc: 'Tiny pot-helmed ooze knight.' },
+    { key: 'avatar_drake', name: 'Dragonkin', color: '#fb923c', desc: 'Horned ember-scaled wyrmling.' },
+    { key: 'avatar_angel', name: 'Dawn Seraph', color: '#f8fafc', desc: 'Winged celestial halo bearer.' },
+    { key: 'avatar_jester', name: 'Chaos Jester', color: '#c084fc', desc: 'Motley bells & twin-fate trickster.' },
+    { key: 'avatar_skeleton', name: 'Crypt Lich', color: '#2dd4bf', desc: 'Soulfire skull necromancer.' },
+    { key: 'avatar_cat', name: 'Shadow Lynx', color: '#facc15', desc: 'Swift-eared midnight prowler.' },
   ];
 
   const ACC_STORE_KEY = 'runecrawl_accounts_v1';
@@ -1021,7 +1033,31 @@
     return getRemainingEnemies().length <= 1;
   }
 
+  let faviconSynced = false;
+  function syncBrandFavicon() {
+    if (faviconSynced) return;
+    faviconSynced = true;
+    try {
+      const link = document.getElementById('favicon');
+      const frame = PixelSprites.getFrame('brand_rune', 0);
+      if (!link || !frame || typeof document.createElement !== 'function') return;
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const cctx = c.getContext && c.getContext('2d');
+      if (!cctx || typeof cctx.drawImage !== 'function' || typeof c.toDataURL !== 'function') return;
+      cctx.imageSmoothingEnabled = false;
+      cctx.drawImage(frame, 0, 0, 64, 64);
+      const png = c.toDataURL('image/png');
+      if (png) {
+        link.setAttribute('type', 'image/png');
+        link.setAttribute('href', png);
+      }
+    } catch (_e) {}
+  }
+
   function updateHud() {
+    syncBrandFavicon();
     const brandIconMount = document.getElementById('brand-icon-mount');
     if (brandIconMount && !brandIconMount.innerHTML) {
       brandIconMount.innerHTML = `<img class="brand-icon" src="${PixelSprites.getDataUrl('brand_rune', 0)}" alt="RuneCrawl" />`;
@@ -4391,7 +4427,7 @@
              </div>`
           : ''
       }
-       <div class="choice-grid">
+       <div class="avatar-grid">
          ${AVATARS.map((av) => {
            const sel = av.key === activeKey;
            return `
