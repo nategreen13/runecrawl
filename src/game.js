@@ -1,0 +1,4063 @@
+// Walkable Pixel Dungeon Room, Entities, Campfire Proximity, & Researcher Loop
+(function () {
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const TILE = 16;
+  const COLS = 30; // 480 / 16
+  const ROWS = 18; // 288 / 16
+
+  const INSULTS = [
+    '"YOU ABSOLUTE TURNIP OF A MAGE! DO YOU HAVE ANY IDEA HOW LONG I CALIBRATED THAT SIGIL?!"',
+    '"REJECTED?! MY DISSERTATION IS IN SHAMBLES! GO HIT THINGS WITH A STICK THEN, YOU OVERGROWN GOBLIN!"',
+    '"UNGRATEFUL KNUCKLE-DRAGGER! THAT RUNE WAS ART! PURE, RADIANT ART—WASTED ON A POTATO!"',
+    '"MAY YOUR BOOTS FILL WITH COLD GRAVEL AND YOUR SEQUENCE ALWAYS SOFT-LOCK, YOU ILLITERATE PINECONE!"',
+  ];
+
+  let state = null;
+  let keys = {};
+  let moveTarget = null;
+  let pendingInteractId = null;
+  let modalOpen = false;
+  let embers = [];
+  let floorTiles = [];
+  let lastTime = performance.now();
+  let hoverEntityId = null;
+  let lastLabelSig = '';
+  let peekingMap = false;
+  let libraryOpen = false;
+  let activeSceneStop = null;
+
+  const AVATARS = [
+    { key: 'hero', name: 'Azure Knight', color: '#38bdf8', desc: 'Classic sapphire rune vanguard.' },
+    { key: 'avatar_pyro', name: 'Crimson Mage', color: '#ef4444', desc: 'Scarlet robe flame conjurer.' },
+    { key: 'avatar_ranger', name: 'Emerald Ranger', color: '#4ade80', desc: 'Deepwood cloak marksman.' },
+    { key: 'avatar_void', name: 'Onyx Warlock', color: '#c084fc', desc: 'Horned twilight doom mystic.' },
+    { key: 'avatar_paladin', name: 'Sun Paladin', color: '#facc15', desc: 'Gilded dawnplate champion.' },
+    { key: 'avatar_rogue', name: 'Shadow Rogue', color: '#2dd4bf', desc: 'Twilight-scarf dungeon stalker.' },
+  ];
+
+  function initRun() {
+    const startCol = CombatEngine.createStartingCollection();
+    const prevSpeed = state && state.combatSpeed ? state.combatSpeed : 'medium';
+    const prevHideTips = state ? Boolean(state.hideFightTooltips) : false;
+    const prevAvatar = state && state.avatarKey ? state.avatarKey : 'hero';
+    state = {
+      floor: 1,
+      hp: 44,
+      maxHp: 44,
+      gold: 20,
+      combatSpeed: prevSpeed,
+      hideFightTooltips: prevHideTips,
+      avatarKey: prevAvatar,
+      runes: startCol.equipped,
+      library: startCol.library,
+      superRelics: {},
+      questStats: { eliteWins: 0, sameFirstLastWin: false },
+      loanedType: null,
+      loanedRune: null,
+      researchFightsDone: 0,
+      researchReady: false,
+      researcherVisited: false,
+      researchUsesThisFloor: 0,
+      shopRefreshCount: 0,
+      bonusFightGold: 0,
+      battlesFaced: 0,
+      exitCinematic: null,
+      shopStock: null,
+      lastSequence: ['A', 'B', 'A', 'C', 'D'],
+      player: { x: 44, y: 146, speed: 108, facing: 1, walkTimer: 0 },
+      entities: [],
+      bossDefeated: false,
+      restUsed: false,
+      gameOver: false,
+    };
+    hideCampfirePopup();
+    setupFloor(1);
+    updateHud();
+  }
+
+  function equipRuneToSlot(rune, slotType) {
+    if (!rune || rune.loaned) return;
+    state.runes[slotType] = rune;
+    for (const s of ['A', 'B', 'C', 'D']) {
+      if (s !== slotType && state.runes[s] && state.runes[s].uid === rune.uid) {
+        state.runes[s] = null;
+        autoEquipFallback(s);
+      }
+    }
+  }
+
+  function addRuneToLibrary(rune, autoEquip = true) {
+    if (!rune) return;
+    state.library.push(rune);
+    if (autoEquip) {
+      equipRuneToSlot(rune, rune.type);
+    }
+  }
+
+  function autoEquipFallback(type) {
+    const candidates = state.library
+      .filter((r) => CombatEngine.getRuneTypes(r).includes(type) && !r.loaned && !Object.entries(state.runes || {}).some(([k, eq]) => k !== type && eq && eq.uid === r.uid))
+      .sort((a, b) => b.rarityIdx - a.rarityIdx || (b.atk || b.blk || b.doom || b.heal || 0) - (a.atk || a.blk || a.doom || a.heal || 0));
+    state.runes[type] = candidates[0] || null;
+  }
+
+  function getBaseRuneName(name) {
+    return String(name || '').replace(/\++$/, '');
+  }
+
+  function getOwnedRuneNames() {
+    const lib = (state && state.library) || [];
+    return new Set(lib.map((r) => getBaseRuneName(r.name)));
+  }
+
+  function pickUnownedRune(preferredType, rarIdx, extraExclude = null, allowedTypes = ['A', 'B', 'C', 'D']) {
+    const blocked = new Set([...getOwnedRuneNames(), ...(extraExclude || [])]);
+    const typesOrder = [preferredType, ...allowedTypes.filter((t) => t !== preferredType)].filter((t) =>
+      allowedTypes.includes(t)
+    );
+    for (const t of typesOrder) {
+      const picked = CombatEngine.getRandomRuneAtRarity(t, rarIdx, blocked, true);
+      if (picked) return picked;
+    }
+    for (let step = 1; step <= 5; step++) {
+      if (rarIdx + step <= 5) {
+        for (const t of typesOrder) {
+          const picked = CombatEngine.getRandomRuneAtRarity(t, rarIdx + step, blocked, true);
+          if (picked) return picked;
+        }
+      }
+      if (rarIdx - step >= 1) {
+        for (const t of typesOrder) {
+          const picked = CombatEngine.getRandomRuneAtRarity(t, rarIdx - step, blocked, true);
+          if (picked) return picked;
+        }
+      }
+    }
+    return null;
+  }
+
+  function enchantRandomEquipped(hits) {
+    const active = ['A', 'B', 'C', 'D'].map((t) => state.runes[t]).filter((r) => r && (r.repeatHits || 1) < hits);
+    const fallback = ['A', 'B', 'C', 'D'].map((t) => state.runes[t]).filter(Boolean);
+    const pool = active.length > 0 ? active : fallback;
+    if (!pool.length) return null;
+    const chosen = pickRandom(pool);
+    chosen.repeatHits = Math.max(chosen.repeatHits || 1, hits);
+    return chosen;
+  }
+
+  function buildFloorTileMap() {
+    floorTiles = [];
+    for (let r = 0; r < ROWS; r++) {
+      const row = [];
+      for (let c = 0; c < COLS; c++) {
+        const hash = Math.abs(Math.sin(c * 12.9898 + r * 78.233 + state.floor * 37) * 43758.5453);
+        const variant = Math.floor((hash % 1) * 10);
+        row.push(variant);
+      }
+      floorTiles.push(row);
+    }
+  }
+
+  function buildShopStock(floorNum) {
+    const fb = Math.max(0, floorNum - 1);
+    const fBonus = Math.floor(fb * 2);
+    const targetRarity = Math.min(CombatEngine.MAX_STANDARD_RARITY, Math.max(1, Math.floor((floorNum + 1) / 2)));
+    const highRarity = Math.min(CombatEngine.MAX_STANDARD_RARITY, targetRarity + 1);
+
+    function pickTypeExcluding(ex) {
+      for (let i = 0; i < 8; i++) {
+        const t = rollWeightedType();
+        if (t !== ex) return t;
+      }
+      return pickRandom(['A', 'B', 'C', 'D'].filter((x) => x !== ex));
+    }
+
+    const gemType = rollWeightedType();
+    const rareGemType = pickTypeExcluding(gemType);
+    const polishType = pickTypeExcluding(gemType);
+    const shopUsedNames = new Set();
+    const gemRune = pickUnownedRune(gemType, targetRarity, shopUsedNames);
+    if (gemRune) shopUsedNames.add(gemRune.name);
+    const rareGemRune = pickUnownedRune(rareGemType, Math.max(3, highRarity), shopUsedNames);
+    if (rareGemRune) shopUsedNames.add(rareGemRune.name);
+    const legGemRune = pickUnownedRune(rollWeightedType(), 5, shopUsedNames);
+    if (legGemRune) shopUsedNames.add(legGemRune.name);
+    const polishMeta = CombatEngine.getGemMeta(polishType);
+
+    // Weighted pool: common wares frequent, ultra-powerful items, enchantments & Lucky Winner! much rarer
+    const catalog = [
+      { id: 'vial', weight: 22, name: 'Crimson Vial', color: '#86efac', sprite: 'item_vial', baseCost: 6, sub: 'Healing Potion', desc: 'Restores +12 HP immediately.' },
+      { id: 'bandage', weight: 18, name: 'Field Bandage', color: '#86efac', sprite: 'item_vial', baseCost: 4, sub: 'Quick Remedy', desc: 'Restores +8 HP immediately.' },
+      { id: 'ration', weight: 15, name: 'Tavern Ration', color: '#fde68a', sprite: 'item_bag', baseCost: 5, sub: 'Camp Supply', desc: 'Restores +7 HP & refunds +1 Coin.' },
+      { id: 'polish', weight: 20, name: `${polishMeta.gem} Polish`, color: polishMeta.color, sprite: 'item_polish', baseCost: 11, polishType, sub: 'Artisan Upgrade', desc: `Hones ALL stats on your active ${polishMeta.gem}!` },
+      { id: 'charm', weight: 14, name: "Haggler's Charm", color: '#5eead4', sprite: 'item_tonic', baseCost: 8, sub: 'Tiny Relic', desc: 'Gain +2 Max HP & Heal +4 HP.' },
+      { id: 'tonic', weight: 12, name: 'Vitality Tonic', color: '#bbf7d0', sprite: 'item_tonic', baseCost: 14 + fBonus, sub: 'Boon Elixir', desc: 'Permanently gain +4 Max HP & Heal +4 HP.' },
+      { id: 'twin_polish', weight: 8, name: 'Twin Whetstone', color: '#facc15', sprite: 'item_polish', baseCost: 17, sub: 'Master Upgrade', desc: 'Permanently hones ALL stats on TWO random equipped runes!' },
+      { id: 'crucible', weight: 7, name: 'Pocket Crucible', color: '#c084fc', sprite: 'item_beaker', baseCost: 9, sub: 'Lab Catalyst', desc: 'Finishes active Researcher study, or hones a rune!' },
+      { id: 'satchel', weight: 7, name: 'Gilded Satchel', color: '#fde047', sprite: 'item_bag', baseCost: 13, sub: 'Passive Income', desc: 'Earn +1 bonus Coin after every fight for the rest of the run!' },
+      { id: 'barter_seal', weight: 7, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 9, sub: 'Merchant Seal', desc: 'Resets Researcher repeat cost on this floor & Heal +6 HP.' },
+      { id: 'heart_gold', weight: 4, name: 'Elixir of Titans', color: '#4ade80', sprite: 'item_tonic', baseCost: 19 + fBonus, sub: 'Rare Draught', desc: 'Gain +7 Max HP & Full Heal!' },
+      { id: 'archmage', weight: 4, name: 'Ascension Draught', color: '#c084fc', sprite: 'item_beaker', baseCost: 21, sub: 'Rare Alchemy', desc: 'Upgrades a random equipped rune to the NEXT rarity tier!' },
+      { id: 'enchant_x2', weight: 2.5 + fb * 1.2, name: 'Twin Seal Scroll', color: '#facc15', sprite: 'item_scroll', baseCost: 22 + fBonus, sub: 'Rare Enchantment', desc: 'Enchants an equipped rune to trigger TWICE (x2) every beat!' },
+      { id: 'enchant_x3', weight: 1 + fb * 0.6, name: 'Tri-Echo Sigil', color: '#c084fc', sprite: 'item_lucky', baseCost: 34 + fBonus, sub: 'Mythic Enchantment', desc: 'Enchants an equipped rune to trigger THREE TIMES (x3) every beat!' },
+      { id: 'lucky_winner', weight: 2, name: 'Lucky Winner!', color: '#facc15', sprite: 'item_lucky', baseCost: 0, isFree: true, sub: 'Ultra-Rare Ticket', desc: 'Claim +25 Gold for FREE!!' },
+      { id: 'relic_frag', weight: 2, name: 'Super Rune Shard', color: '#2dd4bf', sprite: 'item_lucky', baseCost: 24, sub: 'Mythic Relic', desc: 'Awakens a random Super Rune passive relic (or hones your stones)!' },
+    ];
+    if (gemRune) {
+      const gemMeta = CombatEngine.getGemMeta(gemRune.type);
+      catalog.push({ id: 'gem', weight: 20, name: gemRune.name, color: gemMeta.color, rune: gemRune, baseCost: 8 + (gemRune.rarityIdx || targetRarity) * 4 });
+    }
+    if (rareGemRune) {
+      const rareGemMeta = CombatEngine.getGemMeta(rareGemRune.type);
+      catalog.push({ id: 'rare_gem', weight: 6 + fb * 2.5, name: rareGemRune.name, color: rareGemMeta.color, rune: rareGemRune, baseCost: 16 + fBonus });
+    }
+    if (legGemRune) {
+      const legGemMeta = CombatEngine.getGemMeta(legGemRune.type);
+      catalog.push({ id: 'legend_gem', weight: 2 + fb * 1.5, name: legGemRune.name, color: legGemMeta.color, rune: legGemRune, baseCost: 26 + fBonus });
+    }
+
+    const chosen = [];
+    const remaining = catalog.slice();
+    for (let slot = 0; slot < 4 && remaining.length > 0; slot++) {
+      const totalW = remaining.reduce((acc, it) => acc + it.weight, 0);
+      let roll = Math.random() * totalW;
+      let pickIdx = 0;
+      for (let i = 0; i < remaining.length; i++) {
+        roll -= remaining[i].weight;
+        if (roll <= 0) {
+          pickIdx = i;
+          break;
+        }
+      }
+      const raw = remaining.splice(pickIdx, 1)[0];
+      let discountPct = 0;
+      let cost = raw.baseCost;
+      if (!raw.isFree && cost >= 6 && Math.random() < 0.28) {
+        discountPct = Math.random() < 0.3 ? 50 : 25;
+        cost = Math.max(1, Math.round(cost * (1 - discountPct / 100)));
+      }
+      chosen.push({
+        ...raw,
+        uid: `shop_${slot}_${Math.random().toString(36).slice(2, 7)}`,
+        cost,
+        discountPct,
+        sold: false,
+      });
+    }
+
+    return { items: chosen };
+  }
+
+  function pickRandom(list) {
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  function setupFloor(floorNum) {
+    state.floor = floorNum;
+    state.bossDefeated = false;
+    state.restUsed = false;
+    state.researcherVisited = false;
+    state.researchUsesThisFloor = 0;
+    state.shopRefreshCount = 0;
+    state.exitCinematic = null;
+    state.shopStock = buildShopStock(floorNum);
+    state.player.x = 44;
+    state.player.y = 146;
+    moveTarget = null;
+    pendingInteractId = null;
+    buildFloorTileMap();
+
+    const scale = 1 + (floorNum - 1) * 0.45;
+    const hpMul = (n) => Math.round(n * scale);
+    const dmgMul = (n) => Math.round(n * (1 + (floorNum - 1) * 0.3));
+    const doomLow = floorNum === 1 ? 1 : dmgMul(2);
+
+    const slot1Pool = [
+      {
+        sprite: 'slime',
+        name: floorNum === 1 ? 'Iron Slime' : `Iron Slime Lv.${floorNum}`,
+        hp: hpMul(20),
+        startBlock: dmgMul(4),
+        trait: 'slimeSplit',
+        traitDesc: `Gelatinous Armor: Starts battle with +${dmgMul(4)} Block.`,
+        moves: [
+          { label: `Harden`, blk: dmgMul(4), desc: `Block ${dmgMul(4)}` },
+          { label: `Bash`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          floorNum === 1 ? { label: `Jiggle`, desc: `Blank turn (no action)` } : { label: `Ooze Mend`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
+          { label: `Curse Ooze`, atk: dmgMul(2), doomPlayer: doomLow, desc: `${dmgMul(2)} DMG & +${doomLow} Doom` },
+          { label: `Heavy Slam`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+        ],
+      },
+      {
+        sprite: 'mite',
+        name: floorNum === 1 ? 'Rust Mite' : `Rust Mite Lv.${floorNum}`,
+        hp: hpMul(19),
+        trait: 'rubyThorns',
+        traitDesc: 'Jagged Carapace: Deals 3 DMG back (hits Block first) whenever you play a Ruby.',
+        moves: [
+          { label: `Shell Curl`, blk: dmgMul(4), desc: `Block ${dmgMul(4)}` },
+          { label: `Pincer`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          floorNum === 1 ? { label: `Chitter`, desc: `Blank turn (no action)` } : { label: `Shed Husk`, blk: dmgMul(3), healEnemy: dmgMul(2), desc: `Block ${dmgMul(3)}, Heal ${dmgMul(2)}` },
+          { label: `Spore Spit`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
+          { label: `Acid Bite`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+        ],
+      },
+      {
+        sprite: 'rat',
+        name: floorNum === 1 ? 'Hollow Rat' : `Hollow Rat Lv.${floorNum}`,
+        hp: hpMul(19),
+        trait: 'secondTriggerBlock',
+        traitDesc: 'Tunnel Reflex: Gains +2 Block the 2nd time each stone triggers in battle.',
+        moves: [
+          { label: `Scurry`, atk: dmgMul(4), desc: `Deal ${dmgMul(4)} DMG` },
+          { label: `Burrow`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
+          floorNum === 1 ? { label: `Sniff`, desc: `Blank turn (no action)` } : { label: `Gnaw`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          { label: `Plague Nip`, atk: dmgMul(2), doomPlayer: doomLow, desc: `${dmgMul(2)} DMG & +${doomLow} Doom` },
+          { label: `Frenzy`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+        ],
+      },
+      {
+        sprite: 'bat',
+        name: floorNum === 1 ? 'Cave Bat' : `Dusk Bat Lv.${floorNum}`,
+        hp: hpMul(18),
+        trait: 'batSwoop',
+        traitDesc: 'Echo Wing: Gains +2 Block whenever it uses an attack beat!',
+        moves: [
+          { label: `Swoop`, atk: dmgMul(4), desc: `Deal ${dmgMul(4)} DMG` },
+          { label: `Wing Fold`, blk: dmgMul(4), desc: `Block ${dmgMul(4)}` },
+          floorNum === 1 ? { label: `Screech`, desc: `Blank turn (no action)` } : { label: `Leech`, atk: dmgMul(3), healEnemy: dmgMul(3), desc: `${dmgMul(3)} DMG & Heal ${dmgMul(3)}` },
+          { label: `Guano Hex`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
+          { label: `Dive Bite`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+        ],
+      },
+    ];
+
+    const slot2Pool = [
+      {
+        sprite: 'skeleton',
+        name: floorNum === 1 ? 'Bone Sentinel' : `Bone Knight Lv.${floorNum}`,
+        hp: hpMul(22),
+        trait: 'sapphireTax',
+        traitDesc: 'Shatter Shield: Gains +3 Block whenever you play a Sapphire.',
+        moves: [
+          { label: `Bone Wall`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
+          { label: `Rust Blade`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          floorNum === 1 ? { label: `Rattle`, desc: `Blank turn (no action)` } : { label: `Shield Bash`, atk: dmgMul(4), blk: dmgMul(4), desc: `${dmgMul(4)} DMG, +${dmgMul(4)} Blk` },
+          { label: `Marrow Drink`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
+          { label: `Skull Split`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+        ],
+      },
+      {
+        sprite: 'hound',
+        name: floorNum === 1 ? 'Grave Hound' : `Dread Hound Lv.${floorNum}`,
+        hp: hpMul(21),
+        trait: 'oddBeatFury',
+        traitDesc: 'Blood Scent: Deals +2 bonus DMG on its odd beats (1, 3, and 5).',
+        moves: [
+          { label: `Lunge`, atk: dmgMul(4), desc: `Deal ${dmgMul(4)} DMG` },
+          { label: `Brace`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
+          floorNum === 1 ? { label: `Growl`, desc: `Blank turn (no action)` } : { label: `Tear`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          { label: `Lick Wounds`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
+          { label: `Savage Jaw`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+        ],
+      },
+      {
+        sprite: 'golem',
+        name: floorNum === 1 ? 'Moss Golem' : `Stone Golem Lv.${floorNum}`,
+        hp: hpMul(23),
+        trait: 'emeraldDrain',
+        traitDesc: 'Sap Leech: Heals +3 HP whenever you play an Emerald.',
+        moves: [
+          { label: `Granite`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
+          { label: `Boulder`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          floorNum === 1 ? { label: `Creak`, desc: `Blank turn (no action)` } : { label: `Quake`, atk: dmgMul(4), blk: dmgMul(3), desc: `${dmgMul(4)} DMG, +${dmgMul(3)} Blk` },
+          { label: `Regrowth`, healEnemy: dmgMul(3), blk: dmgMul(3), desc: `Heal ${dmgMul(3)}, +${dmgMul(3)} Blk` },
+          { label: `Crush`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+        ],
+      },
+      {
+        sprite: 'treant',
+        name: floorNum === 1 ? 'Bramble Sprite' : `Thornbark Lv.${floorNum}`,
+        hp: hpMul(22),
+        trait: 'thornAura',
+        traitDesc: 'Briar Coat: Reflects 2 DMG back (hits Block first) whenever taking unblocked DMG!',
+        moves: [
+          { label: `Bark Skin`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
+          { label: `Thorn Whip`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          floorNum === 1 ? { label: `Rustle`, desc: `Blank turn (no action)` } : { label: `Deep Root`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
+          { label: `Spore Cloud`, atk: dmgMul(3), doomPlayer: doomLow, desc: `${dmgMul(3)} DMG & +${doomLow} Doom` },
+          { label: `Timber Smash`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+        ],
+      },
+    ];
+
+    const slot3Pool = [
+      {
+        sprite: 'goblin',
+        name: floorNum === 1 ? 'Goblin Bruiser' : `Goblin Raider Lv.${floorNum}`,
+        hp: hpMul(24),
+        trait: 'antiRepeat',
+        traitDesc: 'Anti-Spam: Gains +3 Block whenever you repeat the same gemstone back-to-back!',
+        moves: [
+          { label: `Guard`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
+          { label: `SMASH`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+          { label: `Shield Jab`, atk: dmgMul(4), blk: dmgMul(3), desc: `${dmgMul(4)} DMG, +${dmgMul(3)} Blk` },
+          { label: `Hex Spit`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
+          { label: `Bandage`, healEnemy: dmgMul(4), blk: dmgMul(2), desc: `Heal ${dmgMul(4)}, +${dmgMul(2)} Blk` },
+        ],
+      },
+      {
+        sprite: 'goblin',
+        name: floorNum === 1 ? 'Goblin Slinger' : `Goblin Stalker Lv.${floorNum}`,
+        hp: hpMul(22),
+        trait: 'cycleHaste',
+        traitDesc: 'Skirmisher: Attacks deal +2 bonus DMG from Cycle 2 onward.',
+        moves: [
+          { label: `Duck`, blk: dmgMul(4), desc: `Block ${dmgMul(4)}` },
+          { label: `Pebble Shot`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          { label: `Quick Shiv`, atk: dmgMul(4), blk: dmgMul(2), desc: `${dmgMul(4)} DMG, +${dmgMul(2)} Blk` },
+          { label: `Stink Vial`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
+          { label: `Volley`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+        ],
+      },
+      {
+        sprite: 'imp',
+        name: floorNum === 1 ? 'Cinder Imp' : `Hell Imp Lv.${floorNum}`,
+        hp: hpMul(21),
+        trait: 'beat3Spite',
+        traitDesc: 'Cinder Trap: Deals 2 extra fire DMG directly at Beat 3 every cycle.',
+        moves: [
+          { label: `Spark Ward`, blk: dmgMul(4), desc: `Block ${dmgMul(4)}` },
+          { label: `Flame Claw`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          { label: `Cackle`, healEnemy: dmgMul(3), blk: dmgMul(3), desc: `Heal ${dmgMul(3)}, +${dmgMul(3)} Blk` },
+          { label: `Ashen Curse`, atk: dmgMul(3), doomPlayer: doomLow, desc: `${dmgMul(3)} DMG & +${doomLow} Doom` },
+          { label: `Pyre Dive`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+        ],
+      },
+      {
+        sprite: 'mimic',
+        name: floorNum === 1 ? 'Mimic Chest' : `Gilded Mimic Lv.${floorNum}`,
+        hp: hpMul(23),
+        trait: 'greedyTax',
+        traitDesc: 'Goldsnap: Steals +2 of your Block whenever you play an Emerald!',
+        moves: [
+          { label: `Lid Slam`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
+          { label: `Snap Bite`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+          { label: `Tongue Lash`, atk: dmgMul(4), blk: dmgMul(3), desc: `${dmgMul(4)} DMG, +${dmgMul(3)} Blk` },
+          { label: `Swallow Gold`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
+          { label: `Chomp`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+        ],
+      },
+    ];
+
+    const slot4Pool = [
+      {
+        sprite: 'cultist',
+        name: floorNum === 1 ? 'Void Acolyte' : `Abyss Cultist Lv.${floorNum}`,
+        hp: hpMul(23),
+        trait: 'onyxFeed',
+        traitDesc: 'Dark Echo: Inflicts +1 Doom on you whenever you play an Onyx.',
+        moves: [
+          { label: `Shadow Veil`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
+          { label: `Dark Bolt`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          { label: `Dark Mend`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
+          { label: `Ruin Chant`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
+          { label: `Soul Lash`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+        ],
+      },
+      {
+        sprite: 'cultist',
+        name: floorNum === 1 ? 'Plague Cantor' : `Blight Cantor Lv.${floorNum}`,
+        hp: hpMul(24),
+        trait: 'doomArmor',
+        traitDesc: 'Pact Ward: Gains +3 Block each beat while you suffer from Doom.',
+        moves: [
+          { label: `Ash Hymnal`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
+          { label: `Plague Bell`, atk: dmgMul(3), doomPlayer: doomLow, desc: `${dmgMul(3)} DMG & +${doomLow} Doom` },
+          { label: `Cenotaph`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          { label: `Dark Balm`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
+          { label: `Bell Toll`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+        ],
+      },
+      {
+        sprite: 'mage',
+        name: floorNum === 1 ? 'Blood Scribe' : `Crimson Scribe Lv.${floorNum}`,
+        hp: hpMul(23),
+        trait: 'leechStrike',
+        traitDesc: 'Blood Ink: Heals +2 HP whenever its attack deals unblocked damage.',
+        moves: [
+          { label: `Parchment Ward`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
+          { label: `Sanguine Quill`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          { label: `Crimson Ink`, healEnemy: dmgMul(3), blk: dmgMul(3), desc: `Heal ${dmgMul(3)}, +${dmgMul(3)} Blk` },
+          { label: `Seal of Debt`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
+          { label: `Rupture`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+        ],
+      },
+      {
+        sprite: 'wraith',
+        name: floorNum === 1 ? 'Shadow Wraith' : `Specter Wraith Lv.${floorNum}`,
+        hp: hpMul(23),
+        trait: 'doomResist',
+        traitDesc: 'Spectral Shroud: Halves all incoming Doom applied per trigger (min 1).',
+        moves: [
+          { label: `Mist Fade`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
+          { label: `Chill Touch`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          { label: `Wail`, atk: dmgMul(3), doomPlayer: doomLow, desc: `${dmgMul(3)} DMG & +${doomLow} Doom` },
+          { label: `SpiritMend`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
+          { label: `Phase Strike`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+        ],
+      },
+    ];
+
+    const slotHardPool = [
+      {
+        sprite: 'elite',
+        name: floorNum === 1 ? 'Fury Berserker' : `Infernal Brute F${floorNum}`,
+        hp: hpMul(31),
+        trait: 'antiRepeatRage',
+        traitDesc: 'EXTRA HARD // Berserker Rage: +3 Block on repeated gems & +2 ATK per cycle!',
+        moves: [
+          { label: `Iron Guard`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
+          { label: `REND`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Dread Roar`, atk: dmgMul(4), doomPlayer: doomLow, desc: `${dmgMul(4)} DMG & +${doomLow} Doom` },
+          { label: `Fury Mend`, healEnemy: dmgMul(4), blk: dmgMul(3), desc: `Heal ${dmgMul(4)}, +${dmgMul(3)} Blk` },
+          { label: `Brutalize`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+        ],
+      },
+      {
+        sprite: 'juggernaut',
+        name: floorNum === 1 ? 'Ironclad Juggernaut' : `Steel Colossus F${floorNum}`,
+        hp: hpMul(30),
+        startBlock: dmgMul(8),
+        trait: 'bastionThorns',
+        traitDesc: `EXTRA HARD // Bastion Plate: Starts with +${dmgMul(8)} Block & reflects 2 DMG when struck with Block!`,
+        moves: [
+          { label: `Tower Shield`, blk: dmgMul(7), desc: `Block ${dmgMul(7)}` },
+          { label: `Shield Slam`, atk: dmgMul(7), blk: dmgMul(3), desc: `${dmgMul(7)} DMG, +${dmgMul(3)} Blk` },
+          { label: `Repair Weld`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
+          { label: `Crushing Iron`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Rampart`, blk: dmgMul(6), atk: dmgMul(4), desc: `${dmgMul(4)} DMG, +${dmgMul(6)} Blk` },
+        ],
+      },
+      {
+        sprite: 'executioner',
+        name: floorNum === 1 ? 'Blight Executioner' : `Dread Headsman F${floorNum}`,
+        hp: hpMul(29),
+        trait: 'doomReaper',
+        traitDesc: 'EXTRA HARD // Doom Reaper: Attacks deal +1 bonus DMG for every Doom stack on you!',
+        moves: [
+          { label: `Hooded Parries`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
+          { label: `Mark of Axe`, atk: dmgMul(4), doomPlayer: doomLow, desc: `${dmgMul(4)} DMG & +${doomLow} Doom` },
+          { label: `Cleaver`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Draft of Ash`, healEnemy: dmgMul(5), desc: `Heal ${dmgMul(5)} HP` },
+          { label: `Behead`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+        ],
+      },
+      {
+        sprite: 'sentinel',
+        name: floorNum === 1 ? 'Storm Sentinel' : `Arcane Sentinel F${floorNum}`,
+        hp: hpMul(30),
+        trait: 'thunderPulse',
+        traitDesc: 'EXTRA HARD // Storm Core: Deals 3 lightning DMG directly at Beats 2 & 4 every cycle!',
+        moves: [
+          { label: `Aegis Coil`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
+          { label: `Arc Bolt`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+          { label: `Static Charge`, atk: dmgMul(4), doomPlayer: doomLow, desc: `${dmgMul(4)} DMG & +${doomLow} Doom` },
+          { label: `Core Recharge`, healEnemy: dmgMul(5), desc: `Heal ${dmgMul(5)} HP` },
+          { label: `Thunderclap`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+        ],
+      },
+    ];
+
+    const bossPool = [
+      {
+        sprite: 'boss',
+        name: floorNum === 1 ? 'Dungeon Warden' : `Abyss Warden F${floorNum}`,
+        hp: hpMul(38),
+        trait: 'thornsA',
+        traitDesc: 'Spiked Plate: Deals 2 DMG back every time you trigger a Ruby Strike!',
+        moves: [
+          { label: `Bastion`, blk: dmgMul(7), desc: `Block ${dmgMul(7)}` },
+          { label: `Halberd`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+          { label: `Soul Mark`, atk: dmgMul(3), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(3)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
+          { label: `CLEAVE`, atk: dmgMul(9), desc: `Deal ${dmgMul(9)} DMG` },
+          { label: `Dark Mend`, atk: dmgMul(4), healEnemy: dmgMul(5), desc: `${dmgMul(4)} DMG & Heal ${dmgMul(5)}` },
+        ],
+      },
+      {
+        sprite: 'boss_lich',
+        name: floorNum === 1 ? 'Chrono Lich' : `Chrono Archlich F${floorNum}`,
+        hp: hpMul(36),
+        trait: 'mirrorBeat5',
+        traitDesc: 'Time Echo: On Beat 5, echoes its Beat 1 action at 50% power!',
+        moves: [
+          { label: `Hourglass`, atk: dmgMul(5), blk: dmgMul(4), desc: `${dmgMul(5)} DMG, +${dmgMul(4)} Blk` },
+          { label: `Temporal Ward`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Time Rot`, doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `+${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
+          { label: `Rewind`, healEnemy: dmgMul(6), desc: `Heal ${dmgMul(6)} HP` },
+          { label: `Starburst`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+        ],
+      },
+      {
+        sprite: 'boss_colossus',
+        name: floorNum === 1 ? 'Obsidian Colossus' : `Monolith Titan F${floorNum}`,
+        hp: hpMul(35),
+        startBlock: dmgMul(12),
+        trait: 'startBastion',
+        traitDesc: `Living Fortress: Starts with +${dmgMul(12)} Block & gains +2 Block whenever it takes unblocked damage.`,
+        moves: [
+          { label: `Slab Guard`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Stone Fist`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+          { label: `Core Mend`, healEnemy: dmgMul(5), blk: dmgMul(3), desc: `Heal ${dmgMul(5)}, +${dmgMul(3)} Blk` },
+          { label: `Earthquake`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Crag Curse`, atk: dmgMul(4), doomPlayer: floorNum === 1 ? 1 : dmgMul(2), desc: `${dmgMul(4)} DMG & +${floorNum === 1 ? 1 : dmgMul(2)} Doom` },
+        ],
+      },
+      {
+        sprite: 'boss_vampire',
+        name: floorNum === 1 ? 'Crimson Sovereign' : `Blood Monarch F${floorNum}`,
+        hp: hpMul(37),
+        trait: 'bloodTribute',
+        traitDesc: 'Sanguine Tithe: Heals +3 HP on every unblocked hit & gains +1 ATK each cycle.',
+        moves: [
+          { label: `Cloak`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
+          { label: `Blood Fang`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+          { label: `Nightmare`, atk: dmgMul(4), doomPlayer: floorNum === 1 ? 2 : dmgMul(2), desc: `${dmgMul(4)} DMG & +${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
+          { label: `Feast`, atk: dmgMul(5), healEnemy: dmgMul(4), desc: `${dmgMul(5)} DMG & Heal ${dmgMul(4)}` },
+          { label: `Crimson Dive`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+        ],
+      },
+      {
+        sprite: 'boss_hydra',
+        name: floorNum === 1 ? 'Abyssal Hydra' : `Elder Hydra F${floorNum}`,
+        hp: hpMul(40),
+        trait: 'hydraRegen',
+        traitDesc: 'Hydra Scales: Heals +3 HP at start of Cycle 2+ & snaps for 2 DMG on Beat 1/5 Ruby hits.',
+        moves: [
+          { label: `Twin Bite`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+          { label: `Scale Wall`, blk: dmgMul(7), desc: `Block ${dmgMul(7)}` },
+          { label: `Venom Spit`, atk: dmgMul(3), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(3)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
+          { label: `Head Sprout`, healEnemy: dmgMul(6), desc: `Heal ${dmgMul(6)} HP` },
+          { label: `Hydra Thrash`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+        ],
+      },
+      {
+        sprite: 'boss_astral',
+        name: floorNum === 1 ? 'Astral Architect' : `Star Sovereign F${floorNum}`,
+        hp: hpMul(38),
+        trait: 'prismShift',
+        traitDesc: 'Astral Matrix: Gains +3 Block & +1 ATK on every odd beat (1, 3, and 5)!',
+        moves: [
+          { label: `Starlight Prism`, atk: dmgMul(6), blk: dmgMul(4), desc: `${dmgMul(6)} DMG, +${dmgMul(4)} Blk` },
+          { label: `Nebula Ward`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Cosmic Curse`, atk: dmgMul(4), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(4)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
+          { label: `Eclipse Mend`, healEnemy: dmgMul(6), desc: `Heal ${dmgMul(6)} HP` },
+          { label: `Supernova`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+        ],
+      },
+    ];
+
+    const e1 = pickRandom(slot1Pool);
+    const e2 = pickRandom(slot2Pool);
+    const e3 = pickRandom(slot3Pool);
+    const e4 = pickRandom(slot4Pool);
+    const eHard = pickRandom(slotHardPool);
+    const boss = pickRandom(bossPool);
+
+    state.entities = [
+      // Market Quarter (Top-Left)
+      {
+        id: 'researcher',
+        kind: 'researcher',
+        name: 'Rune Researcher',
+        x: 56,
+        y: 66,
+        radius: 13,
+      },
+      {
+        id: 'shop',
+        kind: 'shop',
+        name: 'Gem Merchant',
+        x: 132,
+        y: 74,
+        radius: 13,
+      },
+      // Quest & Shrine Sanctum (Bottom-Left)
+      {
+        id: 'campfire',
+        kind: 'campfire',
+        name: 'Campfire',
+        x: 56,
+        y: 214,
+        radius: 14,
+      },
+      {
+        id: 'wanderer_1',
+        kind: 'wanderer',
+        sprite: 'wanderer',
+        name: 'Hooded Arbiter',
+        costGold: 5,
+        x: 108,
+        y: 186,
+        radius: 13,
+        resolved: false,
+      },
+      {
+        id: 'wanderer_2',
+        kind: 'wanderer',
+        sprite: 'wanderer_alt',
+        name: 'Hooded Arbiter',
+        costGold: 7,
+        x: 108,
+        y: 242,
+        radius: 13,
+        resolved: false,
+      },
+      ...(floorNum >= 3
+        ? [
+            {
+              id: 'quest_shrine',
+              kind: 'quest',
+              name: 'Quest Shrine',
+              x: 156,
+              y: 214,
+              radius: 13,
+            },
+          ]
+        : []),
+      // Fight Arena (Center)
+      {
+        id: 'enemy_1',
+        kind: 'enemy',
+        stars: 1,
+        x: 226,
+        y: 72,
+        maxHp: e1.hp,
+        rewardGold: 4,
+        bannedOrders: [],
+        defeated: false,
+        ...e1,
+      },
+      {
+        id: 'enemy_2',
+        kind: 'enemy',
+        stars: 2,
+        x: 226,
+        y: 148,
+        maxHp: e2.hp,
+        rewardGold: 4,
+        bannedOrders: [],
+        defeated: false,
+        ...e2,
+      },
+      {
+        id: 'enemy_3',
+        kind: 'enemy',
+        stars: 2,
+        x: 226,
+        y: 224,
+        maxHp: e3.hp,
+        rewardGold: 4,
+        bannedOrders: [],
+        defeated: false,
+        ...e3,
+      },
+      {
+        id: 'enemy_4',
+        kind: 'enemy',
+        stars: 3,
+        x: 306,
+        y: 92,
+        maxHp: e4.hp,
+        rewardGold: 4,
+        bannedOrders: [],
+        defeated: false,
+        ...e4,
+      },
+      {
+        id: 'enemy_hard',
+        kind: 'enemy',
+        stars: 4,
+        isElite: true,
+        x: 306,
+        y: 204,
+        maxHp: eHard.hp,
+        rewardGold: 9,
+        bannedOrders: [],
+        defeated: false,
+        ...eHard,
+      },
+      // Boss Lair (Far East)
+      {
+        id: 'boss',
+        kind: 'enemy',
+        stars: 5,
+        isBoss: true,
+        x: 400,
+        y: 148,
+        maxHp: boss.hp,
+        rewardGold: 18,
+        bannedOrders: [],
+        defeated: false,
+        ...boss,
+      },
+      {
+        id: 'exit_gate',
+        kind: 'gate',
+        name: 'Floor Stairs',
+        x: 448,
+        y: 148,
+        radius: 14,
+      },
+    ];
+  }
+
+  function getRemainingEnemies() {
+    return state.entities.filter((e) => e.kind === 'enemy' && !e.defeated);
+  }
+
+  function isFightSealedByResearcher(enemy) {
+    if (!enemy || enemy.kind !== 'enemy' || enemy.defeated) return false;
+    if (state.researcherVisited) return false;
+    return getRemainingEnemies().length <= 1;
+  }
+
+  function updateHud() {
+    const brandIconMount = document.getElementById('brand-icon-mount');
+    if (brandIconMount && !brandIconMount.innerHTML) {
+      brandIconMount.innerHTML = `<img class="brand-icon" src="${PixelSprites.getDataUrl('brand_rune', 0)}" alt="RuneCrawl" />`;
+    }
+    document.getElementById('hud-floor').textContent = `FLOOR ${state.floor}`;
+    const hpIconMount = document.getElementById('hud-hp-icon');
+    if (hpIconMount) {
+      hpIconMount.innerHTML = `<img class="action-icon" src="${PixelSprites.getDataUrl('act_heal', 0)}" alt="HP" />`;
+    }
+    document.getElementById('hud-hp').textContent = `${state.hp}/${state.maxHp}`;
+    const coinMount = document.getElementById('hud-coin-icon');
+    if (coinMount) coinMount.innerHTML = CombatEngine.renderCoinImg();
+    document.getElementById('hud-gold').textContent = `${state.gold}`;
+    const avatarBtn = document.getElementById('btn-avatar');
+    if (avatarBtn) {
+      const avKey = state.avatarKey || 'hero';
+      avatarBtn.innerHTML = `<img class="gem-icon" src="${PixelSprites.getDataUrl(avKey, 0)}" alt="Avatar" />`;
+    }
+
+    const runesEl = document.getElementById('hud-runes');
+    runesEl.innerHTML = ['A', 'B', 'C', 'D']
+      .map((t) => {
+        const r = state.runes[t];
+        const meta = CombatEngine.getGemMeta(t);
+        const tipAttrs = r
+          ? CombatEngine.runeTipAttrs(r)
+          : `data-tip-title="${meta.gem} (Loaned)" data-tip-sub="Research in Progress" data-tip-desc="Win 1 fight so the Rune Researcher finishes studying this slot." data-tip-color="${meta.color}"`;
+        const code = r ? CombatEngine.getRarityCode(r.rarityIdx) : '';
+        return `
+          <div class="rune-chip ${!r ? 'loaned' : ''}" data-open-lib="${t}" ${tipAttrs}>
+            ${r ? CombatEngine.renderRuneGemImg(r) : CombatEngine.renderGemImg(t)}
+            <span style="color:${meta.color}">${r ? r.name : 'Loaned'}</span>
+            ${code ? `<span class="rarity-code">${code}</span>` : ''}
+          </div>
+        `;
+      })
+      .join('');
+
+    runesEl.querySelectorAll('[data-open-lib]').forEach((el) => {
+      el.onclick = () => {
+        if (state && state.exitCinematic) return;
+        GameAudio.blip();
+        openLibraryModal(el.dataset.openLib);
+      };
+    });
+  }
+
+  function closeLibraryModal() {
+    libraryOpen = false;
+    hideTooltip();
+    const libBack = document.getElementById('library-backdrop');
+    if (libBack) libBack.classList.add('hidden');
+    updateHud();
+    if (typeof CombatEngine.refreshActiveBattleUI === 'function') {
+      CombatEngine.refreshActiveBattleUI();
+    }
+  }
+
+  function openLibraryModal(focusType = null) {
+    libraryOpen = true;
+    const locked = typeof CombatEngine.isBattleRunning === 'function' && CombatEngine.isBattleRunning();
+    const types = focusType ? [focusType, ...['A', 'B', 'C', 'D'].filter((x) => x !== focusType)] : ['A', 'B', 'C', 'D'];
+    const backdrop = document.getElementById('library-backdrop');
+    const bodyEl = document.getElementById('library-body');
+    const closeBtn = document.getElementById('library-close');
+    if (closeBtn) closeBtn.onclick = closeLibraryModal;
+
+    bodyEl.innerHTML = `<div class="lib-collection">
+         ${types
+           .map((t) => {
+             const meta = CombatEngine.getGemMeta(t);
+             const equippedUid = state.runes[t] ? state.runes[t].uid : null;
+             // Sort: weakest -> rarest left-to-right, pickup order within same rarity, equipped pulled all the way to the right
+             const owned = state.library
+               .filter((r) => CombatEngine.getRuneTypes(r).includes(t))
+               .slice()
+               .sort((a, b) => {
+                 const aEq = a.uid === equippedUid ? 1 : 0;
+                 const bEq = b.uid === equippedUid ? 1 : 0;
+                 if (aEq !== bEq) return aEq - bEq;
+                 if ((a.rarityIdx || 0) !== (b.rarityIdx || 0)) return (a.rarityIdx || 0) - (b.rarityIdx || 0);
+                 return (a.acquiredSeq || 0) - (b.acquiredSeq || 0);
+               });
+             return `
+               <div class="lib-stone-row">
+                 <div class="lib-stone-head">
+                   ${CombatEngine.renderGemImg(t, true)}
+                   <span class="lib-stone-name" style="color:${meta.color}">${meta.gem}</span>
+                 </div>
+                 <div class="lib-stone-scatter">
+                   ${owned
+                     .map((r) => {
+                       const isEq = r.uid === equippedUid;
+                       const shade = CombatEngine.getRuneShadeFilter(r);
+                       return `
+                         <button class="stone-specimen ${isEq ? 'equipped' : ''} ${r.loaned ? 'loaned' : ''}" data-equip-uid="${r.uid}" data-equip-slot="${t}" ${r.loaned || locked ? 'disabled' : ''}>
+                           ${CombatEngine.renderRuneGemImg(r, false, shade)}
+                           <span class="stone-title" style="color:${meta.color}">${r.name}</span>
+                           <span class="stone-effect">${CombatEngine.renderPlayerRuneSymbols(r)}</span>
+                         </button>
+                       `;
+                     })
+                     .join('')}
+                 </div>
+               </div>
+             `;
+           })
+           .join('')}
+       </div>`;
+
+    backdrop.classList.remove('hidden');
+    bodyEl.querySelectorAll('[data-equip-uid]').forEach((btn) => {
+      btn.onclick = () => {
+        if (locked) return;
+        const found = state.library.find((r) => r.uid === btn.dataset.equipUid);
+        const targetSlot = btn.dataset.equipSlot || found.type;
+        if (found && !found.loaned) {
+          equipRuneToSlot(found, targetSlot);
+          GameAudio.blip();
+          updateHud();
+          if (typeof CombatEngine.refreshActiveBattleUI === 'function') {
+            CombatEngine.refreshActiveBattleUI();
+          }
+          openLibraryModal(focusType);
+        }
+      };
+    });
+  }
+
+  // Weighted random rune drop (27% A / 27% B / 27% C / 19% D)
+  function rollWeightedType() {
+    const roll = Math.random() * 100;
+    if (roll < 27) return 'A';
+    if (roll < 54) return 'B';
+    if (roll < 81) return 'C';
+    return 'D';
+  }
+
+  function stopActiveScene() {
+    if (activeSceneStop) {
+      activeSceneStop();
+      activeSceneStop = null;
+    }
+  }
+
+  function setMapPeek(show) {
+    peekingMap = Boolean(show && modalOpen);
+    const backdrop = document.getElementById('modal-backdrop');
+    const banner = document.getElementById('peek-banner');
+    if (backdrop) backdrop.classList.toggle('peeking', peekingMap);
+    if (banner) banner.classList.toggle('hidden', !peekingMap);
+  }
+
+  function openSimpleModal(title, html, onSetup, opts = {}) {
+    stopActiveScene();
+    modalOpen = true;
+    peekingMap = false;
+    moveTarget = null;
+    const backdrop = document.getElementById('modal-backdrop');
+    backdrop.classList.remove('peeking');
+    const peekBanner = document.getElementById('peek-banner');
+    if (peekBanner) peekBanner.classList.add('hidden');
+    document.getElementById('modal-title').textContent = title;
+    const bodyEl = document.getElementById('modal-body');
+    bodyEl.innerHTML = html;
+    backdrop.classList.remove('hidden');
+    const closeBtn = document.getElementById('modal-close');
+    if (closeBtn) {
+      closeBtn.classList.toggle('hidden', Boolean(opts.hideClose));
+      closeBtn.onclick = closeModal;
+    }
+    const peekBtn = document.getElementById('btn-peek-map');
+    if (peekBtn) {
+      peekBtn.classList.remove('hidden');
+      peekBtn.onclick = () => {
+        GameAudio.blip();
+        setMapPeek(true);
+      };
+    }
+    onSetup && onSetup(bodyEl);
+  }
+
+  function hideTooltip() {
+    const tt = document.getElementById('rune-tooltip');
+    if (tt) tt.classList.add('hidden');
+  }
+
+  function hideCampfirePopup() {
+    const popup = document.getElementById('campfire-popup');
+    if (popup) {
+      popup.classList.add('hidden');
+      popup.innerHTML = '';
+    }
+  }
+
+  function closeModal() {
+    stopActiveScene();
+    modalOpen = false;
+    peekingMap = false;
+    hideTooltip();
+    hideCampfirePopup();
+    const backdrop = document.getElementById('modal-backdrop');
+    if (backdrop) {
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('peeking');
+    }
+    const peekBanner = document.getElementById('peek-banner');
+    if (peekBanner) peekBanner.classList.add('hidden');
+    const closeBtn = document.getElementById('modal-close');
+    if (closeBtn) closeBtn.classList.remove('hidden');
+    updateHud();
+  }
+
+  function openCampfirePopup() {
+    const popup = document.getElementById('campfire-popup');
+    if (!popup) return;
+    stopActiveScene();
+    modalOpen = true;
+    peekingMap = false;
+    const healAmt = Math.round(state.maxHp * 0.5);
+    const cannotHeal = state.restUsed || state.hp >= state.maxHp;
+    popup.innerHTML = `
+      <button class="pixel-btn primary" id="btn-rest" ${cannotHeal ? 'disabled' : ''}>
+        ${state.restUsed ? 'HEALED' : `HEAL +${healAmt}`}
+      </button>
+      <button class="pixel-btn" id="btn-leave-fire">LEAVE</button>
+    `;
+    popup.classList.remove('hidden');
+    popup.querySelector('#btn-rest').onclick = () => {
+      if (state.restUsed) return;
+      state.hp = Math.min(state.maxHp, state.hp + healAmt);
+      state.restUsed = true;
+      GameAudio.heal();
+      closeModal();
+    };
+    popup.querySelector('#btn-leave-fire').onclick = () => {
+      GameAudio.blip();
+      closeModal();
+    };
+  }
+
+  function interactWith(entity) {
+    if (!entity || modalOpen) return;
+    GameAudio.unlock();
+    GameAudio.blip();
+
+    if (entity.kind === 'campfire') {
+      openCampfirePopup();
+      return;
+    }
+
+    if (entity.kind === 'gate') {
+      if (!state.bossDefeated) {
+        const bossEnt = state.entities.find((e) => e.isBoss);
+        const bossTitle = bossEnt ? bossEnt.name : 'Dungeon Boss';
+        openSimpleModal(
+          'SEALED STAIRS',
+          `<p>An ancient rune lock bars the stairs down. Defeat the <strong>${bossTitle}</strong> first!</p>
+           <button class="pixel-btn" id="ok-close">OK</button>`,
+          (b) => (b.querySelector('#ok-close').onclick = closeModal)
+        );
+      } else {
+        openSimpleModal(
+          'ROOM CLEARED!',
+          `<p>You conquered Floor ${state.floor}! Advancing through the stairs restores you to <strong>FULL HP (${state.maxHp}/${state.maxHp})</strong>.</p>
+           <button class="pixel-btn gold" id="btn-next-floor">ENTER FLOOR ${state.floor + 1} (FULL HEAL)</button>`,
+          (b) => {
+            b.querySelector('#btn-next-floor').onclick = () => {
+              state.hp = state.maxHp;
+              GameAudio.heal();
+              closeModal();
+              setupFloor(state.floor + 1);
+              updateHud();
+            };
+          }
+        );
+      }
+      return;
+    }
+
+    if (entity.kind === 'shop') {
+      openShopModal();
+      return;
+    }
+
+    if (entity.kind === 'researcher') {
+      openResearcherModal();
+      return;
+    }
+
+    if (entity.kind === 'wanderer') {
+      openWandererModal(entity);
+      return;
+    }
+
+    if (entity.kind === 'quest') {
+      openQuestModal();
+      return;
+    }
+
+    if (entity.kind === 'enemy' && !entity.defeated) {
+      startEnemyEncounter(entity);
+    }
+  }
+
+  function startBossExitSequence() {
+    if (!state || state.exitCinematic) return;
+    modalOpen = false;
+    moveTarget = null;
+    pendingInteractId = null;
+    state.exitCinematic = {
+      phase: 'walk',
+      t: 0,
+      jumpZ: 0,
+      alpha: 1,
+      jumpStartX: 0,
+      jumpStartY: 0,
+    };
+  }
+
+  function startEnemyEncounter(entity, opts = {}) {
+    if (!opts.noSealCheck && isFightSealedByResearcher(entity)) {
+      openSimpleModal(
+        "RESEARCHER'S ARCANE SEAL",
+        `<div class="seal-box">
+           <strong>This final fight is sealed!</strong><br/>
+           Speak with the <strong>Rune Researcher</strong> on Floor ${state.floor} before clearing the last foe.
+         </div>
+         <button class="pixel-btn primary" id="ok-seal">GOT IT</button>`,
+        (b) => (b.querySelector('#ok-seal').onclick = closeModal)
+      );
+      return;
+    }
+
+    stopActiveScene();
+    modalOpen = true;
+    peekingMap = false;
+    moveTarget = null;
+    const peekBtn = document.getElementById('btn-peek-map');
+    if (peekBtn) {
+      peekBtn.classList.remove('hidden');
+      peekBtn.onclick = () => {
+        GameAudio.blip();
+        setMapPeek(true);
+      };
+    }
+    const closeBtn = document.getElementById('modal-close');
+    if (closeBtn) closeBtn.classList.remove('hidden');
+    CombatEngine.openBattleModal({
+      state,
+      enemy: entity,
+      onComplete: (res) => {
+        modalOpen = false;
+        if (res.outcome === 'win') {
+          if (res.maxHpGained) {
+            state.maxHp += res.maxHpGained;
+          }
+          state.hp = Math.min(state.maxHp, res.newHp);
+          entity.defeated = true;
+          if (entity.isBoss) state.bossDefeated = true;
+          if (entity.isElite) state.questStats.eliteWins += 1;
+          if (res.sameFirstLast) state.questStats.sameFirstLastWin = true;
+
+          if (state.loanedType && !state.researchReady) {
+            state.researchFightsDone += 1;
+            if (state.researchFightsDone >= 1) {
+              state.researchReady = true;
+            }
+          }
+          if (opts.onWin) opts.onWin();
+          updateHud();
+
+          const totalGold = (res.goldEarned || 0) + (state.bonusFightGold || 0);
+          offerVictoryLoot(totalGold, true, {
+            stars: entity.stars || 1,
+            isBoss: Boolean(entity.isBoss),
+            isElite: Boolean(entity.isElite),
+            minRarity: opts.minRarity || 0,
+            onDone: entity.isBoss ? startBossExitSequence : null,
+          });
+        } else if (res.outcome === 'loss') {
+          state.hp = 0;
+          state.gameOver = true;
+          updateHud();
+          openSimpleModal(
+            'DEFEATED',
+            `<p style="color:#f87171">You fell on Floor ${state.floor} against <strong>${entity.name}</strong>.</p>
+             <button class="pixel-btn primary" id="btn-retry-run">START NEW RUN</button>`,
+            (b) => {
+              b.querySelector('#btn-retry-run').onclick = () => {
+                closeModal();
+                initRun();
+              };
+            }
+          );
+        }
+      },
+      onClose: () => {
+        modalOpen = false;
+        updateHud();
+      },
+    });
+  }
+
+  // Immersive 2.5D Pixel-Art Dioramas (matching the 2.5D Battle Canvas style)
+  function mountLabSceneCanvas(canvasEl) {
+    if (!canvasEl) return;
+    const c = canvasEl.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const W = canvasEl.width;
+    const H = canvasEl.height;
+    let raf = null;
+    const sparks = [];
+
+    function draw(now) {
+      const clock = now || 0;
+      // 1. Stone & Timber Alchemy Room Back Wall
+      c.fillStyle = '#120e1b';
+      c.fillRect(0, 0, W, 44);
+      c.fillStyle = '#1d182d';
+      c.fillRect(0, 10, W, 34);
+      c.fillStyle = '#130f1e';
+      for (let x = 0; x < W; x += 24) {
+        c.fillRect(x, 10, 1, 34);
+        c.fillRect(x + 12, 24, 1, 20);
+      }
+      c.fillRect(0, 24, W, 1);
+
+      // Wall potion racks strewn across back wall
+      [
+        [18, 13, 66],
+        [236, 13, 66],
+      ].forEach(([sx, sy, sw]) => {
+        c.fillStyle = '#4a2b16';
+        c.fillRect(sx, sy + 9, sw, 3);
+        c.fillRect(sx, sy + 22, sw, 3);
+        const flaskCols = ['#38bdf8', '#c084fc', '#4ade80', '#ef4444', '#facc15', '#2dd4bf'];
+        for (let i = 0; i < 6; i++) {
+          const fx = sx + 5 + i * 10;
+          c.fillStyle = flaskCols[i % flaskCols.length];
+          c.fillRect(fx, sy + 3, 4, 6);
+          c.fillStyle = '#e2e8f0';
+          c.fillRect(fx + 1, sy + 1, 2, 2);
+          c.fillStyle = flaskCols[(i + 2) % flaskCols.length];
+          c.fillRect(fx, sy + 15, 5, 7);
+        }
+      });
+
+      // Hanging brass lanterns
+      const flicker = Math.floor(clock / 160) % 3;
+      [112, 208].forEach((lx) => {
+        c.fillStyle = '#475569';
+        c.fillRect(lx + 1, 0, 1, 12);
+        c.fillStyle = '#92400e';
+        c.fillRect(lx, 12, 3, 5);
+        c.fillStyle = flicker === 0 ? '#38bdf8' : '#facc15';
+        c.fillRect(lx, 13, 3, 3);
+        c.fillStyle = 'rgba(56, 189, 248, 0.12)';
+        c.beginPath();
+        c.arc(lx + 1, 15, 18, 0, Math.PI * 2);
+        c.fill();
+      });
+
+      // 2. 2.5D Perspective Stone Lab Floor
+      const bands = [
+        [44, 56, '#171426'],
+        [56, 72, '#1c182d'],
+        [72, 92, '#221d36'],
+        [92, H, '#28223d'],
+      ];
+      for (const [y0, y1, col] of bands) {
+        c.fillStyle = col;
+        c.fillRect(0, y0, W, y1 - y0);
+      }
+      c.strokeStyle = '#110d1b';
+      c.lineWidth = 1;
+      for (let i = -6; i <= 6; i++) {
+        c.beginPath();
+        c.moveTo(Math.round(160 + i * 16), 44);
+        c.lineTo(Math.round(160 + i * 48), H);
+        c.stroke();
+      }
+
+      // 3. Researcher standing behind Lab Workbench
+      const resSprite = PixelSprites.getFrame('researcher', Math.floor(clock / 380) % 2);
+      if (resSprite) {
+        c.drawImage(resSprite, 144, 34, 32, 32);
+      }
+
+      // 2.5D Foreground Oak Lab Bench strewn with bubbling flasks, retorts & skulls
+      c.fillStyle = '#3b2110';
+      c.fillRect(36, 72, 248, 22);
+      c.fillStyle = '#5c3318';
+      c.fillRect(34, 67, 252, 7);
+      c.fillStyle = '#7c4521';
+      c.fillRect(36, 68, 248, 3);
+
+      // Floor scattered flasks & crates in foreground corners
+      [
+        [14, 92, '#38bdf8'],
+        [24, 96, '#c084fc'],
+        [292, 94, '#4ade80'],
+        [302, 90, '#fb923c'],
+      ].forEach(([bx, by, col]) => {
+        c.fillStyle = '#0f172a';
+        c.fillRect(bx - 1, by - 1, 8, 10);
+        c.fillStyle = col;
+        c.fillRect(bx, by + 2, 6, 6);
+        c.fillStyle = '#cbd5e1';
+        c.fillRect(bx + 2, by - 2, 2, 3);
+      });
+
+      // Bubbling crucible & glassware on bench
+      const bob = Math.floor(clock / 200) % 4;
+      c.fillStyle = '#38bdf8';
+      c.fillRect(62, 57, 10, 12);
+      c.fillStyle = '#bae6fd';
+      c.fillRect(65, 53 - bob, 2, 2);
+      // Coiled brass alembic tube
+      c.fillStyle = '#d97706';
+      c.fillRect(72, 55, 16, 2);
+      c.fillRect(86, 55, 2, 10);
+      c.fillStyle = '#c084fc';
+      c.fillRect(82, 60, 10, 8);
+      // Central glowing cauldron & goggles
+      c.fillStyle = '#334155';
+      c.fillRect(148, 60, 24, 14);
+      c.fillStyle = flicker === 1 ? '#4ade80' : '#2dd4bf';
+      c.fillRect(151, 58, 18, 4);
+      const gogglesImg = PixelSprites.getFrame('item_goggles', 0);
+      if (gogglesImg) c.drawImage(gogglesImg, 188, 52, 18, 18);
+      const vialImg = PixelSprites.getFrame('item_vial', 0);
+      if (vialImg) c.drawImage(vialImg, 224, 51, 18, 18);
+      // Open pixel spellbook
+      c.fillStyle = '#fef3c7';
+      c.fillRect(110, 62, 18, 8);
+      c.fillStyle = '#78350f';
+      c.fillRect(118, 62, 2, 8);
+
+      // Rising pixel cauldron sparks
+      if (Math.random() < 0.25) {
+        sparks.push({ x: 154 + Math.random() * 12, y: 57, vy: -14 - Math.random() * 12, life: 0.9, col: Math.random() < 0.5 ? '#2dd4bf' : '#c084fc' });
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.y += sp.vy * 0.016;
+        sp.life -= 0.016;
+        c.fillStyle = sp.col;
+        c.fillRect(Math.round(sp.x), Math.round(sp.y), 2, 2);
+        if (sp.life <= 0) sparks.splice(i, 1);
+      }
+
+      raf = requestAnimationFrame(draw);
+    }
+    raf = requestAnimationFrame(draw);
+    activeSceneStop = () => {
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }
+
+  function mountShopSceneCanvas(canvasEl) {
+    if (!canvasEl) return;
+    const c = canvasEl.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const W = canvasEl.width;
+    const H = canvasEl.height;
+    let raf = null;
+
+    function draw(now) {
+      const clock = now || 0;
+      const sway = Math.round(Math.sin(clock / 420));
+
+      // 1. Stone Tavern Bazaar Back Wall & Arches
+      c.fillStyle = '#1d120c';
+      c.fillRect(0, 0, W, 48);
+      c.fillStyle = '#2d1c12';
+      c.fillRect(0, 10, W, 38);
+      c.fillStyle = '#180e09';
+      for (let x = 0; x < W; x += 20) c.fillRect(x, 10, 1, 38);
+      c.fillRect(0, 28, W, 1);
+
+      // Wall shelves stocked with potions, gems & barrels in background
+      [
+        [18, 18],
+        [244, 18],
+      ].forEach(([sx, sy]) => {
+        c.fillStyle = '#5c3318';
+        c.fillRect(sx, sy + 9, 58, 3);
+        const shelfCols = ['#ef4444', '#38bdf8', '#4ade80', '#facc15', '#c084fc'];
+        for (let k = 0; k < 5; k++) {
+          c.fillStyle = shelfCols[k];
+          c.fillRect(sx + 5 + k * 10, sy + 2, 5, 7);
+          c.fillStyle = '#fef3c7';
+          c.fillRect(sx + 6 + k * 10, sy, 3, 2);
+        }
+      });
+
+      // Pixel Cloth Market Canopy along top arch
+      for (let sx = 48; sx < 272; sx += 16) {
+        const alt = ((sx - 48) / 16) % 2 === 0;
+        c.fillStyle = alt ? '#8c2128' : '#e6d2a4';
+        c.fillRect(sx, 0, 16, 16);
+        c.fillStyle = alt ? '#661419' : '#bda675';
+        c.fillRect(sx, 16, 16, 4);
+      }
+
+      // Hanging swaying cloth % / SALE pennants rendered in pixel blocks
+      [
+        [78, '#dc2626', '%'],
+        [230, '#ca8a04', 'SALE'],
+      ].forEach(([bx, bg, txt]) => {
+        c.fillStyle = '#475569';
+        c.fillRect(bx + 8, 19, 2, 4);
+        c.fillStyle = '#140c08';
+        c.fillRect(bx - 1 + sway, 22, 22, 13);
+        c.fillStyle = bg;
+        c.fillRect(bx + sway, 23, 20, 11);
+        c.font = 'bold 7px monospace';
+        c.textAlign = 'center';
+        c.fillStyle = '#fef08a';
+        c.fillText(txt, bx + 10 + sway, 31);
+      });
+
+      // 2. 2.5D Perspective Cobblestone Floor
+      const bands = [
+        [48, 60, '#20140d'],
+        [60, 76, '#281910'],
+        [76, 96, '#301e13'],
+        [96, H, '#382317'],
+      ];
+      for (const [y0, y1, col] of bands) {
+        c.fillStyle = col;
+        c.fillRect(0, y0, W, y1 - y0);
+      }
+      c.strokeStyle = '#150c07';
+      c.lineWidth = 1;
+      for (let i = -6; i <= 6; i++) {
+        c.beginPath();
+        c.moveTo(Math.round(160 + i * 16), 48);
+        c.lineTo(Math.round(160 + i * 48), H);
+        c.stroke();
+      }
+
+      // Crimson Merchant carpet runner
+      c.fillStyle = '#5c1922';
+      c.fillRect(108, 64, 104, 54);
+      c.fillStyle = '#8c2836';
+      c.fillRect(114, 68, 92, 50);
+
+      // 3. Gem Merchant behind Oak Counter
+      const merch = PixelSprites.getFrame('merchant', Math.floor(clock / 360) % 2);
+      if (merch) c.drawImage(merch, 144, 34, 32, 32);
+
+      c.fillStyle = '#3f2210';
+      c.fillRect(52, 70, 216, 20);
+      c.fillStyle = '#7c4521';
+      c.fillRect(50, 66, 220, 6);
+      // Display crates, coins & jewels scattered on & beside counter
+      const coinImg = PixelSprites.getFrame('coin', 0);
+      if (coinImg) {
+        c.drawImage(coinImg, 72, 56, 12, 12);
+        c.drawImage(coinImg, 84, 58, 12, 12);
+      }
+      const gA = PixelSprites.getFrame('gem_ruby', 0);
+      const gB = PixelSprites.getFrame('gem_sapphire', 0);
+      const gD = PixelSprites.getFrame('gem_emerald', 0);
+      if (gA) c.drawImage(gA, 204, 56, 14, 14);
+      if (gB) c.drawImage(gB, 220, 56, 14, 14);
+      if (gD) c.drawImage(gD, 236, 56, 14, 14);
+
+      // Wooden barrel foreground left
+      c.fillStyle = '#5e3618';
+      c.fillRect(14, 78, 20, 24);
+      c.fillStyle = '#475569';
+      c.fillRect(14, 83, 20, 2);
+      c.fillRect(14, 94, 20, 2);
+
+      raf = requestAnimationFrame(draw);
+    }
+    raf = requestAnimationFrame(draw);
+    activeSceneStop = () => {
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }
+
+  function mountArbiterWoodsCanvas(canvasEl, arbiterSpriteName, highStakes) {
+    if (!canvasEl) return;
+    const c = canvasEl.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const W = canvasEl.width;
+    const H = canvasEl.height;
+    let raf = null;
+    const fireflies = Array.from({ length: 14 }, (_, i) => ({
+      x: 20 + ((i * 53) % (W - 40)),
+      y: 20 + ((i * 37) % 85),
+      phase: i * 0.9,
+    }));
+
+    function drawPine(px, py, pw, ph, col) {
+      c.fillStyle = '#1c120b';
+      c.fillRect(px - Math.max(2, Math.round(pw * 0.12)), py - 6, Math.max(4, Math.round(pw * 0.24)), 8);
+      c.fillStyle = col;
+      for (let tier = 0; tier < 3; tier++) {
+        const ty = py - 6 - tier * (ph * 0.26);
+        const tw = pw * (1 - tier * 0.24);
+        const th = ph * 0.38;
+        c.fillRect(Math.round(px - tw / 2), Math.round(ty - th), Math.round(tw), Math.round(th));
+        c.fillRect(Math.round(px - tw * 0.3), Math.round(ty - th - 4), Math.round(tw * 0.6), 4);
+      }
+    }
+
+    function draw(now) {
+      const clock = now || 0;
+      const sway = Math.sin(clock / 550);
+      const bob = Math.sin(clock / 380) * 2;
+
+      // 1. Eerie Night Forest Sky + Crescent Moon
+      c.fillStyle = '#070b14';
+      c.fillRect(0, 0, W, 62);
+      c.fillStyle = '#0c1622';
+      c.fillRect(0, 26, W, 36);
+      // Pale moon behind mist
+      c.fillStyle = '#cbd5e1';
+      c.fillRect(274, 12, 16, 16);
+      c.fillStyle = '#070b14';
+      c.fillRect(270, 10, 11, 14);
+
+      // Distant trees along horizon
+      for (let tx = 14; tx < W; tx += 36) {
+        drawPine(tx, 64, 24, 42, '#0a1612');
+      }
+
+      // 2. 2.5D Forest Ground + Winding Path leading toward player
+      const groundBands = [
+        [62, 76, '#0b1913'],
+        [76, 96, '#0e2119'],
+        [96, 120, '#12291f'],
+        [120, H, '#153024'],
+      ];
+      for (const [y0, y1, col] of groundBands) {
+        c.fillStyle = col;
+        c.fillRect(0, y0, W, y1 - y0);
+      }
+      // Dirt clearing path converging toward horizon
+      c.fillStyle = '#201916';
+      c.beginPath();
+      c.moveTo(148, 62);
+      c.lineTo(192, 62);
+      c.lineTo(246, H);
+      c.lineTo(94, H);
+      c.closePath();
+      c.fill();
+
+      // Closer looming pine silhouettes framing the sides
+      drawPine(26, 118, 42, 84, '#06100b');
+      drawPine(314, 118, 42, 84, '#06100b');
+      drawPine(58, 92, 30, 58, '#08140f');
+      drawPine(282, 92, 30, 58, '#08140f');
+
+      // 3. Creepy 3-Handed Hooded Arbiter towering directly in front of you!
+      const ax = 170;
+      const ay = Math.round(124 + bob * 0.6);
+      const cloakDark = highStakes ? '#1e0b1a' : '#0b1812';
+      const cloakMid = highStakes ? '#3b102d' : '#132e22';
+      const cloakTrim = highStakes ? '#9333ea' : '#4ade80';
+      const eyeGlow = highStakes ? '#e879f9' : '#facc15';
+
+      // Dark forest mist pool under cloak
+      c.fillStyle = 'rgba(0, 0, 0, 0.68)';
+      c.beginPath();
+      c.ellipse(ax, ay + 6, 40, 9, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // Tattered flowing cloak body (drawn tall & imposing in 2.5D space)
+      c.fillStyle = cloakDark;
+      c.fillRect(ax - 26, ay - 62, 52, 66);
+      c.fillRect(ax - 32, ay - 46, 64, 48);
+      c.fillStyle = cloakMid;
+      c.fillRect(ax - 20, ay - 58, 40, 58);
+      // Jagged cloak hem & arcane trim
+      c.fillStyle = cloakTrim;
+      c.fillRect(ax - 18, ay - 56, 2, 46);
+      c.fillRect(ax + 16, ay - 56, 2, 46);
+
+      // Deep towering hood & black void face with creepy unblinking glowing eyes
+      c.fillStyle = cloakDark;
+      c.fillRect(ax - 17, ay - 90, 34, 30);
+      c.fillRect(ax - 11, ay - 96, 22, 8);
+      c.fillRect(ax - 5, ay - 101, 10, 6);
+      // Hollow shadow inside hood
+      c.fillStyle = '#040307';
+      c.fillRect(ax - 11, ay - 84, 22, 22);
+      // Piercing glowing eyes + eerie slit smile glint
+      c.fillStyle = eyeGlow;
+      c.fillRect(ax - 7, ay - 76, 4, 3);
+      c.fillRect(ax + 3, ay - 76, 4, 3);
+      c.fillStyle = '#ffffff';
+      c.fillRect(ax - 6, ay - 75, 2, 1);
+      c.fillRect(ax + 4, ay - 75, 2, 1);
+      // Subtle crooked grin stitches
+      c.fillStyle = '#475569';
+      c.fillRect(ax - 5, ay - 67, 10, 1);
+
+      // THREE Gaunt Pale Outstretched Hands offering choices!
+      // Left Hand (reaches to bottom-left above Choice 1)
+      // Third Center Hand (unnaturally emerges from chest robe above Choice 2!)
+      // Right Hand (reaches to bottom-right above Choice 3)
+      const hands = [
+        { sx: ax - 24, sy: ay - 44, hx: 56, hy: Math.round(126 + Math.sin(clock / 320) * 3), orb: '#facc15' },
+        { sx: ax, sy: ay - 36, hx: 170, hy: Math.round(128 + Math.sin(clock / 320 + 2.1) * 3), orb: highStakes ? '#e879f9' : '#4ade80' },
+        { sx: ax + 24, sy: ay - 44, hx: 284, hy: Math.round(126 + Math.sin(clock / 320 + 4.2) * 3), orb: '#38bdf8' },
+      ];
+      for (const h of hands) {
+        // Long tattered sleeve arm
+        c.strokeStyle = cloakDark;
+        c.lineWidth = 7;
+        c.beginPath();
+        c.moveTo(h.sx, h.sy);
+        c.lineTo(h.hx, h.hy - 4);
+        c.stroke();
+        c.strokeStyle = cloakMid;
+        c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(h.sx, h.sy);
+        c.lineTo(h.hx, h.hy - 4);
+        c.stroke();
+        // Pale gaunt palm & clawed pixel fingers
+        c.fillStyle = '#cbd5e1';
+        c.fillRect(h.hx - 5, h.hy - 4, 10, 7);
+        c.fillStyle = '#94a3b8';
+        c.fillRect(h.hx - 7, h.hy + 2, 2, 5);
+        c.fillRect(h.hx - 3, h.hy + 3, 2, 5);
+        c.fillRect(h.hx + 1, h.hy + 3, 2, 5);
+        c.fillRect(h.hx + 5, h.hy + 2, 2, 5);
+        // Eerie glowing choice-wisp floating in each palm
+        c.fillStyle = h.orb;
+        c.fillRect(h.hx - 2, h.hy - 9, 4, 4);
+        c.fillStyle = '#ffffff';
+        c.fillRect(h.hx - 1, h.hy - 8, 2, 2);
+      }
+
+      // Drifting eerie fireflies in forest clearing
+      for (const ff of fireflies) {
+        const fx = ff.x + Math.sin(clock / 900 + ff.phase) * 8 + sway * 3;
+        const fy = ff.y + Math.cos(clock / 700 + ff.phase) * 5;
+        const glow = 0.35 + 0.65 * Math.abs(Math.sin(clock / 500 + ff.phase));
+        c.fillStyle = highStakes ? `rgba(216, 180, 254, ${glow})` : `rgba(167, 243, 208, ${glow})`;
+        c.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+      }
+
+      raf = requestAnimationFrame(draw);
+    }
+    raf = requestAnimationFrame(draw);
+    activeSceneStop = () => {
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }
+
+  function openWandererModal(entity) {
+    if (entity.resolved) {
+      openSimpleModal(
+        'HOODED ARBITER',
+        `<p style="color:var(--muted)">Only cold mist lingers among the trees. This stranger will not meet you again on this floor.</p>`,
+        () => {}
+      );
+      return;
+    }
+
+    const toll = entity.costGold || 5;
+    const highStakes = toll >= 7;
+    const f = state.floor || 1;
+    const fScale = 1 + (f - 1) * 0.45;
+
+    const scenarios = [
+      {
+        prompt: highStakes
+          ? '"Seven coins... step closer into the pines. Three hands wait in the dark."'
+          : '"Three hands emerge from the shadows between the trees. Pick one..."',
+        choices: [
+          { label: 'Take Left Hand', pool: ['giftGoldHoard', 'doubleOrNothing', 'bloodForGold', 'stealGold', 'ambushHit'] },
+          { label: 'Take Center Hand', pool: ['blessHealFull', 'giftVitality', 'bloodForVitality', 'heavySmite', 'ambushDuel'] },
+          { label: 'Take Right Hand', pool: ['giftRuneNext', 'blessHealSmall', 'polishRandom', 'stealGold', 'curseZap'] },
+        ],
+      },
+      {
+        prompt: '"Each finger holds a different fate. Which palm do you grasp?"',
+        choices: [
+          { label: 'Pale Claw', pool: ['giftRuneNext', 'polishRandom', 'polishTwin', 'cursedUpgrade', 'ambushHit'] },
+          { label: 'Ash-Stained Palm', pool: ['giftRuneHigh', 'blessHealFull', 'giftVitalitySurge', 'goldAndHeal', 'relicSpark'] },
+          { label: 'Hollow Grip', pool: ['stealGold', 'mugging', 'blessHealSmall', 'giftGoldModest', 'curseZap'] },
+        ],
+      },
+      {
+        prompt: '"You hear twigs snap behind you. Choose quickly before the woods close in..."',
+        choices: [
+          { label: 'Power', pool: ['giftRuneHigh', 'polishTwin', 'halfHpMiracle', 'bloodForRune', 'ambushDuel'] },
+          { label: 'Fortune', pool: ['giftGoldHoard', 'doubleOrNothing', 'stealGold', 'mugging'] },
+          { label: 'Mercy', pool: ['blessHealFull', 'giftVitalitySurge', 'goldAndHeal', 'heavySmite'] },
+        ],
+      },
+      {
+        prompt: '"Every floor sharpens both blessing and blade. Three offerings whisper..."',
+        choices: [
+          { label: 'Shadow Palm', pool: ['bloodForRune', 'giftRuneHigh', 'curseZap', 'heavySmite', 'vitalDrain'] },
+          { label: 'Moonlit Palm', pool: ['blessHealSmall', 'goldAndHeal', 'giftVitality', 'polishRandom', 'stealGold'] },
+          { label: 'Middle Palm', pool: ['polishTwin', 'doubleOrNothing', 'mugging', 'ambushDuel'] },
+        ],
+      },
+      {
+        prompt: '"The Researcher watches from afar. Care to trade a drop of luck?"',
+        choices: [
+          { label: 'Left Offering', pool: ['giftRuneNext', 'researchFastForward', 'bloodForGold', 'ambushHit'] },
+          { label: 'Middle Offering', pool: ['coinForHeal', 'blessHealSmall', 'giftGoldModest', 'stealGold'] },
+          { label: 'Right Offering', pool: ['relicSpark', 'giftVitalitySurge', 'heavySmite', 'vitalDrain'] },
+        ],
+      },
+      {
+        prompt: '"A third arm unfolds from beneath his ribs. Name what you lack most."',
+        choices: [
+          { label: 'Strength', pool: ['polishRandom', 'giftRuneHigh', 'cursedUpgrade', 'ambushHit'] },
+          { label: 'Mending', pool: ['blessHealFull', 'coinForHeal', 'giftVitality', 'curseZap'] },
+          { label: 'Coin', pool: ['giftGoldHoard', 'doubleOrNothing', 'researchFastForward', 'mugging'] },
+        ],
+      },
+    ];
+
+    if (entity.scenarioIdx === undefined) {
+      entity.scenarioIdx = Math.floor(Math.random() * scenarios.length);
+    }
+    const sc = scenarios[entity.scenarioIdx];
+    const canAfford = state.gold >= toll;
+
+    function pickVerdict(pool) {
+      if (pool.includes('ambushDuel')) {
+        if (Math.random() < (highStakes ? 0.08 : 0.05)) return 'ambushDuel';
+        const nonDuel = pool.filter((x) => x !== 'ambushDuel');
+        return pickRandom(nonDuel);
+      }
+      return pickRandom(pool);
+    }
+
+    function hurtPlayer(rawDmg) {
+      const dmg = Math.min(Math.max(0, state.hp - 1), rawDmg);
+      state.hp = Math.max(1, state.hp - dmg);
+      GameAudio.hurt();
+      return dmg;
+    }
+
+    function pickGiftRune(tierBoost) {
+      const t = rollWeightedType();
+      const cur = state.runes[t];
+      const baseRar = cur ? cur.rarityIdx : 0;
+      const targetRar = Math.min(CombatEngine.MAX_STANDARD_RARITY, Math.max(tierBoost >= 2 ? 3 : 1, baseRar + tierBoost));
+      const gift = pickUnownedRune(t, targetRar) || CombatEngine.getRandomRuneAtRarity(t, targetRar);
+      addRuneToLibrary(gift, true);
+      return gift;
+    }
+
+    function polishRandomEquipped() {
+      const active = ['A', 'B', 'C', 'D'].filter((t) => state.runes[t]);
+      if (!active.length) return null;
+      const t = pickRandom(active);
+      applyPolishToRune(t);
+      return state.runes[t];
+    }
+
+    const arbiterSprite = entity.sprite || 'wanderer';
+
+    // Remove the X button from the Hooded Arbiter room; player must choose a hand or RUN AWAY!!
+    openSimpleModal(
+      `THE WOODS // HOODED STRANGER`,
+      `<div class="arbiter-woods-shell">
+         <div class="arbiter-stage-wrap">
+           <canvas id="arbiter-woods-canvas" class="scene-canvas woods" width="340" height="148"></canvas>
+         </div>
+         <div class="arbiter-dialogue-strip">${sc.prompt}</div>
+         <div class="arbiter-3hands-row">
+           ${sc.choices
+             .map(
+               (c, idx) => `
+             <div class="arbiter-hand-slot">
+               <button class="pixel-btn ${highStakes ? 'gold' : 'primary'}" data-wchoice="${idx}" ${!canAfford ? 'disabled' : ''}>
+                 <span>${c.label}</span>
+                 ${CombatEngine.renderCoinSpan(toll)}
+               </button>
+             </div>`
+             )
+             .join('')}
+         </div>
+         <div class="arbiter-runaway-row">
+           <span style="font-size:11px;color:#fca5a5">
+             ${canAfford ? '' : `Cannot afford ${toll} Coins`}
+           </span>
+           <button class="pixel-btn danger" id="btn-arbiter-runaway">RUN AWAY!!</button>
+         </div>
+       </div>`,
+      (b) => {
+        mountArbiterWoodsCanvas(document.getElementById('arbiter-woods-canvas'), arbiterSprite, highStakes);
+
+        b.querySelector('#btn-arbiter-runaway').onclick = () => {
+          entity.resolved = true;
+          GameAudio.blip();
+          closeModal();
+        };
+
+        b.querySelectorAll('[data-wchoice]').forEach((btn) => {
+          btn.onclick = () => {
+            if (state.gold < toll) return;
+            state.gold -= toll;
+            const choice = sc.choices[Number(btn.dataset.wchoice)];
+            const verdict = pickVerdict(choice.pool);
+            entity.resolved = true;
+            updateHud();
+
+            if (verdict === 'ambushDuel') {
+              const s = 1 + (f - 1) * 0.4;
+              const d = 1 + (f - 1) * 0.28;
+              const arbiterFoe = {
+                id: 'arbiter_duel',
+                kind: 'enemy',
+                stars: 4,
+                sprite: 'wanderer',
+                name: 'Masked Arbiter',
+                hp: Math.round((highStakes ? 30 : 27) * s),
+                maxHp: Math.round((highStakes ? 30 : 27) * s),
+                rewardGold: highStakes ? 15 : 12,
+                trait: 'none',
+                traitDesc: 'RARE ARBITER TRIAL: Defeat him for massive gold & a guaranteed Rare+ rune!',
+                moves: [
+                  { label: `Gilded Guard`, blk: Math.round(6 * d), desc: `Block ${Math.round(6 * d)}` },
+                  { label: `Judgment Cut`, atk: Math.round(6 * d), desc: `Deal ${Math.round(6 * d)} DMG` },
+                  { label: `Mask Hex`, atk: Math.round(3 * d), doomPlayer: f === 1 ? 1 : Math.round(2 * d), desc: `${Math.round(3 * d)} DMG & +${f === 1 ? 1 : Math.round(2 * d)} Doom` },
+                  { label: `Venom Vial`, healEnemy: Math.round(5 * d), desc: `Heal ${Math.round(5 * d)} HP` },
+                  { label: `Sentence`, atk: Math.round(8 * d), desc: `Deal ${Math.round(8 * d)} DMG` },
+                ],
+                bannedOrders: [],
+                defeated: false,
+              };
+              openSimpleModal(
+                'ARBITER JUDGMENT // RARE TRIAL!',
+                `<p style="color:#fde68a">"One in a hundred dares stand against me. Best my blades and claim Rare spoils!"</p>
+                 <button class="pixel-btn danger" id="btn-arbiter-fight">ACCEPT RARE DUEL</button>`,
+                (b2) => {
+                  b2.querySelector('#btn-arbiter-fight').onclick = () => {
+                    closeModal();
+                    startEnemyEncounter(arbiterFoe, { noSealCheck: true, minRarity: 3 });
+                  };
+                }
+              );
+              return;
+            }
+
+            let verdictTitle = 'ARBITER JUDGMENT';
+            let verdictBody = '';
+
+            if (verdict === 'blessHealSmall') {
+              const heal = Math.round(state.maxHp * (highStakes ? 0.55 : 0.4));
+              state.hp = Math.min(state.maxHp, state.hp + heal);
+              GameAudio.heal();
+              verdictBody = `"Warmth returns to your bones." <strong style="color:#4ade80">+${heal} HP restored.</strong>`;
+            } else if (verdict === 'blessHealFull') {
+              const prev = state.hp;
+              state.hp = state.maxHp;
+              GameAudio.heal();
+              verdictBody = `"Stand renewed before the abyss." <strong style="color:#4ade80">Full Heal (+${state.hp - prev} HP).</strong>`;
+            } else if (verdict === 'giftGoldModest') {
+              const amt = toll + Math.round((highStakes ? 8 : 5) * fScale) + Math.floor(Math.random() * 4);
+              state.gold += amt;
+              GameAudio.coin();
+              verdictBody = `"A traveler deserves a heavy purse." ${CombatEngine.renderCoinSpan(amt, '+')}`;
+            } else if (verdict === 'giftGoldHoard') {
+              const amt = toll + Math.round((highStakes ? 14 : 10) * fScale) + Math.floor(Math.random() * 6);
+              state.gold += amt;
+              GameAudio.coin();
+              verdictBody = `"Take the treasury's forgotten tithe!" ${CombatEngine.renderCoinSpan(amt, '+')}`;
+            } else if (verdict === 'giftVitality') {
+              const gain = (highStakes ? 5 : 3) + Math.floor(f * 0.8);
+              state.maxHp += gain;
+              state.hp = Math.min(state.maxHp, state.hp + gain);
+              GameAudio.heal();
+              verdictBody = `"Your heart hardens against the dark." <strong style="color:#4ade80">+${gain} Max HP & +${gain} HP.</strong>`;
+            } else if (verdict === 'giftVitalitySurge') {
+              const gain = (highStakes ? 7 : 5) + f;
+              const coins = toll + 3 + f * 2;
+              state.maxHp += gain;
+              state.hp = Math.min(state.maxHp, state.hp + gain);
+              state.gold += coins;
+              GameAudio.victory();
+              verdictBody = `"Both vigor and coin answer your courage." <strong style="color:#4ade80">+${gain} Max HP</strong> & ${CombatEngine.renderCoinSpan(coins, '+')}`;
+            } else if (verdict === 'goldAndHeal') {
+              const heal = Math.round(state.maxHp * 0.35);
+              const coins = toll + Math.round((highStakes ? 8 : 5) * fScale);
+              state.hp = Math.min(state.maxHp, state.hp + heal);
+              state.gold += coins;
+              GameAudio.heal();
+              verdictBody = `"Rest and wealth in equal measure." <strong style="color:#4ade80">+${heal} HP</strong> & ${CombatEngine.renderCoinSpan(coins, '+')}`;
+            } else if (verdict === 'giftRuneNext' || verdict === 'giftRuneHigh') {
+              const gift = pickGiftRune(verdict === 'giftRuneHigh' || highStakes ? 2 : 1);
+              const gColor = CombatEngine.getGemMeta(gift.type).color;
+              GameAudio.victory();
+              verdictBody = `"A fitting stone for your hand." Received <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(gift)}>${CombatEngine.getFullRuneName(gift)}</strong>!`;
+            } else if (verdict === 'polishRandom') {
+              const pRune = polishRandomEquipped();
+              GameAudio.victory();
+              verdictBody = pRune
+                ? `"He sharpens your stone on a silver wheel." Honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(pRune.type).color}" ${CombatEngine.runeTipAttrs(pRune)}>${CombatEngine.getFullRuneName(pRune)}</strong>!`
+                : `"You carry nothing to hone..."`;
+            } else if (verdict === 'polishTwin') {
+              const p1 = polishRandomEquipped();
+              const p2 = polishRandomEquipped();
+              GameAudio.victory();
+              verdictBody = `"Twin sparks dance off his whetstone!" Honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p1.type).color}" ${CombatEngine.runeTipAttrs(p1)}>${p1.name}</strong> & <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p2.type).color}" ${CombatEngine.runeTipAttrs(p2)}>${p2.name}</strong>!`;
+            } else if (verdict === 'relicSpark') {
+              const unowned = Object.keys(CombatEngine.SUPER_GEMS).filter((k) => !state.superRelics[k]);
+              if (f >= 2 && Math.random() < (highStakes ? 0.35 : 0.2)) {
+                const ench = enchantRandomEquipped(highStakes && f >= 3 && Math.random() < 0.45 ? 3 : 2);
+                if (ench) {
+                  GameAudio.victory();
+                  verdictBody = `"Temporal ink coils around your stone!" <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(ench.type).color}" ${CombatEngine.runeTipAttrs(ench)}>${ench.name}</strong> now triggers <strong>${ench.repeatHits}x per beat</strong>!`;
+                }
+              }
+              if (!verdictBody && f >= 2 && unowned.length > 0 && Math.random() < (highStakes ? 0.65 : 0.45)) {
+                const k = pickRandom(unowned);
+                state.superRelics[k] = true;
+                const sm = CombatEngine.SUPER_GEMS[k];
+                GameAudio.victory();
+                verdictBody = `"An ancient Super Rune awakens inside you!" Unlocked <strong style="color:${sm.color}">${sm.gem} (${sm.role})</strong>!`;
+              }
+              if (!verdictBody) {
+                const gift = pickGiftRune(2);
+                const gColor = CombatEngine.getGemMeta(gift.type).color;
+                GameAudio.victory();
+                verdictBody = `"The Arbiter yields a vaulted relic." Received <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(gift)}>${CombatEngine.getFullRuneName(gift)}</strong>!`;
+              }
+            } else if (verdict === 'researchFastForward') {
+              if (state.loanedType && !state.researchReady) {
+                state.researchFightsDone = 1;
+                state.researchReady = true;
+                GameAudio.victory();
+                verdictBody = `"I sped your Researcher's crucible." <strong style="color:#facc15">Research is READY to claim!</strong>`;
+              } else {
+                const coins = toll + 6 + f * 3;
+                state.gold += coins;
+                GameAudio.coin();
+                verdictBody = `"No crucible awaits—take these instead." ${CombatEngine.renderCoinSpan(coins, '+')}`;
+              }
+            } else if (verdict === 'doubleOrNothing') {
+              if (Math.random() < (highStakes ? 0.62 : 0.52)) {
+                const winAmt = toll + Math.round((highStakes ? 16 : 11) * fScale);
+                state.gold += winAmt;
+                GameAudio.coin();
+                verdictBody = `"The gilded die lands face up!" Won ${CombatEngine.renderCoinSpan(winAmt, '+')}`;
+              } else {
+                const lost = Math.min(state.gold, Math.max(4, Math.floor(state.gold * 0.4)));
+                state.gold -= lost;
+                GameAudio.hurt();
+                verdictBody = `"Snake eyes in the dark..." <span style="color:#fca5a5">Lost ${lost} Coins.</span>`;
+              }
+            } else if (verdict === 'bloodForGold') {
+              const dmg = hurtPlayer(Math.round((4 + f * 2) * (highStakes ? 1.2 : 1)));
+              const gain = toll + Math.round((9 + f * 5) * (highStakes ? 1.25 : 1));
+              state.gold += gain;
+              GameAudio.coin();
+              verdictBody = `"Your blood buys gilded coin." <span style="color:#fca5a5">-${dmg} HP</span>, ${CombatEngine.renderCoinSpan(gain, '+')}`;
+            } else if (verdict === 'bloodForVitality') {
+              const dmg = hurtPlayer(5 + f * 2);
+              const gain = 5 + f * 2;
+              state.maxHp += gain;
+              state.hp = Math.min(state.maxHp, state.hp + gain);
+              GameAudio.heal();
+              verdictBody = `"Pain carves deeper endurance." <span style="color:#fca5a5">-${dmg} HP</span>, <strong style="color:#4ade80">+${gain} Max HP &amp; +${gain} HP.</strong>`;
+            } else if (verdict === 'bloodForRune') {
+              const dmg = hurtPlayer(Math.round((5 + f * 2) * (highStakes ? 1.25 : 1)));
+              const gift = pickGiftRune(2);
+              const gColor = CombatEngine.getGemMeta(gift.type).color;
+              GameAudio.victory();
+              verdictBody = `"Paid in crimson!" <span style="color:#fca5a5">-${dmg} HP</span>, received <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(gift)}>${CombatEngine.getFullRuneName(gift)}</strong>!`;
+            } else if (verdict === 'cursedUpgrade') {
+              const dmg = hurtPlayer(4 + f * 2);
+              const pRune = polishRandomEquipped();
+              verdictBody = pRune
+                ? `"Hot iron sears both hand and stone!" <span style="color:#fca5a5">-${dmg} HP</span>, honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(pRune.type).color}" ${CombatEngine.runeTipAttrs(pRune)}>${CombatEngine.getFullRuneName(pRune)}</strong>!`
+                : `"He strikes your ribs." <span style="color:#fca5a5">-${dmg} HP.</span>`;
+            } else if (verdict === 'halfHpMiracle') {
+              const cut = Math.max(3, Math.floor(state.hp * 0.35));
+              const dmg = hurtPlayer(cut);
+              const gift = pickGiftRune(3);
+              const gColor = CombatEngine.getGemMeta(gift.type).color;
+              GameAudio.victory();
+              verdictBody = `"A staggering sacrifice!" <span style="color:#fca5a5">-${dmg} HP</span>, claimed <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(gift)}>${CombatEngine.getFullRuneName(gift)}</strong>!`;
+            } else if (verdict === 'coinForHeal') {
+              const extra = Math.min(state.gold, 2 + f);
+              state.gold -= extra;
+              state.maxHp += 2;
+              state.hp = state.maxHp;
+              GameAudio.heal();
+              verdictBody = `"Coin melts into pure warmth." <span style="color:#fca5a5">-${extra} Coins</span>, <strong style="color:#4ade80">+2 Max HP & Full Heal!</strong>`;
+            } else if (verdict === 'ambushHit') {
+              const dmg = hurtPlayer((highStakes ? 7 : 5) + f * 2);
+              verdictBody = `"A hidden dagger flashes beneath his cloak!" <span style="color:#fca5a5">-${dmg} HP.</span>`;
+            } else if (verdict === 'heavySmite') {
+              const dmg = hurtPlayer((highStakes ? 9 : 7) + f * 3);
+              verdictBody = `"His iron staff crashes down without mercy!" <span style="color:#fca5a5">-${dmg} HP.</span>`;
+            } else if (verdict === 'mugging') {
+              const dmg = hurtPlayer(3 + f * 2);
+              const stolen = Math.min(state.gold, 4 + f * 2);
+              state.gold -= stolen;
+              verdictBody = `"A brutal toll for your hesitation!" <span style="color:#fca5a5">-${dmg} HP & -${stolen} Coins.</span>`;
+            } else if (verdict === 'vitalDrain') {
+              if (state.maxHp > 26) {
+                state.maxHp -= 2;
+                state.hp = Math.min(state.hp, state.maxHp);
+                GameAudio.hurt();
+                verdictBody = `"Chill fingers siphon your vigor." <span style="color:#fca5a5">-2 Max HP.</span>`;
+              } else {
+                const dmg = hurtPlayer(6 + f * 2);
+                verdictBody = `"A cold curse bites your chest." <span style="color:#fca5a5">-${dmg} HP.</span>`;
+              }
+            } else if (verdict === 'stealGold') {
+              const stolen = Math.min(state.gold, Math.round(((highStakes ? 7 : 5) + Math.floor(Math.random() * 4)) * fScale));
+              state.gold -= stolen;
+              GameAudio.hurt();
+              verdictBody = stolen > 0
+                ? `"A steep toll for speaking carelessly." <span style="color:#fca5a5">Lost ${stolen} Coins.</span>`
+                : `"Nothing left to claim... he strikes your ribs instead!" (${hurtPlayer(4 + f)} HP)`;
+            } else {
+              const dmg = hurtPlayer((highStakes ? 7 : 5) + f * 2);
+              verdictBody = `"A bitter omen marks your ribs." <span style="color:#fca5a5">-${dmg} HP.</span>`;
+            }
+            updateHud();
+            openSimpleModal(verdictTitle, `<p>${verdictBody}</p>`, () => {});
+          };
+        });
+      },
+      { hideClose: true }
+    );
+  }
+
+  function openQuestModal() {
+    const quests = [
+      {
+        key: 'amber',
+        trial: 'Win a fight with the same stone in Beat 1 and Beat 5',
+        power: 'Beat 5 echoes Beat 1 at 50% power',
+        ready: Boolean(state.questStats.sameFirstLastWin),
+      },
+      {
+        key: 'turquoise',
+        trial: 'Slay an Extra Hard foe',
+        power: 'Bonus +8 DMG & +4 Block strike at end of Beat 5',
+        ready: state.questStats.eliteWins >= 1,
+      },
+      {
+        key: 'pearl',
+        trial: 'Hold 6 or more stones in your Collection',
+        power: 'Beat 1 grants +4 Block & +4 HP',
+        ready: state.library.length >= 6,
+      },
+      {
+        key: 'diamond',
+        trial: 'Hold 25+ Coins at once',
+        power: 'Beat 1 gains +4 DMG & +4 Block every cycle',
+        ready: state.gold >= 25,
+      },
+    ];
+
+    openSimpleModal(
+      'ANCIENT QUEST SHRINE // SUPER RUNES',
+      `<div class="choice-grid">
+         ${quests
+           .map((q) => {
+             const meta = CombatEngine.SUPER_GEMS[q.key];
+             const claimed = Boolean(state.superRelics[q.key]);
+             return `
+               <div class="choice-card ${claimed ? 'equipped' : ''}">
+                 <div style="display:flex;align-items:center;gap:8px">
+                   ${CombatEngine.renderSuperGemImg(q.key, true)}
+                   <strong style="color:${meta.color};font-size:15px">${meta.gem}</strong>
+                 </div>
+                 <span style="font-size:12px;color:var(--muted)">${q.trial}</span>
+                 <span style="font-size:12px;color:#fde68a">${q.power}</span>
+                 <button class="pixel-btn small ${claimed ? 'gold' : q.ready ? 'primary' : ''}" data-claim-quest="${q.key}" ${
+                   claimed || !q.ready ? 'disabled' : ''
+                 }>
+                   ${claimed ? 'AWAKENED' : q.ready ? 'CLAIM SUPER RUNE' : 'INCOMPLETE'}
+                 </button>
+               </div>
+             `;
+           })
+           .join('')}
+       </div>`,
+      (b) => {
+        b.querySelectorAll('[data-claim-quest]').forEach((btn) => {
+          btn.onclick = () => {
+            const k = btn.dataset.claimQuest;
+            state.superRelics[k] = true;
+            GameAudio.victory();
+            openQuestModal();
+          };
+        });
+      }
+    );
+  }
+
+  function applyPolishToRuneObject(r, times = 1, slotHint = null) {
+    if (!r || times <= 0) return;
+    const t = slotHint || r.type;
+    for (let k = 0; k < times; k++) {
+      r.honedCount = (r.honedCount || 0) + 1;
+      let buffed = false;
+      if (r.atk) { r.atk += 2; buffed = true; }
+      if (r.blk) { r.blk += 2; buffed = true; }
+      if (r.tempBlk) { r.tempBlk += 2; buffed = true; }
+      if (r.thorns) { r.thorns += 1; buffed = true; }
+      if (r.pierce) { r.pierce += 1; buffed = true; }
+      if (r.condAtk) { r.condAtk += 2; buffed = true; }
+      if (r.condBlk) { r.condBlk += 2; buffed = true; }
+      if (r.bonusIfPrevA) { r.bonusIfPrevA += 1; buffed = true; }
+      if (r.pctHp) { r.pctHp += 3; buffed = true; }
+      if (r.doom) { r.doom += 1; buffed = true; }
+      if (r.heal) { r.heal += 1; buffed = true; }
+      if (r.gold) { r.gold += 1; buffed = true; }
+      if (r.weakenAtk) { r.weakenAtk += 1; buffed = true; }
+      if (r.cleanseDoom) { r.cleanseDoom += 1; buffed = true; }
+      if (r.perBattleAtk) { r.perBattleAtk += 1; buffed = true; }
+      if (r.perBattleBlk) { r.perBattleBlk += 1; buffed = true; }
+      if (r.growAtkPerUse) { r.growAtkPerUse += 1; buffed = true; }
+      if (r.growBlkPerUse) { r.growBlkPerUse += 1; buffed = true; }
+      if (r.growDoomPerUse) { r.growDoomPerUse += 1; buffed = true; }
+      if (r.growHealPerUse) { r.growHealPerUse += 1; buffed = true; }
+      if (!buffed) {
+        if (t === 'A') r.atk = (r.atk || 0) + 2;
+        else if (t === 'B') r.blk = (r.blk || 0) + 2;
+        else if (t === 'C') r.doom = (r.doom || 0) + 1;
+        else if (t === 'D') r.heal = (r.heal || 0) + 1;
+      }
+    }
+    if (!r.name.endsWith('+')) r.name = `${r.name}+`;
+    if (r.honedCount > 0) {
+      const cleanDesc = String(r.desc || '').replace(/\s*\(Honed \+\d+\)$/, '');
+      r.desc = `${cleanDesc} (Honed +${r.honedCount})`;
+    }
+  }
+
+  function applyPolishToRune(type) {
+    const r = state.runes[type];
+    if (!r) return;
+    applyPolishToRuneObject(r, 1, type);
+  }
+
+  function upgradeRandomEquippedTier() {
+    const candidates = ['A', 'B', 'C', 'D'].filter(
+      (t) => state.runes[t] && state.runes[t].rarityIdx < CombatEngine.MAX_STANDARD_RARITY
+    );
+    if (!candidates.length) return null;
+    const t = pickRandom(candidates);
+    const oldR = state.runes[t];
+    const upgraded = CombatEngine.getRandomRuneAtRarity(t, oldR.rarityIdx + 1, getOwnedRuneNames());
+    if (oldR.honedCount) applyPolishToRuneObject(upgraded, oldR.honedCount, t);
+    state.library = state.library.filter((r) => r.uid !== oldR.uid);
+    addRuneToLibrary(upgraded, true);
+    return upgraded;
+  }
+
+  function openShopModal() {
+    const stock = state.shopStock;
+    const items = (stock && stock.items) || [];
+    const coinHtml = CombatEngine.renderCoinImg();
+    const refreshCost = 5 + (state.shopRefreshCount || 0);
+
+    function renderShopItemVisual(item) {
+      if (item.rune) {
+        return `<img class="item-icon" src="${
+          CombatEngine.isRuneDual(item.rune)
+            ? PixelSprites.getMultiGemDataUrl(CombatEngine.getRuneTypes(item.rune))
+            : PixelSprites.getGemDataUrl(item.rune.type)
+        }" alt="${item.name}" />`;
+      }
+      return `<img class="item-icon" src="${PixelSprites.getDataUrl(item.sprite || 'item_vial', 0)}" alt="${item.name}" />`;
+    }
+
+    function getItemTipAttrs(item) {
+      if (item.rune) return CombatEngine.runeTipAttrs(item.rune);
+      return `data-tip-title="${item.name}" data-tip-sub="${item.sub || 'Store Item'}" data-tip-desc="${item.desc}" data-tip-color="${item.color}"`;
+    }
+
+    openSimpleModal(
+      `GEM MERCHANT // FLOOR ${state.floor} BAZAAR`,
+      `<div class="shop-store-shell">
+         <canvas id="shop-scene-canvas" class="scene-canvas" width="320" height="118"></canvas>
+         <div class="shop-counter">
+           ${items
+             .map((item, idx) => {
+               const polishUnavailable = item.id === 'polish' && !state.runes[item.polishType];
+               const vialFull = (item.id === 'vial' || item.id === 'bandage') && state.hp >= state.maxHp;
+               const cantAfford = !item.isFree && state.gold < item.cost;
+               const disabled = item.sold || polishUnavailable || vialFull || cantAfford;
+               const tagText = item.sold
+                 ? 'SOLD'
+                 : vialFull
+                 ? 'FULL HP'
+                 : polishUnavailable
+                 ? 'NONE'
+                 : item.isFree
+                 ? 'FREE!'
+                 : `${coinHtml} ${item.cost}`;
+               return `
+                 <div class="shop-pedestal ${item.sold ? 'sold' : ''}" ${getItemTipAttrs(item)}>
+                   ${item.discountPct > 0 && !item.sold ? `<span class="shop-discount-tag">-${item.discountPct}%</span>` : ''}
+                   <div class="shop-item-display" data-buy-idx="${idx}">
+                     ${renderShopItemVisual(item)}
+                   </div>
+                   <span class="shop-item-name" style="color:${item.color}">${item.name}</span>
+                   <button class="price-tag" data-buy-btn="${idx}" ${disabled ? 'disabled' : ''}>
+                     ${tagText}
+                   </button>
+                 </div>
+               `;
+             })
+             .join('')}
+         </div>
+         <div class="shop-footer-bar">
+           <button class="pixel-btn small gold" id="btn-refresh-shop" ${state.gold < refreshCost ? 'disabled' : ''}>
+             ↻ REFRESH STOCK ${CombatEngine.renderCoinSpan(refreshCost)}
+           </button>
+         </div>
+       </div>`,
+      (b) => {
+        mountShopSceneCanvas(document.getElementById('shop-scene-canvas'));
+        function buyItem(idx) {
+          const item = items[idx];
+          if (!item || item.sold) return;
+          if (!item.isFree && state.gold < item.cost) return;
+          if ((item.id === 'vial' || item.id === 'bandage') && state.hp >= state.maxHp) return;
+          if (item.id === 'polish' && !state.runes[item.polishType]) return;
+
+          if (!item.isFree) state.gold -= item.cost;
+          item.sold = true;
+
+          if (item.id === 'vial') {
+            state.hp = Math.min(state.maxHp, state.hp + 12);
+            GameAudio.heal();
+          } else if (item.id === 'bandage') {
+            state.hp = Math.min(state.maxHp, state.hp + 8);
+            GameAudio.heal();
+          } else if (item.id === 'ration') {
+            state.hp = Math.min(state.maxHp, state.hp + 7);
+            state.gold += 1;
+            GameAudio.heal();
+          } else if (item.id === 'polish') {
+            applyPolishToRune(item.polishType);
+            GameAudio.coin();
+          } else if (item.rune) {
+            addRuneToLibrary(item.rune, true);
+            GameAudio.victory();
+          } else if (item.id === 'charm') {
+            state.maxHp += 2;
+            state.hp = Math.min(state.maxHp, state.hp + 4);
+            GameAudio.heal();
+          } else if (item.id === 'tonic') {
+            state.maxHp += 4;
+            state.hp = Math.min(state.maxHp, state.hp + 4);
+            GameAudio.heal();
+          } else if (item.id === 'twin_polish') {
+            const active = ['A', 'B', 'C', 'D'].filter((t) => state.runes[t]);
+            if (active.length) applyPolishToRune(pickRandom(active));
+            if (active.length) applyPolishToRune(pickRandom(active));
+            GameAudio.victory();
+          } else if (item.id === 'crucible') {
+            if (state.loanedType && !state.researchReady) {
+              state.researchFightsDone = 1;
+              state.researchReady = true;
+            } else {
+              const active = ['A', 'B', 'C', 'D'].filter((t) => state.runes[t]);
+              if (active.length) applyPolishToRune(pickRandom(active));
+            }
+            GameAudio.victory();
+          } else if (item.id === 'satchel') {
+            state.bonusFightGold = (state.bonusFightGold || 0) + 1;
+            GameAudio.coin();
+          } else if (item.id === 'barter_seal') {
+            state.researchUsesThisFloor = 0;
+            state.hp = Math.min(state.maxHp, state.hp + 6);
+            GameAudio.heal();
+          } else if (item.id === 'heart_gold') {
+            state.maxHp += 7;
+            state.hp = state.maxHp;
+            GameAudio.heal();
+          } else if (item.id === 'archmage') {
+            upgradeRandomEquippedTier();
+            GameAudio.victory();
+          } else if (item.id === 'enchant_x2') {
+            enchantRandomEquipped(2);
+            GameAudio.victory();
+          } else if (item.id === 'enchant_x3') {
+            enchantRandomEquipped(3);
+            GameAudio.victory();
+          } else if (item.id === 'lucky_winner') {
+            state.gold += 25;
+            GameAudio.victory();
+          } else if (item.id === 'relic_frag') {
+            const unowned = Object.keys(CombatEngine.SUPER_GEMS).filter((k) => !state.superRelics[k]);
+            if (unowned.length > 0) {
+              state.superRelics[pickRandom(unowned)] = true;
+            } else {
+              const bonusR = pickUnownedRune(rollWeightedType(), 4);
+              if (bonusR) addRuneToLibrary(bonusR, true);
+              else ['A', 'B', 'C', 'D'].forEach((t) => applyPolishToRune(t));
+            }
+            GameAudio.victory();
+          }
+
+          updateHud();
+          openShopModal();
+        }
+
+        b.querySelectorAll('[data-buy-btn]').forEach((el) => {
+          el.onclick = () => buyItem(Number(el.dataset.buyBtn));
+        });
+        b.querySelectorAll('[data-buy-idx]').forEach((el) => {
+          el.onclick = () => buyItem(Number(el.dataset.buyIdx));
+        });
+
+        const refreshBtn = b.querySelector('#btn-refresh-shop');
+        if (refreshBtn) {
+          refreshBtn.onclick = () => {
+            if (state.gold < refreshCost) return;
+            state.gold -= refreshCost;
+            state.shopRefreshCount = (state.shopRefreshCount || 0) + 1;
+            state.shopStock = buildShopStock(state.floor);
+            GameAudio.coin();
+            updateHud();
+            openShopModal();
+          };
+        }
+      }
+    );
+  }
+
+  function rollDropRarityByStars(stars, minRarity = 0, floorNum = (state && state.floor) || 1) {
+    const fb = Math.max(0, floorNum - 1);
+    const r = Math.random();
+    if (stars >= 5) return 5;
+    if (stars === 4 || minRarity >= 3) {
+      const rPct = Math.max(0.15, 0.6 - fb * 0.1);
+      const urPct = 0.3 + fb * 0.04;
+      if (r < rPct) return 3;
+      if (r < rPct + urPct) return 4;
+      return 5;
+    }
+    if (stars === 3) {
+      const cPct = Math.max(0.12, 0.7 - fb * 0.14);
+      const uPct = 0.15 + Math.min(0.12, fb * 0.02);
+      const rPct = 0.1 + fb * 0.07;
+      const urPct = 0.04 + fb * 0.035;
+      if (r < cPct) return 1;
+      if (r < cPct + uPct) return 2;
+      if (r < cPct + uPct + rPct) return 3;
+      if (r < cPct + uPct + rPct + urPct) return 4;
+      return 5;
+    }
+    if (stars === 2) {
+      const cPct = Math.max(0.18, 0.8 - fb * 0.14);
+      const uPct = 0.15 + Math.min(0.16, fb * 0.05);
+      const rPct = 0.05 + fb * 0.06;
+      const urPct = fb * 0.025;
+      if (r < cPct) return 1;
+      if (r < cPct + uPct) return 2;
+      if (r < cPct + uPct + rPct) return 3;
+      if (r < cPct + uPct + rPct + urPct) return 4;
+      return 5;
+    }
+    // 1★: Floor 1 is 90% Common / 10% Uncommon; deeper floors shift upward into U/R/UR
+    const cPct = Math.max(0.25, 0.9 - fb * 0.14);
+    const uPct = 0.1 + fb * 0.08;
+    const rPct = fb * 0.045;
+    if (r < cPct) return 1;
+    if (r < cPct + uPct) return 2;
+    if (r < cPct + uPct + rPct) return 3;
+    return 4;
+  }
+
+  function offerVictoryLoot(goldEarned = 0, includeDrops = true, lootOpts = {}) {
+    const isBoss = Boolean(lootOpts.isBoss);
+    const isElite = Boolean(lootOpts.isElite);
+    const stars = lootOpts.stars || (isBoss ? 5 : isElite ? 4 : 1);
+    const minRarity = lootOpts.minRarity || 0;
+    const onDone = lootOpts.onDone || null;
+    // Exclude any slot currently being researched at the Researcher Lab AND any rune already owned
+    const blockedType = state.loanedType || null;
+    const allowedAll = ['A', 'B', 'C', 'D'].filter((t) => t !== blockedType);
+
+    const usedNames = new Set();
+    function pickDropForType(t, rarIdx) {
+      const cand = pickUnownedRune(t, rarIdx, usedNames, allowedAll);
+      if (cand) {
+        usedNames.add(getBaseRuneName(cand.name));
+        return cand;
+      }
+      return null;
+    }
+
+    let drops = [];
+    if (includeDrops && allowedAll.length > 0) {
+      let t1 = rollWeightedType();
+      if (!allowedAll.includes(t1)) t1 = pickRandom(allowedAll);
+      const rest = allowedAll.filter((x) => x !== t1);
+      const t2 = rest.length ? pickRandom(rest) : t1;
+      if (isBoss) {
+        drops = [pickDropForType(t1, 5), pickDropForType(t2, 5)].filter(Boolean);
+      } else {
+        drops = [t1, t2].map((t) => pickDropForType(t, rollDropRarityByStars(stars, minRarity))).filter(Boolean);
+      }
+    }
+
+    let goldClaimed = goldEarned <= 0;
+    let runeResolved = drops.length === 0;
+    let doneFired = false;
+
+    function finishLoot() {
+      if (doneFired) return;
+      doneFired = true;
+      closeModal();
+      if (onDone) onDone();
+    }
+
+    function maybeFinish() {
+      if (goldClaimed && runeResolved) {
+        finishLoot();
+      }
+    }
+
+    openSimpleModal(
+      'SPOILS OF VICTORY',
+      `<div class="loot-stage">
+         ${
+           goldEarned > 0
+             ? `<div class="loot-gold-row" id="loot-gold-row">
+                  <button class="pixel-btn gold loot-gold-btn" id="btn-claim-gold">
+                    ${CombatEngine.renderCoinSpan(goldEarned, '+')} <span>PICK UP GOLD</span>
+                  </button>
+                </div>`
+             : ''
+         }
+         ${
+           drops.length > 0
+             ? `<div class="loot-runes-row">
+                  ${drops
+                    .map((drop, idx) => {
+                      const t = drop.type;
+                      const meta = CombatEngine.getGemMeta(t);
+                      const shade = CombatEngine.getRuneShadeFilter(drop);
+                      return `
+                        <button class="loot-rune-inspect" data-take-drop="${idx}" ${CombatEngine.runeTipAttrs(drop)}>
+                          <div class="loot-gem-halo">
+                            ${CombatEngine.renderRuneGemImg(drop, true, shade)}
+                          </div>
+                          <div class="loot-rune-title-line">
+                            <strong style="color:${meta.color};font-size:16px">${drop.name}</strong>
+                            <span class="rarity-code">${CombatEngine.getRarityCode(drop.rarityIdx)}</span>
+                          </div>
+                          <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(drop)}</div>
+                          <span class="loot-rune-sub">${drop.desc}</span>
+                        </button>
+                      `;
+                    })
+                    .join('')}
+                </div>
+                <div style="display:flex;justify-content:center">
+                  <button class="pixel-btn small" id="btn-skip-drop">PASS ${CombatEngine.renderCoinSpan(3, '+')}</button>
+                </div>`
+             : ''
+         }
+       </div>`,
+      (b) => {
+        document.getElementById('modal-close').onclick = () => finishLoot();
+
+        const goldBtn = b.querySelector('#btn-claim-gold');
+        if (goldBtn) {
+          goldBtn.onclick = () => {
+            if (goldClaimed) return;
+            goldClaimed = true;
+            state.gold += goldEarned;
+            GameAudio.coin();
+            const row = b.querySelector('#loot-gold-row');
+            if (row) row.remove();
+            else goldBtn.remove();
+            updateHud();
+            maybeFinish();
+          };
+        }
+        b.querySelectorAll('[data-take-drop]').forEach((btn) => {
+          btn.onclick = () => {
+            if (runeResolved) return;
+            runeResolved = true;
+            const drop = drops[Number(btn.dataset.takeDrop)];
+            addRuneToLibrary(drop, true);
+            GameAudio.victory();
+            b.querySelectorAll('[data-take-drop]').forEach((x) => {
+              x.disabled = true;
+              if (x === btn) x.classList.add('claimed');
+            });
+            const skipBtn = b.querySelector('#btn-skip-drop');
+            if (skipBtn) skipBtn.disabled = true;
+            updateHud();
+            maybeFinish();
+          };
+        });
+        const skipBtn = b.querySelector('#btn-skip-drop');
+        if (skipBtn) {
+          skipBtn.onclick = () => {
+            if (runeResolved) return;
+            runeResolved = true;
+            state.gold += 3;
+            GameAudio.coin();
+            skipBtn.disabled = true;
+            b.querySelectorAll('[data-take-drop]').forEach((x) => (x.disabled = true));
+            updateHud();
+            maybeFinish();
+          };
+        }
+      }
+    );
+  }
+
+  function renderScientistHeader() {
+    return `<canvas id="lab-scene-canvas" class="scene-canvas" width="320" height="118"></canvas>`;
+  }
+
+  function getSecretSacrificeSet(slotType) {
+    const picks = [];
+    for (let rar = 0; rar <= CombatEngine.MAX_STANDARD_RARITY; rar++) {
+      const pool = state.library
+        .filter((r) => !r.loaned && (r.rarityIdx || 0) === rar && CombatEngine.getRuneTypes(r).includes(slotType))
+        .slice()
+        .sort((a, b) => {
+          const aEq = Object.values(state.runes || {}).some((eq) => eq && eq.uid === a.uid) ? 1 : 0;
+          const bEq = Object.values(state.runes || {}).some((eq) => eq && eq.uid === b.uid) ? 1 : 0;
+          if (aEq !== bEq) return aEq - bEq;
+          return (a.honedCount || 0) - (b.honedCount || 0);
+        });
+      if (!pool.length) return null;
+      picks.push(pool[0]);
+    }
+    return picks;
+  }
+
+  function openResearcherModal() {
+    const SECRET_COST = 40;
+    const uses = state.researchUsesThisFloor || 0;
+    const cost = Math.round(8 * Math.pow(1.2, uses));
+    const secretEligible = ['A', 'B', 'C', 'D'].filter((t) => getSecretSacrificeSet(t) !== null);
+
+    function renderSecretSectionHtml() {
+      if (!secretEligible.length) return '';
+      return `
+        <div class="seal-box" style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <strong>✦ SECRET SYNTHESIS READY (Instant — Combines 1 of each rarity S→L)</strong>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            ${secretEligible
+              .map((t) => {
+                const meta = CombatEngine.getGemMeta(t);
+                return `
+                  <button class="pixel-btn gold small" data-forge-secret="${t}" ${state.gold < SECRET_COST ? 'disabled' : ''}>
+                    ${CombatEngine.renderGemImg(t)}
+                    <span>FORGE ${meta.gem.toUpperCase()} SECRET</span>
+                    ${CombatEngine.renderCoinSpan(SECRET_COST)}
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function bindSecretButtons(containerEl) {
+      containerEl.querySelectorAll('[data-forge-secret]').forEach((btn) => {
+        btn.onclick = () => {
+          const t = btn.dataset.forgeSecret;
+          const sac = getSecretSacrificeSet(t);
+          if (!sac || state.gold < SECRET_COST) return;
+          state.gold -= SECRET_COST;
+          const sacUids = new Set(sac.map((r) => r.uid));
+          state.library = state.library.filter((r) => !sacUids.has(r.uid));
+          ['A', 'B', 'C', 'D'].forEach((s) => {
+            if (state.runes[s] && sacUids.has(state.runes[s].uid)) {
+              state.runes[s] = null;
+              autoEquipFallback(s);
+            }
+          });
+          const secret = CombatEngine.getSecretRune(t, getOwnedRuneNames());
+          addRuneToLibrary(secret, true);
+          state.researcherVisited = true;
+          GameAudio.victory();
+          updateHud();
+
+          const sm = CombatEngine.getGemMeta(secret.type);
+          const shade = CombatEngine.getRuneShadeFilter(secret);
+          openSimpleModal(
+            'RUNE RESEARCHER // SECRET SYNTHESIZED!',
+            `<div class="scientist-lab-shell">
+               ${renderScientistHeader()}
+               <p style="margin:0;color:#fde68a;font-size:13px">"BY THE STARS! Six rarities fused instantaneously into an impossible stone!"</p>
+               <div class="loot-stage">
+                 <div class="loot-runes-row">
+                   <button class="loot-rune-inspect claimed" id="btn-secret-done" ${CombatEngine.runeTipAttrs(secret)}>
+                     <div class="loot-gem-halo">
+                       ${CombatEngine.renderRuneGemImg(secret, true, shade)}
+                     </div>
+                     <div class="loot-rune-title-line">
+                       <strong style="color:${sm.color};font-size:17px">${secret.name}</strong>
+                       <span class="rarity-code">${CombatEngine.getRarityCode(secret.rarityIdx)}</span>
+                     </div>
+                     <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(secret)}</div>
+                     <span class="loot-rune-sub">${secret.desc}</span>
+                   </button>
+                 </div>
+                 <div style="display:flex;justify-content:center">
+                   <button class="pixel-btn gold" id="btn-secret-claim">CONTINUE</button>
+                 </div>
+               </div>
+             </div>`,
+            (b2) => {
+              mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+              b2.querySelector('#btn-secret-claim').onclick = closeModal;
+              b2.querySelector('#btn-secret-done').onclick = closeModal;
+            }
+          );
+        };
+      });
+    }
+
+    // Case 1: Research is finished! Same rune-reward inspection interface + Reject option + carry honed bonus
+    if (state.loanedType && state.researchReady) {
+      state.researcherVisited = true;
+      const t = state.loanedType;
+      const oldRune = state.loanedRune;
+      const meta = CombatEngine.getGemMeta(t);
+      const options = CombatEngine.getNextRarityOptions(oldRune, oldRune.rarityIdx, 0, getOwnedRuneNames());
+      const honedSteps = oldRune.honedCount || (String(oldRune.name || '').endsWith('+') ? 1 : 0);
+      if (honedSteps > 0) {
+        options.forEach((opt) => applyPolishToRuneObject(opt, honedSteps, opt.type));
+      }
+
+      openSimpleModal(
+        'RUNE RESEARCHER // BREAKTHROUGH!',
+        `<div class="scientist-lab-shell">
+           ${renderScientistHeader()}
+           <p style="margin:0;color:#e2e8f0;font-size:13px">"Crucible synthesis complete! Inspect your refined evolutions of <strong class="rune-tip-target" style="color:${meta.color}" ${CombatEngine.runeTipAttrs(oldRune)}>${oldRune.name}</strong>:"</p>
+           <div class="loot-stage">
+             <div class="loot-runes-row">
+               ${options
+                 .map((opt, idx) => {
+                   const om = CombatEngine.getGemMeta(opt.type);
+                   const shade = CombatEngine.getRuneShadeFilter(opt);
+                   return `
+                     <button class="loot-rune-inspect" data-pick-opt="${idx}" ${CombatEngine.runeTipAttrs(opt)}>
+                       <div class="loot-gem-halo">
+                         ${CombatEngine.renderRuneGemImg(opt, true, shade)}
+                       </div>
+                       <div class="loot-rune-title-line">
+                         <strong style="color:${om.color};font-size:16px">${opt.name}</strong>
+                         <span class="rarity-code">${CombatEngine.getRarityCode(opt.rarityIdx)}</span>
+                       </div>
+                       <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(opt)}</div>
+                       <span class="loot-rune-sub">${opt.desc}</span>
+                     </button>
+                   `;
+                 })
+                 .join('')}
+             </div>
+             <div style="display:flex;justify-content:center">
+               <button class="pixel-btn danger small" id="btn-reject-research">REJECT BOTH (TAKE ${oldRune.name.toUpperCase()} BACK)</button>
+             </div>
+           </div>
+         </div>`,
+        (b) => {
+          mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+          b.querySelectorAll('[data-pick-opt]').forEach((btn) => {
+            btn.onclick = () => {
+              const chosen = options[Number(btn.dataset.pickOpt)];
+              state.library = state.library.filter((r) => r.uid !== oldRune.uid);
+              addRuneToLibrary(chosen, true);
+              state.loanedType = null;
+              state.loanedRune = null;
+              state.researchReady = false;
+              state.researchFightsDone = 0;
+              GameAudio.victory();
+              closeModal();
+            };
+          });
+          b.querySelector('#btn-reject-research').onclick = () => {
+            oldRune.loaned = false;
+            state.runes[t] = oldRune;
+            state.loanedType = null;
+            state.loanedRune = null;
+            state.researchReady = false;
+            state.researchFightsDone = 0;
+            GameAudio.insult();
+            const line = INSULTS[Math.floor(Math.random() * INSULTS.length)];
+            openSimpleModal(
+              'RUNE RESEARCHER // FURIOUS',
+              `<div class="scientist-lab-shell">
+                 ${renderScientistHeader()}
+                 <div class="researcher-quote">${line}</div>
+                 <p style="font-size:12px;color:var(--muted)">You quietly pocket your old <strong class="rune-tip-target" ${CombatEngine.runeTipAttrs(oldRune)}>${oldRune.name}</strong> while he knocks over a beaker.</p>
+                 <button class="pixel-btn" id="btn-leave-insult">WALK AWAY SLOWLY</button>
+               </div>`,
+              (b2) => {
+                mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+                b2.querySelector('#btn-leave-insult').onclick = closeModal;
+              }
+            );
+          };
+        }
+      );
+      return;
+    }
+
+    // Case 2: Currently researching
+    if (state.loanedType && !state.researchReady) {
+      state.researcherVisited = true;
+      openSimpleModal(
+        'RUNE RESEARCHER // IN PROGRESS',
+        `<div class="scientist-lab-shell">
+           ${renderScientistHeader()}
+           <div style="display:flex;align-items:center;gap:10px;padding:6px 0">
+             ${CombatEngine.renderRuneGemImg(state.loanedRune, true)}
+             <strong class="rune-tip-target" ${CombatEngine.runeTipAttrs(state.loanedRune)}>${state.loanedRune.name}</strong>
+             <span style="color:#94a3b8;font-size:12px">— Crucible heating: win 1 fight to finish</span>
+           </div>
+           ${renderSecretSectionHtml()}
+         </div>`,
+        (b) => {
+          mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+          bindSecretButtons(b);
+        }
+      );
+      return;
+    }
+
+    // Case 3: Clean list of all unloaned runes inside Lab UI sorted by rarity (+20% repeat cost per floor)
+    state.researcherVisited = true;
+    const candidates = state.library
+      .filter((r) => !r.loaned)
+      .slice()
+      .sort((a, b) => {
+        if ((a.rarityIdx || 0) !== (b.rarityIdx || 0)) return (a.rarityIdx || 0) - (b.rarityIdx || 0);
+        return (a.acquiredSeq || 0) - (b.acquiredSeq || 0);
+      });
+    let selectedUid = (candidates.find((r) => (r.rarityIdx || 0) < CombatEngine.MAX_STANDARD_RARITY) || {}).uid || null;
+
+    openSimpleModal(
+      'RUNE RESEARCHER // LAB BENCH',
+      `<div class="scientist-lab-shell">
+         ${renderScientistHeader()}
+         ${renderSecretSectionHtml()}
+         <div class="researcher-lab">
+           <div class="researcher-list">
+             ${candidates
+               .map((r) => {
+                 const meta = CombatEngine.getGemMeta(r.type);
+                 const maxTier = (r.rarityIdx || 0) >= CombatEngine.MAX_STANDARD_RARITY;
+                 const sel = r.uid === selectedUid;
+                 return `
+                   <button class="researcher-toggle rune-tip-target ${sel ? 'selected' : ''}" data-pick-uid="${r.uid}" ${
+                     maxTier ? 'disabled' : ''
+                   } ${CombatEngine.runeTipAttrs(r)}>
+                     ${CombatEngine.renderRuneGemImg(r)}
+                     <span style="color:${meta.color}">${r.name}</span>
+                     <span class="rarity-code">${CombatEngine.getRarityCode(r.rarityIdx)}</span>
+                   </button>
+                 `;
+               })
+               .join('')}
+           </div>
+           <button class="pixel-btn gold researcher-arrow-btn" id="btn-submit-research" ${
+             state.gold < cost || !selectedUid ? 'disabled' : ''
+           }>
+             &#10140; ${CombatEngine.renderCoinSpan(cost)}
+           </button>
+         </div>
+         ${uses > 0 ? `<div style="font-size:11px;color:#94a3b8">Repeat lab surcharge this floor (+20% per use)</div>` : ''}
+       </div>`,
+      (b) => {
+        mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+        bindSecretButtons(b);
+        const submitBtn = b.querySelector('#btn-submit-research');
+        const toggleBtns = b.querySelectorAll('[data-pick-uid]');
+        toggleBtns.forEach((btn) => {
+          btn.onclick = () => {
+            if (btn.disabled) return;
+            selectedUid = btn.dataset.pickUid;
+            toggleBtns.forEach((x) => x.classList.toggle('selected', x.dataset.pickUid === selectedUid));
+            submitBtn.disabled = state.gold < cost || !selectedUid;
+            GameAudio.blip();
+          };
+        });
+        submitBtn.onclick = () => {
+          const target = state.library.find((r) => r.uid === selectedUid && !r.loaned);
+          if (!target || state.gold < cost) return;
+          state.gold -= cost;
+          state.researchUsesThisFloor = (state.researchUsesThisFloor || 0) + 1;
+          target.loaned = true;
+          state.loanedType = target.type;
+          state.loanedRune = target;
+          state.researchFightsDone = 0;
+          state.researchReady = false;
+          state.researcherVisited = true;
+          ['A', 'B', 'C', 'D'].forEach((s) => {
+            if (state.runes[s] && state.runes[s].uid === target.uid) {
+              autoEquipFallback(s);
+            }
+          });
+          GameAudio.blip();
+          closeModal();
+        };
+      }
+    );
+  }
+
+  function getNearestInteractable() {
+    let best = null;
+    let bestDist = 28;
+    for (const e of state.entities) {
+      if (e.kind === 'enemy' && e.defeated) continue;
+      const d = Math.hypot(e.x - state.player.x, e.y - state.player.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  function update(dt, nowMs) {
+    if (!state || modalOpen || state.gameOver) {
+      // Soften campfire slightly when in modal
+      if (state) {
+        const fire = state.entities.find((e) => e.kind === 'campfire');
+        if (fire) {
+          const d = Math.hypot(fire.x - state.player.x, fire.y - state.player.y);
+          const prox = Math.max(0, 1 - d / 160);
+          GameAudio.updateFireProximity(modalOpen ? prox * 0.35 : prox);
+        }
+      }
+      return;
+    }
+
+    const p = state.player;
+    if (state.exitCinematic) {
+      const cin = state.exitCinematic;
+      const gate = state.entities.find((e) => e.kind === 'gate') || { x: 448, y: 148 };
+      if (cin.phase === 'walk') {
+        const targetX = gate.x - 22;
+        const targetY = gate.y + 4;
+        const tx = targetX - p.x;
+        const ty = targetY - p.y;
+        const dist = Math.hypot(tx, ty);
+        if (dist <= 4) {
+          cin.phase = 'jump';
+          cin.t = 0;
+          cin.jumpStartX = p.x;
+          cin.jumpStartY = p.y;
+          p.facing = 1;
+          GameAudio.heal();
+        } else {
+          const speed = p.speed * 1.45;
+          p.x += (tx / dist) * speed * dt;
+          p.y += (ty / dist) * speed * dt;
+          p.facing = tx >= 0 ? 1 : -1;
+          p.walkTimer += dt;
+          if (p.walkTimer > 0.16) {
+            p.walkTimer = 0;
+            GameAudio.step();
+          }
+        }
+      } else if (cin.phase === 'jump') {
+        cin.t += dt * 1.9;
+        const prog = Math.min(1, cin.t);
+        p.x = cin.jumpStartX + (gate.x - cin.jumpStartX) * prog;
+        p.y = cin.jumpStartY + (gate.y + 2 - cin.jumpStartY) * prog;
+        cin.jumpZ = Math.sin(prog * Math.PI) * 26;
+        cin.alpha = prog > 0.65 ? Math.max(0, 1 - (prog - 0.65) / 0.35) : 1;
+        if (prog >= 1) {
+          state.exitCinematic = null;
+          state.hp = state.maxHp;
+          setupFloor(state.floor + 1);
+          updateHud();
+        }
+      }
+      return;
+    }
+
+    let dx = 0;
+    let dy = 0;
+    if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+    if (dx !== 0 || dy !== 0) {
+      moveTarget = null;
+      pendingInteractId = null;
+      const len = Math.hypot(dx, dy);
+      dx /= len;
+      dy /= len;
+    } else if (moveTarget) {
+      if (pendingInteractId) {
+        const targetEnt = state.entities.find((e) => e.id === pendingInteractId);
+        if (!targetEnt || (targetEnt.kind === 'enemy' && targetEnt.defeated)) {
+          pendingInteractId = null;
+          moveTarget = null;
+        } else if (Math.hypot(targetEnt.x - p.x, targetEnt.y - p.y) <= 24) {
+          moveTarget = null;
+          pendingInteractId = null;
+          interactWith(targetEnt);
+          return;
+        }
+      }
+      if (moveTarget) {
+        const tx = moveTarget.x - p.x;
+        const ty = moveTarget.y - p.y;
+        const dist = Math.hypot(tx, ty);
+        if (dist < 4) {
+          moveTarget = null;
+          if (pendingInteractId) {
+            const targetEnt = state.entities.find((e) => e.id === pendingInteractId);
+            pendingInteractId = null;
+            if (targetEnt) interactWith(targetEnt);
+          }
+        } else {
+          dx = tx / dist;
+          dy = ty / dist;
+        }
+      }
+    }
+
+    if (dx !== 0 || dy !== 0) {
+      if (Math.abs(dx) > 0.05) p.facing = dx >= 0 ? 1 : -1;
+      const nx = p.x + dx * p.speed * dt;
+      const ny = p.y + dy * p.speed * dt;
+      // Room bounds inside walls
+      p.x = Math.max(22, Math.min(458, nx));
+      p.y = Math.max(32, Math.min(262, ny));
+      p.walkTimer += dt;
+      if (p.walkTimer > 0.24) {
+        p.walkTimer = 0;
+        GameAudio.step();
+      }
+    }
+
+    // Campfire embers + proximity audio
+    const fire = state.entities.find((e) => e.kind === 'campfire');
+    if (fire) {
+      const d = Math.hypot(fire.x - p.x, fire.y - p.y);
+      const prox = Math.max(0, Math.min(1, 1 - d / 165));
+      GameAudio.updateFireProximity(prox);
+
+      const statusEl = document.getElementById('fire-status');
+      if (prox > 0.65) statusEl.textContent = '🔥 Cozy Hearth Crackling';
+      else if (prox > 0.25) statusEl.textContent = '🔥 Distant Fire Crackle';
+      else statusEl.textContent = '🔥 Quiet Dungeon';
+
+      if (Math.random() < 0.28) {
+        embers.push({
+          x: fire.x + (Math.random() * 10 - 5),
+          y: fire.y - 4,
+          vx: (Math.random() - 0.5) * 8,
+          vy: -12 - Math.random() * 12,
+          life: 0.7 + Math.random() * 0.6,
+          maxLife: 1.2,
+          color: Math.random() < 0.5 ? '#facc15' : '#fb923c',
+        });
+      }
+    }
+
+    for (let i = embers.length - 1; i >= 0; i--) {
+      const em = embers[i];
+      em.x += em.vx * dt;
+      em.y += em.vy * dt;
+      em.life -= dt;
+      if (em.life <= 0) embers.splice(i, 1);
+    }
+
+    // Prompt banner
+    const nearest = getNearestInteractable();
+    const promptEl = document.getElementById('interact-prompt');
+    if (nearest) {
+      const actionLabel =
+        nearest.kind === 'enemy'
+          ? isFightSealedByResearcher(nearest)
+            ? `Inspect Arcane Seal (${nearest.name})`
+            : `Fight ${nearest.name}`
+          : nearest.kind === 'campfire'
+          ? 'Rest at Campfire'
+          : nearest.kind === 'shop'
+          ? 'Browse Gem Merchant Shop'
+          : nearest.kind === 'researcher'
+          ? 'Talk to Rune Researcher'
+          : nearest.kind === 'wanderer'
+          ? 'Speak with Hooded Arbiter'
+          : nearest.kind === 'quest'
+          ? 'Inspect Quest Shrine'
+          : state.bossDefeated
+          ? 'Descend Stairs (Full Heal)'
+          : 'Inspect Sealed Stairs';
+      promptEl.textContent = actionLabel;
+      promptEl.classList.remove('hidden');
+    } else {
+      promptEl.classList.add('hidden');
+    }
+  }
+
+  function lerpRgb(c1, c2, t) {
+    const k = Math.max(0, Math.min(1, t));
+    const r = Math.round(c1[0] + (c2[0] - c1[0]) * k);
+    const g = Math.round(c1[1] + (c2[1] - c1[1]) * k);
+    const b = Math.round(c1[2] + (c2[2] - c1[2]) * k);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function render(nowMs) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const fireFrame = Math.floor(nowMs / 170) % 3;
+
+    // Subtle organic floor palettes that blend smoothly across zones
+    const COL_MARKET = [37, 26, 20];  // warm tavern stone
+    const COL_SANCTUM = [25, 36, 30]; // mossy cavern stone
+    const COL_ARENA = [31, 27, 42];   // weathered slate
+    const COL_LAIR = [25, 16, 28];    // deep basalt
+
+    // 1. Continuous Smoothly-Blended Stone Floor
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const x = c * TILE;
+        const y = r * TILE;
+        const isWall = r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1;
+        const v = floorTiles[r][c];
+        const jit = ((v - 4.5) * 0.65);
+
+        // Smooth blend weights from coordinates (no harsh lines!)
+        const txEast = Math.max(0, Math.min(1, (c - 9) / 6));
+        const txLair = Math.max(0, Math.min(1, (c - 20) / 5));
+        const tySouth = Math.max(0, Math.min(1, (r - 6) / 6));
+
+        const westColor = [
+          COL_MARKET[0] + (COL_SANCTUM[0] - COL_MARKET[0]) * tySouth,
+          COL_MARKET[1] + (COL_SANCTUM[1] - COL_MARKET[1]) * tySouth,
+          COL_MARKET[2] + (COL_SANCTUM[2] - COL_MARKET[2]) * tySouth,
+        ];
+        const midColor = [
+          westColor[0] + (COL_ARENA[0] - westColor[0]) * txEast,
+          westColor[1] + (COL_ARENA[1] - westColor[1]) * txEast,
+          westColor[2] + (COL_ARENA[2] - westColor[2]) * txEast,
+        ];
+        const finalBase = [
+          midColor[0] + (COL_LAIR[0] - midColor[0]) * txLair + jit,
+          midColor[1] + (COL_LAIR[1] - midColor[1]) * txLair + jit,
+          midColor[2] + (COL_LAIR[2] - midColor[2]) * txLair + jit,
+        ];
+
+        if (isWall) {
+          const wCol = r === 0
+            ? [finalBase[0] + 12, finalBase[1] + 9, finalBase[2] + 11]
+            : [finalBase[0] - 4, finalBase[1] - 4, finalBase[2] - 4];
+          ctx.fillStyle = `rgb(${Math.max(8, Math.round(wCol[0]))},${Math.max(8, Math.round(wCol[1]))},${Math.max(8, Math.round(wCol[2]))})`;
+          ctx.fillRect(x, y, TILE, TILE);
+          ctx.fillStyle = 'rgba(10, 7, 14, 0.55)';
+          ctx.fillRect(x, y + TILE - 2, TILE, 2);
+          ctx.fillRect(x + TILE - 1, y, 1, TILE);
+        } else {
+          ctx.fillStyle = `rgb(${Math.round(finalBase[0])},${Math.round(finalBase[1])},${Math.round(finalBase[2])})`;
+          ctx.fillRect(x, y, TILE, TILE);
+          // Soft organic cobblestone seams
+          ctx.fillStyle = 'rgba(10, 8, 16, 0.32)';
+          ctx.fillRect(x, y, TILE, 1);
+          ctx.fillRect(x, y, 1, TILE);
+          if (v === 9) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+            ctx.fillRect(x + 4, y + 6, 4, 2);
+          }
+        }
+      }
+    }
+
+    // 1b. Market Area: Woven Merchant Rug, For-Sale Stall & Researcher Alchemy Corner
+    // Subtle weathered stone pathing & rug
+    ctx.fillStyle = 'rgba(107, 29, 41, 0.72)';
+    ctx.fillRect(104, 58, 56, 34);
+    ctx.strokeStyle = 'rgba(212, 161, 74, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(106.5, 60.5, 51, 29);
+
+    // Merchant For-Sale Stall directly behind/beside Gem Merchant (x: 112..152, y: 28..56)
+    // Timber support posts
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(114, 30, 3, 24);
+    ctx.fillRect(147, 30, 3, 24);
+    // Striped red & parchment awning canopy
+    for (let sx = 0; sx < 40; sx += 4) {
+      ctx.fillStyle = (sx / 4) % 2 === 0 ? '#991b1b' : '#e7d3a7';
+      ctx.fillRect(112 + sx, 26, 4, 9);
+      ctx.fillStyle = (sx / 4) % 2 === 0 ? '#6e1111' : '#bfa87a';
+      ctx.fillRect(112 + sx, 35, 4, 2);
+    }
+    // Wooden display counter & wares for sale
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(113, 46, 38, 8);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(114, 47, 36, 4);
+    // Tiny wares on counter: green potion, ruby gem, gold coin pile
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(119, 43, 3, 4);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(128, 44, 4, 3);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(138, 45, 5, 2);
+    ctx.fillRect(139, 44, 3, 1);
+
+    // Wooden barrels & crates near Market corner
+    ctx.fillStyle = '#5e3618';
+    ctx.fillRect(22, 22, 12, 11);
+    ctx.fillRect(36, 22, 10, 10);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(24, 24, 8, 7);
+    ctx.fillRect(38, 24, 6, 6);
+
+    // Researcher's Alchemy Lab Setup: Specimen Shelf, Lab Workbench, Bubbling Beakers & Microscope
+    ctx.fillStyle = '#3b2214';
+    ctx.fillRect(54, 18, 28, 7);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(57, 19, 3, 4);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(63, 19, 3, 4);
+    ctx.fillStyle = '#c084fc';
+    ctx.fillRect(69, 19, 3, 4);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(75, 19, 3, 4);
+
+    // Lab Bench Table beside Researcher (x: 24..54, y: 46..64)
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(24, 48, 28, 12);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(25, 49, 26, 7);
+    // Glowing cyan flask, purple alembic, emerald condenser & open tome
+    const bubbleY = (Math.floor(nowMs / 240) % 3);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(27, 45, 4, 5);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(28, 43 - bubbleY, 2, 1); // bubbling fizz
+    ctx.fillStyle = '#c084fc';
+    ctx.fillRect(34, 44, 4, 6);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(41, 46, 3, 4);
+    // Brass microscope & open spellbook on right side of bench
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(46, 44, 3, 6);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(38, 51, 9, 4);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(42, 51, 1, 4);
+
+    // 1c. Rest Area & Sanctum Flora: Plants, Ferns, Moss Tufts & Glowing Mushrooms
+    function drawFernPlant(px, py, glowCap = false) {
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(px - 4, py - 1, 8, 3);
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(px - 3, py - 3, 6, 3);
+      ctx.fillRect(px - 5, py, 3, 2);
+      ctx.fillRect(px + 2, py, 3, 2);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(px - 2, py - 4, 2, 2);
+      ctx.fillRect(px + 1, py - 3, 2, 2);
+      if (glowCap) {
+        ctx.fillStyle = '#5eead4';
+        ctx.fillRect(px + 3, py - 2, 2, 2);
+      }
+    }
+    [
+      [26, 178, true],
+      [34, 246, false],
+      [80, 248, true],
+      [40, 192, false],
+      [134, 256, true],
+      [148, 178, false],
+      [74, 174, false],
+      [164, 250, true],
+    ].forEach(([fx, fy, cap]) => drawFernPlant(fx, fy, cap));
+
+    // Creeping wall vines near Sanctum floor edge
+    ctx.fillStyle = '#166534';
+    [22, 48, 86, 122].forEach((vx) => {
+      ctx.fillRect(vx, 266, 14, 3);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(vx + 3, 264, 5, 2);
+      ctx.fillStyle = '#166534';
+    });
+
+    // Subtle stone glow circle under Quest Shrine & Arbiters
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(156, 216, 14, 9, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 1d. Fight Arena Environment: Bones, Skulls, Iron Grates & Discarded Weapons
+    function drawBoneAndSkull(bx, by, withSkull = true) {
+      if (withSkull) {
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(bx, by, 4, 4);
+        ctx.fillStyle = '#1e1b2e';
+        ctx.fillRect(bx + 1, by + 1, 1, 1);
+        ctx.fillRect(bx + 3, by + 1, 1, 1);
+      }
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(bx + 5, by + 2, 6, 2);
+      ctx.fillRect(bx + 4, by + 1, 1, 1);
+      ctx.fillRect(bx + 11, by + 3, 1, 1);
+    }
+    function drawDiscardedSword(sx, sy) {
+      ctx.fillStyle = '#9ca3af'; // blade
+      ctx.fillRect(sx, sy, 8, 2);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(sx + 2, sy + 1, 5, 1);
+      ctx.fillStyle = '#78350f'; // hilt
+      ctx.fillRect(sx - 2, sy - 1, 2, 4);
+      ctx.fillRect(sx - 4, sy, 2, 2);
+    }
+    function drawBrokenShield(dx, dy) {
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(dx, dy, 6, 7);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(dx + 1, dy + 1, 4, 2);
+      ctx.fillStyle = '#1a1726'; // crack
+      ctx.fillRect(dx + 3, dy + 2, 1, 4);
+    }
+
+    drawBoneAndSkull(202, 42, true);
+    drawDiscardedSword(252, 54);
+    drawBoneAndSkull(276, 114, false);
+    drawBrokenShield(206, 178);
+    drawDiscardedSword(262, 232);
+    drawBoneAndSkull(326, 56, true);
+    drawBoneAndSkull(332, 238, true);
+    drawBrokenShield(328, 152);
+
+    // Arena iron drainage grates
+    [
+      [256, 114],
+      [256, 182],
+    ].forEach(([gx, gy]) => {
+      ctx.fillStyle = 'rgba(12, 10, 18, 0.8)';
+      ctx.fillRect(gx, gy, 16, 12);
+      ctx.fillStyle = '#37304a';
+      for (let i = 2; i < 16; i += 4) ctx.fillRect(gx + i, gy + 1, 2, 10);
+    });
+
+    // 1e. Boss Lair: Tattered Crimson Runner, Summoning Sigil, Skulls & Braziers
+    ctx.fillStyle = 'rgba(74, 18, 32, 0.82)';
+    ctx.fillRect(366, 134, 88, 28);
+    ctx.fillStyle = 'rgba(153, 27, 27, 0.85)';
+    ctx.fillRect(368, 137, 84, 22);
+    ctx.strokeStyle = state.bossDefeated ? 'rgba(250, 204, 21, 0.35)' : 'rgba(239, 68, 68, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(400, 150, 18, 12, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    drawBoneAndSkull(382, 54, true);
+    drawBoneAndSkull(430, 236, true);
+
+    [84, 212].forEach((by) => {
+      ctx.fillStyle = '#4b5563';
+      ctx.fillRect(370, by, 8, 8);
+      ctx.fillStyle = fireFrame === 0 ? '#ef4444' : '#fb923c';
+      ctx.fillRect(371, by - 3, 6, 4);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(373, by - 2, 2, 2);
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.14)';
+      ctx.beginPath();
+      ctx.arc(374, by, 20, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // North wall torches & lanterns
+    [4, 10, 15, 20, 25].forEach((tc) => {
+      const tx = tc * TILE + 6;
+      const ty = 7;
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(tx + 1, ty + 3, 2, 5);
+      ctx.fillStyle = fireFrame === 0 ? '#fb923c' : '#facc15';
+      ctx.fillRect(tx, ty, 4, 4);
+    });
+
+    // Campfire warm floor glow
+    const fire = state.entities.find((e) => e.kind === 'campfire');
+    if (fire) {
+      const pulse = 38 + Math.sin(nowMs / 240) * 4;
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.1)';
+      ctx.beginPath();
+      ctx.arc(fire.x, fire.y + 2, pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.12)';
+      ctx.beginPath();
+      ctx.arc(fire.x, fire.y + 2, pulse * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Move target indicator
+    if (moveTarget) {
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(moveTarget.x) - 3, Math.round(moveTarget.y) - 3, 6, 6);
+    }
+
+    // Depth-sort entities + player by Y
+    const drawList = [];
+    for (const e of state.entities) {
+      if (e.kind === 'enemy' && e.defeated) continue;
+      drawList.push(e);
+    }
+    drawList.push({
+      id: 'hero',
+      kind: 'hero',
+      x: state.player.x,
+      y: state.player.y,
+      facing: state.player.facing,
+    });
+    drawList.sort((a, b) => a.y - b.y);
+
+    for (const ent of drawList) {
+      if (ent.kind === 'gate') {
+        const gx = Math.round(ent.x - 10);
+        const gy = Math.round(ent.y - 14);
+        ctx.fillStyle = '#3f3659';
+        ctx.fillRect(gx, gy, 20, 24);
+        ctx.fillStyle = state.bossDefeated ? '#facc15' : '#581c87';
+        ctx.fillRect(gx + 3, gy + 3, 14, 21);
+        if (!state.bossDefeated) {
+          ctx.fillStyle = '#1f1a2b';
+          ctx.fillRect(gx + 6, gy + 3, 2, 21);
+          ctx.fillRect(gx + 12, gy + 3, 2, 21);
+        }
+        continue;
+      }
+
+      // Crisp pixel drop shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(Math.round(ent.x - 6), Math.round(ent.y + 5), 12, 3);
+
+      let spriteName = ent.kind === 'hero' ? (state.avatarKey || 'hero') : ent.kind;
+      let frame = Math.floor(nowMs / 360) % 2;
+      if (ent.kind === 'hero') {
+        frame = state.player.walkTimer > 0 ? Math.floor(state.player.walkTimer * 8) % 2 : frame;
+      } else if (ent.kind === 'enemy') {
+        spriteName = ent.sprite;
+        const speedMs = ent.isElite ? 220 : 340;
+        frame = Math.floor((nowMs + ent.x * 3) / speedMs) % 2;
+      } else if (ent.kind === 'campfire') {
+        frame = fireFrame;
+      } else if (ent.kind === 'researcher') {
+        frame = Math.floor((nowMs + 180) / 400) % 2;
+      } else if (ent.kind === 'shop') {
+        spriteName = 'merchant';
+        frame = Math.floor((nowMs + 90) / 380) % 2;
+      } else if (ent.kind === 'wanderer') {
+        spriteName = ent.sprite || 'wanderer';
+        frame = Math.floor((nowMs + 140) / 420) % 2;
+      } else if (ent.kind === 'quest') {
+        spriteName = 'quest_altar';
+        frame = Math.floor(nowMs / 320) % 2;
+      }
+
+      // Angry red rage aura under Extra Hard enemy
+      if (ent.isElite) {
+        const ragePulse = 9 + Math.sin(nowMs / 130) * 1.5;
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+        ctx.beginPath();
+        ctx.ellipse(ent.x, ent.y + 4, ragePulse, ragePulse * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const sprite = PixelSprites.getFrame(spriteName, frame);
+      if (sprite) {
+        const heroJumpY = ent.kind === 'hero' && state.exitCinematic ? (state.exitCinematic.jumpZ || 0) : 0;
+        const heroAlpha = ent.kind === 'hero' && state.exitCinematic ? state.exitCinematic.alpha : 1;
+        const drawX = Math.round(ent.x - 8);
+        const drawY = Math.round(ent.y - 10 - heroJumpY);
+        if (ent.kind === 'hero') {
+          ctx.save();
+          ctx.globalAlpha = heroAlpha;
+          if (ent.facing < 0) {
+            ctx.translate(drawX + 16, drawY);
+            ctx.scale(-1, 1);
+            ctx.drawImage(sprite, 0, 0);
+          } else {
+            ctx.drawImage(sprite, drawX, drawY);
+          }
+          ctx.restore();
+        } else if (ent.resolved) {
+          ctx.save();
+          ctx.globalAlpha = 0.38;
+          ctx.drawImage(sprite, drawX, drawY);
+          ctx.restore();
+        } else {
+          ctx.drawImage(sprite, drawX, drawY);
+        }
+      }
+
+      // Angry pixel brow-vein pop on Extra Hard enemy
+      if (ent.isElite) {
+        const pop = Math.floor(nowMs / 220) % 2;
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(Math.round(ent.x + 6), Math.round(ent.y - 11 - pop), 2, 1);
+        ctx.fillRect(Math.round(ent.x + 7), Math.round(ent.y - 10 - pop), 1, 2);
+      }
+
+      // Arcane Seal around final unvisited-researcher enemy
+      if (ent.kind === 'enemy' && isFightSealedByResearcher(ent)) {
+        const rad = 11 + Math.sin(nowMs / 200) * 1.5;
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(ent.x, ent.y - 2, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Researcher indicator (! if ready, or purple pulse if sealing final fight)
+      if (ent.kind === 'researcher' && (state.researchReady || (!state.researcherVisited && getRemainingEnemies().length <= 1))) {
+        const bob = (Math.floor(nowMs / 250) % 2) * -1;
+        ctx.fillStyle = state.researchReady ? '#facc15' : '#c084fc';
+        ctx.fillRect(Math.round(ent.x - 1), Math.round(ent.y - 19 + bob), 2, 5);
+        ctx.fillRect(Math.round(ent.x - 1), Math.round(ent.y - 13 + bob), 2, 2);
+      }
+    }
+
+    // Campfire pixel embers
+    for (const em of embers) {
+      ctx.fillStyle = em.color;
+      ctx.fillRect(Math.round(em.x), Math.round(em.y), 1, 1);
+    }
+
+    syncMapLabels();
+  }
+
+  function getCanvasViewportMetrics() {
+    const wrap = document.getElementById('viewport-wrap');
+    if (!wrap) return null;
+    const cRect = canvas.getBoundingClientRect();
+    const wRect = wrap.getBoundingClientRect();
+    if (!cRect.width || !cRect.height) return null;
+    const canvasAspect = canvas.width / canvas.height;
+    const boxAspect = cRect.width / cRect.height;
+    let drawW = cRect.width;
+    let drawH = cRect.height;
+    if (boxAspect > canvasAspect) {
+      drawW = drawH * canvasAspect;
+    } else {
+      drawH = drawW / canvasAspect;
+    }
+    return {
+      offsetLeft: cRect.left - wRect.left + (cRect.width - drawW) / 2,
+      offsetTop: cRect.top - wRect.top + (cRect.height - drawH) / 2,
+      scaleX: drawW / canvas.width,
+      scaleY: drawH / canvas.height,
+    };
+  }
+
+  function syncMapLabels() {
+    const container = document.getElementById('map-labels');
+    if (!container || !state) return;
+    const m = getCanvasViewportMetrics();
+    if (!m) return;
+
+    const items = [];
+    for (const ent of state.entities) {
+      if (ent.kind === 'gate' || (ent.kind === 'enemy' && ent.defeated)) continue;
+      const isEnemy = ent.kind === 'enemy';
+      if (isEnemy || ent.id === hoverEntityId || ent.kind === 'shop' || ent.kind === 'quest' || ent.kind === 'researcher' || (ent.kind === 'wanderer' && !ent.resolved)) {
+        const starStr = isEnemy && ent.stars ? '★'.repeat(ent.stars) : '';
+        const showFullName = ent.id === hoverEntityId || !isEnemy || ent.isBoss || ent.isElite;
+        const sealed = isFightSealedByResearcher(ent);
+        const arbiterCost = ent.kind === 'wanderer' && ent.costGold ? ` ${CombatEngine.renderCoinSpan(ent.costGold)}` : '';
+        const label = showFullName
+          ? `${ent.name}${arbiterCost}${starStr ? ` <span class="map-stars">${starStr}</span>` : ''}${sealed ? ' [SEALED]' : ''}`
+          : `<span class="map-stars">${starStr}</span>`;
+        const cls = ent.isBoss ? 'boss' : ent.isElite ? 'elite' : ent.kind === 'shop' ? 'shop' : ent.kind === 'quest' ? 'quest' : isEnemy ? 'enemy-stars' : 'hover';
+        const left = Math.round(m.offsetLeft + ent.x * m.scaleX);
+        const top = Math.round(m.offsetTop + (ent.y - 13) * m.scaleY);
+        items.push({ label, cls, left, top });
+      }
+    }
+    const sig = items.map((x) => `${x.cls}:${x.label}:${x.left},${x.top}`).join('|');
+    if (sig === lastLabelSig) return;
+    lastLabelSig = sig;
+    container.innerHTML = items
+      .map((x) => `<div class="map-label ${x.cls}" style="left:${x.left}px;top:${x.top}px">${x.label}</div>`)
+      .join('');
+  }
+
+  function loop(nowMs) {
+    const dt = Math.min(0.05, (nowMs - lastTime) / 1000);
+    lastTime = nowMs;
+    update(dt, nowMs);
+    render(nowMs);
+    requestAnimationFrame(loop);
+  }
+
+  // Convert pointer coordinates to 384x240 canvas coordinates (accounting for object-fit: contain)
+  function getCanvasPos(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const canvasAspect = canvas.width / canvas.height;
+    const boxAspect = rect.width / rect.height;
+    let drawW = rect.width;
+    let drawH = rect.height;
+    if (boxAspect > canvasAspect) {
+      drawW = drawH * canvasAspect;
+    } else {
+      drawH = drawW / canvasAspect;
+    }
+    const offsetX = rect.left + (rect.width - drawW) / 2;
+    const offsetY = rect.top + (rect.height - drawH) / 2;
+    return {
+      x: ((clientX - offsetX) / drawW) * canvas.width,
+      y: ((clientY - offsetY) / drawH) * canvas.height,
+    };
+  }
+
+  function findEntityAt(x, y) {
+    for (const e of state.entities) {
+      if (e.kind === 'enemy' && e.defeated) continue;
+      if (Math.hypot(e.x - x, e.y - 3 - y) <= 18) return e;
+    }
+    return null;
+  }
+
+  canvas.addEventListener('mousemove', (ev) => {
+    if (!state) return;
+    const pos = getCanvasPos(ev.clientX, ev.clientY);
+    const ent = findEntityAt(pos.x, pos.y);
+    hoverEntityId = ent ? ent.id : null;
+  });
+
+  canvas.addEventListener('click', (ev) => {
+    if (!state || modalOpen || libraryOpen || peekingMap || state.gameOver || state.exitCinematic) return;
+    GameAudio.unlock();
+    const pos = getCanvasPos(ev.clientX, ev.clientY);
+    const ent = findEntityAt(pos.x, pos.y);
+    if (ent) {
+      const dist = Math.hypot(ent.x - state.player.x, ent.y - state.player.y);
+      if (dist <= 28) {
+        interactWith(ent);
+      } else {
+        moveTarget = { x: ent.x, y: ent.y + 8 };
+        pendingInteractId = ent.id;
+      }
+    } else {
+      pendingInteractId = null;
+      moveTarget = {
+        x: Math.max(22, Math.min(458, pos.x)),
+        y: Math.max(32, Math.min(262, pos.y)),
+      };
+    }
+  });
+
+  window.addEventListener('keydown', (ev) => {
+    GameAudio.unlock();
+    keys[ev.code] = true;
+    if (ev.code === 'Escape' && libraryOpen) {
+      closeLibraryModal();
+      return;
+    }
+    if (ev.code === 'KeyM' && modalOpen && !libraryOpen) {
+      setMapPeek(!peekingMap);
+      return;
+    }
+    if (ev.code === 'KeyE' && !modalOpen && !libraryOpen && !peekingMap && !state.exitCinematic) {
+      const nearest = getNearestInteractable();
+      if (nearest) interactWith(nearest);
+    }
+    if (ev.code === 'Space' && modalOpen && !libraryOpen && !peekingMap) {
+      const fightBtn = document.getElementById('btn-fight');
+      if (fightBtn && !fightBtn.disabled) {
+        ev.preventDefault();
+        fightBtn.click();
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (ev) => {
+    keys[ev.code] = false;
+  });
+
+  function openTutorialModal(pageIdx = 0) {
+    const gemImg = (t) => `<img class="gem-icon" src="${PixelSprites.getGemDataUrl(t)}" alt="" />`;
+    const multiImg = (types) => `<img class="gem-icon" src="${PixelSprites.getMultiGemDataUrl(types)}" alt="" />`;
+    const actImg = (k) => `<img class="action-icon" src="${PixelSprites.getDataUrl(k, 0)}" alt="" />`;
+    const sprImg = (k) => `<img class="gem-icon lg" src="${PixelSprites.getDataUrl(k, 0)}" alt="" />`;
+    const coinImg = CombatEngine.renderCoinImg();
+
+    const pages = [
+      {
+        tab: '1. Combat',
+        title: '5-BEAT TEMPO COMBAT',
+        html: `
+          <p style="margin:0">Every battle plays out across <strong>5 Beats</strong> in order (1 → 2 → 3 → 4 → 5), then loops back to Beat 1 faster and faster until someone hits 0 HP.</p>
+          <div class="beat-row" style="padding:8px">
+            <div class="beat-slot player-slot gem-A" style="min-height:66px;margin-bottom:0"><span class="beat-num">1</span>${gemImg('A')}<span class="seq-stat" style="color:#ef4444">${actImg('act_atk')}6</span></div>
+            <div class="beat-slot player-slot gem-B" style="min-height:66px;margin-bottom:0"><span class="beat-num">2</span>${gemImg('B')}<span class="seq-stat" style="color:#38bdf8">${actImg('act_blk')}5</span></div>
+            <div class="beat-slot player-slot gem-C" style="min-height:66px;margin-bottom:0"><span class="beat-num">3</span>${gemImg('C')}<span class="seq-stat" style="color:#c084fc">${actImg('act_doom')}+2</span></div>
+            <div class="beat-slot player-slot gem-D" style="min-height:66px;margin-bottom:0"><span class="beat-num">4</span>${gemImg('D')}<span class="seq-stat" style="color:#4ade80">${actImg('act_heal')}+3</span></div>
+            <div class="beat-slot player-slot gem-A" style="min-height:66px;margin-bottom:0"><span class="beat-num">5</span>${gemImg('A')}<span class="seq-stat" style="color:#ef4444">${actImg('act_atk')}6</span></div>
+          </div>
+          <div class="tutorial-mini-grid">
+            <div class="tutorial-box">
+              <div class="tutorial-row-head">Ordering & Sub-Slots</div>
+              <span>Click any slot in <strong>Your Order</strong>, then pick a stone below (or press <strong>SPACE</strong> to fight!). Runes with <strong style="color:#facc15">+SLOT</strong> unlock a companion <strong>+</strong> slot on that beat!</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head">Heal After Damage Saves You</div>
+              <span>Healing applies <strong>after</strong> beat damage &amp; Doom ticks. Even if you (or a foe!) hit <strong>0 HP</strong>, healing back above 0 in the same beat keeps you alive!</span>
+            </div>
+          </div>
+        `,
+      },
+      {
+        tab: '2. Runes',
+        title: 'THE FOUR GEMSTONES & MULTI-TYPES',
+        html: `
+          <div class="tutorial-mini-grid">
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#ef4444">${gemImg('A')} Ruby — Attack</div>
+              <span>Deals direct damage. Watch for Pierce (<strong>🛡+X</strong> bonus vs Block), <strong>%HP</strong>, combo chips (<strong>after♦+X</strong>), and exponential late-game scaling (<strong>+X×⚔</strong> battles faced, <strong>↗+X⚔</strong> growth).</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#38bdf8">${gemImg('B')} Sapphire — Block</div>
+              <span><strong>Block carries over</strong> between beats! Look out for <strong>~Temp Block</strong> (this beat only), Thorns reflection, and Shield Slam (<strong>🛡→⚔</strong>).</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#c084fc">${gemImg('C')} Onyx — Inevitability</div>
+              <span>Applies <strong>Doom</strong>, cleanses Self-Doom (<strong>-☠</strong>), and weakens foe attacks (<strong>-X⚔</strong>). Built for melting tanky enemies over multiple beats!</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#4ade80">${gemImg('D')} Emerald — Boon</div>
+              <span>Heals HP, generates ${coinImg} Coins, and can raise <strong>▲MaxHP</strong>. Limited per-fight triggers only cap the green Boon stats — non-green halves on Dual stones still keep firing!</span>
+            </div>
+          </div>
+          <div class="tutorial-box">
+            <div class="tutorial-row-head">${multiImg(['A', 'D'])} Dual/Quad Stones &amp; ⚡×2 / ×3 Enchantments</div>
+            <span>Multi-color stones (Uncommon+) have split pixel boxes &amp; gems and can be equipped in <strong>either</strong> matching slot! Rare shop Enchantments (<strong>⚡×2</strong> / <strong>⚡×3</strong>) make a stone trigger 2 or 3 times every beat.</span>
+          </div>
+        `,
+      },
+      {
+        tab: '3. Doom',
+        title: 'HOW DOOM (☠) WORKS',
+        html: `
+          <p style="margin:0"><strong>Doom</strong> deals damage to its target on <strong>EVERY SINGLE BEAT</strong> after it is applied, and it <strong>stacks cleanly</strong> all battle long without decaying!</p>
+          <div class="tutorial-box">
+            <div class="tutorial-row-head" style="color:#c084fc">${actImg('act_doom')} Example: +2 Doom on Beat 1</div>
+            <span>• Beat 1: Apply <strong>+2 Doom</strong> → Enemy takes <strong>2 DMG</strong> (Total: 2)<br/>
+                  • Beat 2–5: Enemy takes <strong>2 DMG</strong> each beat even while you Block or Heal! (10 total DMG in Cycle 1)<br/>
+                  • Play Onyx again on Cycle 2 → Now ticks <strong>4, then 6, then 8 DMG</strong> every beat!</span>
+          </div>
+          <div class="tutorial-box">
+            <div class="tutorial-row-head" style="color:#f472b6">Self-Doom (Self+☠) &amp; Enemy Curses</div>
+            <span>Certain high-power pact stones add <strong>Self-Doom</strong> to you, and some foes inflict Doom back onto you. Counter it with <strong>-☠ Cleanse</strong> stones or finish fights fast before ticks snowball!</span>
+          </div>
+        `,
+      },
+      {
+        tab: '4. Stars',
+        title: 'STAR RATINGS & LOOT DROPS',
+        html: `
+          <p style="margin:0">Every enemy shows a star rating (<span style="color:#facc15">★</span> to <span style="color:#facc15">★★★★★</span>). Higher stars mean tougher foes, unique combat traits, bigger gold payouts, and much rarer rune rewards!</p>
+          <div class="tutorial-mini-grid">
+            <div class="tutorial-box">
+              <div class="tutorial-row-head"><span style="color:#facc15">★</span> 1-Star (${coinImg} 4)</div>
+              <span>Warmup fight. Floor 1 drops: <strong>90% Common / 10% Uncommon</strong>.</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head"><span style="color:#facc15">★★</span> 2-Star (${coinImg} 4)</div>
+              <span>Moderate fight. Floor 1 drops: <strong>80% C / 15% U / 5% R</strong>.</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head"><span style="color:#facc15">★★★</span> 3-Star (${coinImg} 4)</div>
+              <span>Challenging fight. Floor 1 drops: <strong>70% C / 15% U / 10% R / 5% UR+</strong>.</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#fb7185"><span style="color:#facc15">★★★★</span> Extra Hard (${coinImg} 9)</div>
+              <span>Dangerous elite! Always offers <strong>60% Rare / 30% Ultra Rare / 10% Legendary</strong>.</span>
+            </div>
+          </div>
+          <div class="tutorial-box">
+            <div class="tutorial-row-head" style="color:#fca5a5">${sprImg('boss_warden')} <span style="color:#facc15">★★★★★</span> Floor Boss (${coinImg} 18)</div>
+            <span>Each floor rolls 1 of 5 unique Bosses and guarantees <strong>TWO Legendary</strong> runes! On <strong>Floor 2, 3, 4+</strong>, higher-rarity odds increase across every star tier — and already-owned runes won't repeat!</span>
+          </div>
+        `,
+      },
+      {
+        tab: '5. Areas',
+        title: 'EXPLORING THE DUNGEON REALMS',
+        html: `
+          <div class="tutorial-mini-grid">
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#fdba74">${sprImg('merchant')} Gem Merchant</div>
+              <span>Weighted stock with random <strong>-25% / -50%</strong> discounts, rare <strong>Lucky Winner!</strong> free gold, and Enchantment Scrolls. Use <strong>Refresh</strong> (starts at ${coinImg} 5, +1 per click per floor).</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#5eead4">${sprImg('researcher')} Rune Researcher</div>
+              <span>Loan 1 rune (+20% repeat fee per floor) and win <strong>1 fight</strong> to inspect 2 next-rarity evolutions. Dual stones offer 1 sharing each color! Visit him before clearing the last foe so it unseals.</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#e2e8f0">${sprImg('wanderer')} Hooded Arbiters</div>
+              <span>Two mysterious strangers in the woods (${coinImg} <strong>5</strong> vs riskier ${coinImg} <strong>7</strong>). Pick one of 3 eerie hands or click <strong>RUN AWAY!!</strong> to keep your gold.</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#4ade80">${sprImg('campfire')} Campfire &amp; Shrine</div>
+              <span>Rest at the Campfire once per floor for <strong>50% Max HP</strong>. On <strong>Floor 3+</strong>, unlock passive Super Relics at the <strong>Quest Shrine</strong>!</span>
+            </div>
+          </div>
+        `,
+      },
+      {
+        tab: '6. Secrets',
+        title: 'SECRETS (SEC) & PRO TIPS',
+        html: `
+          <div class="tutorial-box" style="border-color:#facc15">
+            <div class="tutorial-row-head" style="color:#fde68a">${sprImg('brand_rune')} Secret Synthesis (Rarity: SEC)</div>
+            <span>If you collect <strong>1 stone of EVERY standard rarity</strong> (<strong>S, C, U, R, UR, L</strong>) of the same rune type in your Library, a hidden <strong>FORGE SECRET</strong> option unlocks in the Research Lab for ${coinImg} <strong>40</strong> — combining all 6 stones <strong>instantly</strong> into an absurd game-breaking <strong>Secret</strong> stone!</span>
+          </div>
+          <div class="tutorial-mini-grid">
+            <div class="tutorial-box">
+              <div class="tutorial-row-head">Non-Destructive Peek</div>
+              <span>Click <strong>MAP</strong> (or press <strong>M</strong>) or open <strong>LIBRARY</strong> at any time — even in the middle of Victory Loot — without losing your rewards!</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head">Smart Honing &amp; Passing</div>
+              <span>Polish/Hone upgrades <strong>all stats</strong> on a rune and carries through Research evolutions. Don't need either loot drop? Hit <strong>PASS +3 Coins</strong>!</span>
+            </div>
+          </div>
+        `,
+      },
+    ];
+
+    const clamped = Math.max(0, Math.min(pages.length - 1, pageIdx));
+    const cur = pages[clamped];
+
+    openSimpleModal(
+      `RUNECRAWL GUIDE // ${cur.title}`,
+      `<div class="tutorial-shell">
+         <div class="tutorial-tabs">
+           ${pages
+             .map(
+               (p, idx) =>
+                 `<button class="pixel-btn small ${idx === clamped ? 'gold' : ''}" data-tut-tab="${idx}">${p.tab}</button>`
+             )
+             .join('')}
+         </div>
+         <div class="tutorial-card">${cur.html}</div>
+         <div class="tutorial-footer">
+           <button class="pixel-btn small" id="btn-tut-settings">← SETTINGS</button>
+           <div style="display:flex;gap:8px;align-items:center">
+             <span style="font-size:11px;color:var(--muted)">Page ${clamped + 1} / ${pages.length}</span>
+             <button class="pixel-btn small" id="btn-tut-prev" ${clamped === 0 ? 'disabled' : ''}>◀ PREV</button>
+             ${
+               clamped < pages.length - 1
+                 ? `<button class="pixel-btn small primary" id="btn-tut-next">NEXT ▶</button>`
+                 : `<button class="pixel-btn small gold" id="btn-tut-done">DONE</button>`
+             }
+           </div>
+         </div>
+       </div>`,
+      (b) => {
+        b.querySelectorAll('[data-tut-tab]').forEach((btn) => {
+          btn.onclick = () => {
+            GameAudio.blip();
+            openTutorialModal(Number(btn.dataset.tutTab));
+          };
+        });
+        b.querySelector('#btn-tut-settings').onclick = () => {
+          GameAudio.blip();
+          openSettingsModal();
+        };
+        const prevBtn = b.querySelector('#btn-tut-prev');
+        if (prevBtn) {
+          prevBtn.onclick = () => {
+            if (clamped > 0) {
+              GameAudio.blip();
+              openTutorialModal(clamped - 1);
+            }
+          };
+        }
+        const nextBtn = b.querySelector('#btn-tut-next');
+        if (nextBtn) {
+          nextBtn.onclick = () => {
+            GameAudio.blip();
+            openTutorialModal(clamped + 1);
+          };
+        }
+        const doneBtn = b.querySelector('#btn-tut-done');
+        if (doneBtn) {
+          doneBtn.onclick = () => {
+            GameAudio.blip();
+            closeModal();
+          };
+        }
+      }
+    );
+  }
+
+  function openAvatarModal(fromSettings = false) {
+    const activeKey = (state && state.avatarKey) || 'hero';
+    openSimpleModal(
+      'CHOOSE YOUR AVATAR',
+      `<div class="choice-grid">
+         ${AVATARS.map((av) => {
+           const sel = av.key === activeKey;
+           return `
+             <button class="choice-card ${sel ? 'equipped' : ''}" data-pick-avatar="${av.key}" style="align-items:center;text-align:center;cursor:pointer">
+               <img class="item-icon" src="${PixelSprites.getDataUrl(av.key, 0)}" alt="${av.name}" />
+               <strong style="color:${av.color};font-size:14px">${av.name}</strong>
+               <span style="font-size:11px;color:var(--muted)">${av.desc}</span>
+               <span class="pixel-btn small ${sel ? 'gold' : 'primary'}" style="pointer-events:none">
+                 ${sel ? 'ACTIVE' : 'SELECT'}
+               </span>
+             </button>
+           `;
+         }).join('')}
+       </div>
+       ${fromSettings ? `<div style="display:flex;justify-content:flex-start"><button class="pixel-btn small" id="btn-avatar-back">← SETTINGS</button></div>` : ''}`,
+      (b) => {
+        b.querySelectorAll('[data-pick-avatar]').forEach((btn) => {
+          btn.onclick = () => {
+            state.avatarKey = btn.dataset.pickAvatar;
+            GameAudio.victory();
+            updateHud();
+            openAvatarModal(fromSettings);
+          };
+        });
+        const backBtn = b.querySelector('#btn-avatar-back');
+        if (backBtn) {
+          backBtn.onclick = () => {
+            GameAudio.blip();
+            openSettingsModal();
+          };
+        }
+      }
+    );
+  }
+
+  function openSettingsModal() {
+    const sfxOn = GameAudio.isEnabled();
+    const speeds = ['slow', 'medium', 'fast'];
+    const curSpeed = state.combatSpeed || 'medium';
+    const labelMap = { slow: 'Slow', medium: 'Medium', fast: 'Fast' };
+    const tipsOn = !state.hideFightTooltips;
+    const curAv = AVATARS.find((a) => a.key === (state.avatarKey || 'hero')) || AVATARS[0];
+
+    openSimpleModal(
+      'SETTINGS // OPTIONS',
+      `<div class="choice-grid">
+         <div class="choice-card">
+           <strong>How To Play</strong>
+           <button class="pixel-btn gold" id="settings-tutorial">OPEN TUTORIAL</button>
+         </div>
+         <div class="choice-card">
+           <strong>Avatar (${curAv.name})</strong>
+           <button class="pixel-btn primary" id="settings-avatar">CHOOSE AVATAR</button>
+         </div>
+         <div class="choice-card">
+           <strong>Combat Speed</strong>
+           <button class="pixel-btn gold" id="settings-speed">Speed: ${labelMap[curSpeed]}</button>
+         </div>
+         <div class="choice-card">
+           <strong>Fight Hover Tips</strong>
+           <button class="pixel-btn ${tipsOn ? 'primary' : ''}" id="settings-tips">Fight Hover: ${tipsOn ? 'ON' : 'OFF'}</button>
+         </div>
+         <div class="choice-card">
+           <strong>Audio</strong>
+           <button class="pixel-btn ${sfxOn ? 'primary' : ''}" id="settings-sfx">SFX: ${sfxOn ? 'ON' : 'OFF'}</button>
+         </div>
+         <div class="choice-card">
+           <strong>New Run</strong>
+           <button class="pixel-btn danger" id="settings-new-run">START NEW RUN</button>
+         </div>
+       </div>`,
+      (b) => {
+        b.querySelector('#settings-tutorial').onclick = () => {
+          GameAudio.blip();
+          openTutorialModal(0);
+        };
+        b.querySelector('#settings-avatar').onclick = () => {
+          GameAudio.blip();
+          openAvatarModal(true);
+        };
+        b.querySelector('#settings-speed').onclick = () => {
+          const nextIdx = (speeds.indexOf(curSpeed) + 1) % speeds.length;
+          state.combatSpeed = speeds[nextIdx];
+          GameAudio.blip();
+          openSettingsModal();
+        };
+        b.querySelector('#settings-tips').onclick = () => {
+          state.hideFightTooltips = !state.hideFightTooltips;
+          GameAudio.blip();
+          openSettingsModal();
+        };
+        b.querySelector('#settings-sfx').onclick = () => {
+          GameAudio.unlock();
+          GameAudio.toggle();
+          openSettingsModal();
+        };
+        b.querySelector('#settings-new-run').onclick = () => {
+          GameAudio.blip();
+          closeModal();
+          initRun();
+        };
+      }
+    );
+  }
+
+  function initTooltipListeners() {
+    const tt = document.getElementById('rune-tooltip');
+    if (!tt) return;
+
+    function isFightTooltipSuppressed(target) {
+      return Boolean(state && state.hideFightTooltips && document.getElementById('battle-canvas') && target.closest('#modal-body'));
+    }
+
+    function positionTip(ev) {
+      const pad = 12;
+      const w = tt.offsetWidth || 200;
+      const h = tt.offsetHeight || 70;
+      let left = ev.clientX + pad;
+      let top = ev.clientY + pad;
+      if (left + w > window.innerWidth - 8) left = ev.clientX - w - pad;
+      if (top + h > window.innerHeight - 8) top = ev.clientY - h - pad;
+      tt.style.left = `${Math.max(8, left)}px`;
+      tt.style.top = `${Math.max(8, top)}px`;
+    }
+
+    document.addEventListener('mouseover', (ev) => {
+      const target = ev.target && ev.target.closest ? ev.target.closest('[data-tip-title]') : null;
+      if (!target || isFightTooltipSuppressed(target)) {
+        tt.classList.add('hidden');
+        return;
+      }
+      const title = target.dataset.tipTitle || '';
+      const sub = target.dataset.tipSub || '';
+      const desc = target.dataset.tipDesc || '';
+      const color = target.dataset.tipColor || '#f4d35e';
+      tt.innerHTML = `
+        <div style="font-weight:800;color:${color};font-size:12px">${title}</div>
+        ${sub ? `<div style="font-size:10px;color:#a89fbd;margin-bottom:4px">${sub}</div>` : ''}
+        <div style="color:#f3eeff">${desc}</div>
+      `;
+      tt.classList.remove('hidden');
+      positionTip(ev);
+    });
+
+    document.addEventListener('mousemove', (ev) => {
+      if (!tt.classList.contains('hidden')) {
+        const target = ev.target && ev.target.closest ? ev.target.closest('[data-tip-title]') : null;
+        if (!target || isFightTooltipSuppressed(target)) {
+          tt.classList.add('hidden');
+          return;
+        }
+        positionTip(ev);
+      }
+    });
+
+    document.addEventListener('mouseout', (ev) => {
+      if (ev.relatedTarget === null) {
+        tt.classList.add('hidden');
+      }
+    });
+
+    // Physical click press feedback across buttons & tablets
+    const pressSelector = '.pixel-btn, .rune-chip, .beat-slot.player-slot, .price-tag, .stone-specimen, .loot-rune-inspect';
+    document.addEventListener('pointerdown', (ev) => {
+      const el = ev.target && ev.target.closest ? ev.target.closest(pressSelector) : null;
+      if (el && !el.disabled) {
+        el.classList.add('is-pressed');
+      }
+    });
+    const releasePressed = () => {
+      document.querySelectorAll('.is-pressed').forEach((el) => el.classList.remove('is-pressed'));
+    };
+    window.addEventListener('pointerup', releasePressed);
+    window.addEventListener('pointercancel', releasePressed);
+  }
+
+  document.getElementById('btn-library').onclick = () => {
+    if (state && state.exitCinematic) return;
+    GameAudio.blip();
+    if (libraryOpen) {
+      closeLibraryModal();
+    } else {
+      openLibraryModal();
+    }
+  };
+
+  const avatarHudBtn = document.getElementById('btn-avatar');
+  if (avatarHudBtn) {
+    avatarHudBtn.onclick = () => {
+      if (modalOpen || libraryOpen || (state && state.exitCinematic)) return;
+      GameAudio.blip();
+      openAvatarModal(false);
+    };
+  }
+
+  document.getElementById('btn-settings').onclick = () => {
+    if (modalOpen || libraryOpen || (state && state.exitCinematic)) return;
+    GameAudio.blip();
+    openSettingsModal();
+  };
+
+  const unpeekBtn = document.getElementById('btn-unpeek-modal');
+  if (unpeekBtn) {
+    unpeekBtn.onclick = () => {
+      GameAudio.blip();
+      setMapPeek(false);
+    };
+  }
+
+  initTooltipListeners();
+  initRun();
+  requestAnimationFrame(loop);
+})();

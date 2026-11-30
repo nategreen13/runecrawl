@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RuneCrawl</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top HUD -->
+    <header id="hud">
+      <div class="hud-left">
+        <span class="badge floor-badge" id="hud-floor">FLOOR 1</span>
+        <div class="stat-pill hp-pill" title="Health">
+          <span id="hud-hp-icon"></span>
+          <span class="value" id="hud-hp">44/44</span>
+        </div>
+        <div class="stat-pill gold-pill" title="Coins">
+          <span id="hud-coin-icon"></span>
+          <span class="value" id="hud-gold">20</span>
+        </div>
+      </div>
+
+      <div class="hud-center" id="hud-runes">
+        <!-- Populated dynamically with gem icon + equipped rune name -->
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-avatar" class="pixel-btn small icon-btn" title="Choose Avatar" aria-label="Choose Avatar"></button>
+        <button id="btn-library" class="pixel-btn small primary" title="Open Gemstone Library">LIBRARY</button>
+        <button id="btn-settings" class="pixel-btn small icon-btn" title="Settings" aria-label="Settings">⚙</button>
+      </div>
+    </header>
+
+    <!-- Main Dungeon Canvas Viewport -->
+    <main id="viewport-wrap">
+      <div id="game-brand">
+        <span id="brand-icon-mount"></span>
+        <span class="brand-title">RuneCrawl</span>
+      </div>
+      <canvas id="game-canvas" width="480" height="288"></canvas>
+
+      <!-- Crisp high-DPI character labels above sprites -->
+      <div id="map-labels"></div>
+
+      <!-- Floating interaction / hover prompt -->
+      <div id="interact-prompt" class="hidden"></div>
+
+      <!-- Lightweight 2-button Campfire Rest popup (no modal window / no X) -->
+      <div id="campfire-popup" class="hidden"></div>
+
+      <!-- Return button when peeking at map from an open modal -->
+      <div id="peek-banner" class="hidden">
+        <button id="btn-unpeek-modal" class="pixel-btn gold">RETURN TO WINDOW</button>
+      </div>
+
+      <!-- Subtle status bar -->
+      <div id="controls-bar">
+        <span id="fire-status">🔥 Quiet Dungeon</span>
+      </div>
+    </main>
+
+    <!-- Overlay Modal (Battle / Researcher / Rest / Victory) -->
+    <div id="modal-backdrop" class="hidden">
+      <div id="modal-card" class="pixel-panel">
+        <div id="modal-header">
+          <h2 id="modal-title">ENCOUNTER</h2>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button id="btn-peek-map" class="pixel-btn small" title="View Dungeon Map">MAP</button>
+            <button id="modal-close" class="pixel-btn small icon-btn" aria-label="Close">X</button>
+          </div>
+        </div>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Independent Library Overlay (stacks above active modal without losing rewards) -->
+    <div id="library-backdrop" class="hidden">
+      <div id="library-card" class="pixel-panel">
+        <div id="library-header">
+          <h2 id="library-title">STONE COLLECTION</h2>
+          <button id="library-close" class="pixel-btn small icon-btn" aria-label="Close Library">X</button>
+        </div>
+        <div id="library-body"></div>
+      </div>
+    </div>
+    <!-- Floating Hover Tooltip -->
+    <div id="rune-tooltip" class="hidden"></div>
+  </div>
+
+  <script src="src/audio.js"></script>
+  <script src="src/sprites.js"></script>
+  <script src="src/combat.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>
