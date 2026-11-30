@@ -1049,8 +1049,20 @@
     } catch (_e) {}
   }
 
+  function syncHudSafeTop() {
+    try {
+      const hud = document.getElementById('hud');
+      const rect = hud && hud.getBoundingClientRect ? hud.getBoundingClientRect() : null;
+      const bottom = rect && rect.bottom > 0 ? Math.ceil(rect.bottom + 10) : 78;
+      if (document.documentElement && document.documentElement.style) {
+        document.documentElement.style.setProperty('--hud-safe-top', `${Math.max(74, bottom)}px`);
+      }
+    } catch (_e) {}
+  }
+
   function updateHud() {
     syncBrandFavicon();
+    syncHudSafeTop();
     const brandIconMount = document.getElementById('brand-icon-mount');
     if (brandIconMount && !brandIconMount.innerHTML) {
       brandIconMount.innerHTML = `<img class="brand-icon" src="${PixelSprites.getDataUrl('brand_rune', 0)}" alt="RuneCrawl" />`;
@@ -1206,6 +1218,7 @@
 
   function openSimpleModal(title, html, onSetup, opts = {}) {
     stopActiveScene();
+    syncHudSafeTop();
     modalOpen = true;
     peekingMap = false;
     moveTarget = null;
@@ -1269,6 +1282,7 @@
     const popup = document.getElementById('campfire-popup');
     if (!popup) return;
     stopActiveScene();
+    syncHudSafeTop();
     modalOpen = true;
     peekingMap = false;
     const healAmt = Math.round(state.maxHp * 0.5);
@@ -1387,6 +1401,7 @@
     }
 
     stopActiveScene();
+    syncHudSafeTop();
     modalOpen = true;
     peekingMap = false;
     moveTarget = null;
@@ -3854,6 +3869,8 @@
       };
     }
   });
+
+  window.addEventListener('resize', syncHudSafeTop);
 
   window.addEventListener('keydown', (ev) => {
     const tag = ev.target && ev.target.tagName;

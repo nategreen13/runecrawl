@@ -577,7 +577,7 @@ html, body {
   align-items: center;
   justify-content: center;
   z-index: 50;
-  padding: 16px;
+  padding: var(--hud-safe-top, 78px) 16px 24px;
 }
 
 #modal-backdrop.peeking {
@@ -597,6 +597,7 @@ html, body {
 }
 
 #library-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -615,8 +616,11 @@ html, body {
 }
 
 #library-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 14px 16px;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -631,13 +635,18 @@ html, body {
     inset 0 0 0 5px #382012,
     0 7px 0 #0e0a08;
   width: min(880px, 96vw);
-  max-height: 92vh;
+  max-height: calc(100vh - 36px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
+#modal-card.pixel-panel {
+  max-height: calc(100vh - var(--hud-safe-top, 78px) - 24px);
+}
+
 #modal-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -656,8 +665,11 @@ html, body {
 }
 
 #modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 14px 16px;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1880,6 +1892,7 @@ html, body {
 }
 
 .avatar-grid {
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
   gap: 10px;
