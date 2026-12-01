@@ -28,6 +28,7 @@
   let peekingMap = false;
   let libraryOpen = false;
   let activeSceneStop = null;
+  let activeVoiceStop = null;
 
   const AVATARS = [
     { key: 'hero', name: 'Azure Knight', color: '#38bdf8', desc: 'Classic sapphire rune vanguard.' },
@@ -1554,6 +1555,10 @@
         collected: false,
       });
     }
+
+    if (!state.gameOver) {
+      openResearcherModal();
+    }
   }
 
   let faviconSynced = false;
@@ -1882,7 +1887,84 @@
     return pickRandom(CombatEngine.CORE_TYPES);
   }
 
+  function stopVoiceSpeech() {
+    if (activeVoiceStop) {
+      activeVoiceStop();
+      activeVoiceStop = null;
+    }
+  }
+
+  function startGibberishSpeech(targetEl, fullText) {
+    stopVoiceSpeech();
+    if (!targetEl) return;
+    const text = String(fullText || '');
+    if (!text) return;
+
+    const visEl = document.createElement('span');
+    const restEl = document.createElement('span');
+    restEl.style.opacity = '0';
+    restEl.setAttribute('aria-hidden', 'true');
+    targetEl.textContent = '';
+    targetEl.appendChild(visEl);
+    targetEl.appendChild(restEl);
+
+    if (typeof setInterval !== 'function' || text.length === 0) {
+      visEl.textContent = text;
+      restEl.textContent = '';
+      return;
+    }
+
+    let idx = 0;
+    let syllableCount = 0;
+    let pauseTicks = 0;
+    let finished = false;
+    visEl.textContent = '';
+    restEl.textContent = text;
+
+    const finishNow = () => {
+      if (finished) return;
+      finished = true;
+      visEl.textContent = text;
+      restEl.textContent = '';
+      stopVoiceSpeech();
+    };
+
+    targetEl.style.cursor = 'pointer';
+    targetEl.onclick = finishNow;
+
+    const timerId = setInterval(() => {
+      if (finished) return;
+      if (pauseTicks > 0) {
+        pauseTicks -= 1;
+        return;
+      }
+      idx += 1;
+      const ch = text[idx - 1];
+      visEl.textContent = text.slice(0, idx);
+      restEl.textContent = text.slice(idx);
+
+      if (/[a-zA-Z0-9]/.test(ch)) {
+        if (syllableCount % 2 === 0 && typeof GameAudio.voiceBlip === 'function') {
+          GameAudio.voiceBlip(ch);
+        }
+        syllableCount += 1;
+      } else if (ch === '.' || ch === '!' || ch === '?' || ch === ',' || ch === '—') {
+        pauseTicks = ch === ',' ? 2 : 4;
+      }
+
+      if (idx >= text.length) {
+        finishNow();
+      }
+    }, 28);
+
+    activeVoiceStop = () => {
+      finished = true;
+      if (typeof clearInterval === 'function') clearInterval(timerId);
+    };
+  }
+
   function stopActiveScene() {
+    stopVoiceSpeech();
     if (activeSceneStop) {
       activeSceneStop();
       activeSceneStop = null;
@@ -3888,48 +3970,57 @@
     return `<canvas id="lab-scene-canvas" class="scene-canvas" width="320" height="118"></canvas>`;
   }
 
+  const RESEARCHER_GREETINGS = [
+    'My crucible burns hot and free once per floor! Which rune shall I refine?',
+    'Fresh etheria fills the alembic! Pick Ruby, Sapphire, or Onyx for a breakthrough.',
+    'Another floor descended, another free experiment ready! Choose a stone.',
+    'The prism hums for one free upgrade on this floor. Which gem calls to you?',
+  ];
+
+  const RESEARCHER_FAREWELLS = [
+    'Magnificent resonance! Off you go into the dark — mind the sharper claws ahead. Farewell!',
+    'Hah! My crucible never lies. Tread boldly down those halls, traveler — farewell!',
+    'She gleams like newborn starlight! Keep your synergies sharp down there. Safe passage!',
+    'A triumph of crystal alchemy! Go rattle some dungeon bones before my flasks boil over!',
+    'Bound and blazing! May that edge carry you clean past the floor guardian — farewell!',
+    'Splendid crystal work, if I say so myself! Go put it to good use — see you next floor!',
+  ];
+
   function openResearcherModal() {
     const MAX_RESEARCH_PER_FLOOR = 1;
     const uses = state.researchUsesThisFloor || 0;
     state.researcherVisited = true;
 
     if (uses >= MAX_RESEARCH_PER_FLOOR) {
+      const restLine = `The crucible rests for Floor ${state.floor}! Seek me again on the next floor for another free upgrade.`;
       openSimpleModal(
         'RUNE RESEARCHER // BENCH RESTING',
         `<div class="scientist-lab-shell">
            ${renderScientistHeader()}
-           <div class="seal-box">
-             <strong>Today's free research complete (1 / 1 on Floor ${state.floor}).</strong><br/>
-             Visit me again on the next floor for another free random upgrade for Ruby, Sapphire, or Onyx!
-           </div>
+           <p id="researcher-speech" style="margin:0;color:#e2e8f0;font-size:13px;line-height:1.45"></p>
          </div>`,
-        () => {
+        (b) => {
           mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+          startGibberishSpeech(b.querySelector('#researcher-speech'), `"${restLine}"`);
         },
         { hideMap: true }
       );
       return;
     }
 
+    const greetLine = RESEARCHER_GREETINGS[((state.floor || 1) - 1) % RESEARCHER_GREETINGS.length];
     openSimpleModal(
-      `RUNE RESEARCHER // FREE FLOOR ${state.floor} UPGRADE`,
+      `RUNE RESEARCHER // FLOOR ${state.floor}`,
       `<div class="scientist-lab-shell">
          ${renderScientistHeader()}
-         <p style="margin:0;color:#e2e8f0;font-size:13px">"My crucible burns hot and free once per floor! Choose which core rune receives a random breakthrough upgrade:"</p>
+         <p id="researcher-speech" style="margin:0;color:#e2e8f0;font-size:13px;line-height:1.45"></p>
          <div class="loot-runes-row">
            ${CombatEngine.CORE_TYPES.map((t) => {
              const meta = CombatEngine.getGemMeta(t);
-             const r = state.runes[t];
-             const eff = r ? CombatEngine.getEffectiveRune(r, t, state.slotBuffs) : null;
              return `
-               <button class="loot-rune-inspect" data-research-type="${t}" ${CombatEngine.runeTipAttrs(eff)}>
+               <button class="loot-rune-inspect" style="min-width:136px;padding:12px 16px" data-research-type="${t}">
                  <div class="loot-gem-halo">${CombatEngine.renderGemImg(t, true)}</div>
-                 <div class="loot-rune-title-line">
-                   <strong style="color:${meta.color};font-size:16px">${meta.gem}</strong>
-                   <span class="rarity-code" style="color:#4ade80">FREE</span>
-                 </div>
-                 <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(eff)}</div>
-                 <span class="loot-rune-sub">Grant random ${meta.gem} upgrade</span>
+                 <strong style="color:${meta.color};font-size:16px">${meta.gem}</strong>
                </button>
              `;
            }).join('')}
@@ -3937,22 +4028,25 @@
        </div>`,
       (b) => {
         mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+        startGibberishSpeech(b.querySelector('#researcher-speech'), `"${greetLine}"`);
         b.querySelectorAll('[data-research-type]').forEach((btn) => {
           btn.onclick = () => {
             if ((state.researchUsesThisFloor || 0) >= MAX_RESEARCH_PER_FLOOR) return;
+            GameAudio.unlock();
             const t = btn.dataset.researchType;
             const starPow = Math.min(5, Math.max(2, (state.floor || 1) + 1));
             state.researchUsesThisFloor = (state.researchUsesThisFloor || 0) + 1;
             const { upg, rune: updated } = rollAndApplyRandomUpgrade(t, starPow);
             const meta = CombatEngine.getGemMeta(t);
             const eff = CombatEngine.getEffectiveRune(updated, t, state.slotBuffs);
+            const farewellLine = pickRandom(RESEARCHER_FAREWELLS);
             GameAudio.victory();
             updateHud();
             openSimpleModal(
               'RUNE RESEARCHER // BREAKTHROUGH!',
               `<div class="scientist-lab-shell">
                  ${renderScientistHeader()}
-                 <p style="margin:0;color:#fde68a;font-size:13px">"Eureka! Your <strong style="color:${meta.color}">${meta.gem}</strong> unlocked <strong>${upg.summary}</strong>!"</p>
+                 <p id="researcher-speech" style="margin:0;color:#fde68a;font-size:13px;line-height:1.45"></p>
                  <div class="loot-stage">
                    <div class="loot-runes-row">
                      <div class="loot-rune-inspect claimed" ${CombatEngine.runeTipAttrs(eff)}>
@@ -3961,6 +4055,7 @@
                          <strong style="color:${meta.color};font-size:16px">${meta.gem}</strong>
                          <span class="rarity-code" style="color:#facc15">${'★'.repeat(upg.stars)}</span>
                        </div>
+                       <div style="color:#e2e8f0;font-size:12px;font-weight:bold">${upg.summary}</div>
                        <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(eff)}</div>
                      </div>
                    </div>
@@ -3969,6 +4064,7 @@
                </div>`,
               (bDone) => {
                 mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+                startGibberishSpeech(bDone.querySelector('#researcher-speech'), `"${farewellLine}"`);
                 bDone.querySelector('#btn-research-done').onclick = () => {
                   GameAudio.blip();
                   closeModal();
@@ -4740,6 +4836,7 @@
     }
   });
 
+  window.addEventListener('pointerdown', () => GameAudio.unlock(), { passive: true });
   window.addEventListener('resize', syncHudSafeTop);
 
   window.addEventListener('keydown', (ev) => {

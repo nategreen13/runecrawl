@@ -183,6 +183,18 @@ window.GameAudio = (function () {
     setTimeout(() => playTone(180, 0.16, 'sawtooth', 0.07, 95), 200);
   }
 
+  function voiceBlip(seedChar = 'a') {
+    const code = typeof seedChar === 'string' && seedChar.length > 0 ? seedChar.charCodeAt(0) : 97;
+    const pitchSteps = [295, 320, 355, 390, 430, 470, 515, 550];
+    const base = pitchSteps[code % pitchSteps.length];
+    const jitter = 0.94 + Math.random() * 0.14;
+    const freq = Math.round(base * jitter);
+    const inflection = (code % 3 === 0 ? 1.18 : (code % 2 === 0 ? 0.88 : 1.04));
+    const wave = code % 4 === 0 ? 'square' : 'triangle';
+    const vol = wave === 'square' ? 0.028 : 0.048;
+    playTone(freq, 0.052, wave, vol, Math.max(180, Math.round(freq * inflection)));
+  }
+
   function hurt() {
     playTone(170, 0.12, 'sawtooth', 0.07, 95);
     setTimeout(() => playTone(125, 0.14, 'sawtooth', 0.06, 75), 65);
@@ -217,6 +229,7 @@ window.GameAudio = (function () {
     draw,
     hurt,
     insult,
+    voiceBlip,
     toggle,
     isEnabled,
   };
