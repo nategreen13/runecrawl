@@ -472,7 +472,7 @@
 
   function rollAndApplyRandomUpgrade(forcedType = null, forcedStars = null) {
     const t = forcedType || pickRandom(CombatEngine.CORE_TYPES);
-    const stars = forcedStars || Math.min(5, Math.max(1, (state.floor || 1) + 1));
+    const stars = forcedStars || Math.min(3, Math.max(1, state.floor || 1));
     const cur = state && state.runes ? state.runes[t] : null;
     const upg = CombatEngine.rollUpgradeForRune(t, stars, state.floor || 1, cur, null);
     const updated = applyPlayerUpgradeChoice(upg);
@@ -776,9 +776,9 @@
 
     const linearFloor = Math.min(floorNum, 5);
     const over5 = Math.max(0, floorNum - 5);
-    const scale = (1 + (linearFloor - 1) * 0.45) * Math.pow(1.22, over5);
+    const scale = (1.85 + (linearFloor - 1) * 0.85) * Math.pow(1.28, over5);
     const hpMul = (n) => Math.round(n * scale);
-    const dmgScale = (1 + (linearFloor - 1) * 0.3) * Math.pow(1.16, over5);
+    const dmgScale = (1 + (linearFloor - 1) * 0.38) * Math.pow(1.18, over5);
     const dmgMul = (n) => Math.round(n * dmgScale);
     const doomLow = floorNum === 1 ? 1 : dmgMul(2);
 
@@ -3881,7 +3881,7 @@
             if ((state.researchUsesThisFloor || 0) >= MAX_RESEARCH_PER_FLOOR) return;
             GameAudio.unlock();
             const t = btn.dataset.researchType;
-            const starPow = Math.min(5, Math.max(2, (state.floor || 1) + 1));
+            const starPow = 1;
             state.researchUsesThisFloor = (state.researchUsesThisFloor || 0) + 1;
             const { upg, rune: updated } = rollAndApplyRandomUpgrade(t, starPow);
             const meta = CombatEngine.getGemMeta(t);
