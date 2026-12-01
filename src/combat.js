@@ -810,7 +810,7 @@ window.CombatEngine = (function () {
     if (rune.bonusIfPrevA) chips.push(`<span class="cond-chip">after♦+${rune.bonusIfPrevA}</span>`);
     if (rune.condElem) {
       const elTxt = rune.condElem.map((e) => e[0].toUpperCase() + e.slice(1)).join('/');
-      const effTxt = rune.condAtk ? `+${rune.condAtk}⚔` : rune.condBlk ? `+${rune.condBlk}🛡` : rune.condThorns ? `+${rune.condThorns}⚡` : rune.condErosion ? `+${rune.condErosion}ER` : rune.condEnragedBeats ? `ENR ${rune.condEnragedBeats}` : 'BONUS';
+      const effTxt = rune.condAtk ? `+${rune.condAtk}⚔` : rune.condBlk ? `+${rune.condBlk}🛡` : rune.condThorns ? `+${rune.condThorns}⚡` : rune.condErosion ? `+${rune.condErosion}${renderActionImg('act_erode')}` : rune.condEnragedBeats ? `ENR ${rune.condEnragedBeats}` : 'BONUS';
       chips.push(`<span class="cond-chip">vs ${elTxt}:${effTxt}</span>`);
     }
     if (rune.condType) {
@@ -823,8 +823,8 @@ window.CombatEngine = (function () {
     if (rune.blockToAtk) chips.push(`<span class="seq-stat" style="color:#7dd3fc">🛡→${renderActionImg('act_atk')}</span>`);
     if (rune.thorns) chips.push(`<span class="seq-stat" style="color:#38bdf8">${renderActionImg('act_atk')}${rune.thorns}</span>`);
     if (rune.doom) chips.push(`<span class="seq-stat" style="color:#c084fc">${renderActionImg('act_doom')}+${rune.doom}</span>`);
-    if (rune.erosion) chips.push(`<span class="cond-chip" style="color:#a855f7;border-color:#a855f7">ERODE +${rune.erosion}</span>`);
-    if (rune.cleanseErosion) chips.push(`<span class="cond-chip" style="color:#a7f3d0;border-color:#a7f3d0">-${rune.cleanseErosion}ER</span>`);
+    if (rune.erosion) chips.push(`<span class="seq-stat" style="color:#fb923c">${renderActionImg('act_erode')}+${rune.erosion}</span>`);
+    if (rune.cleanseErosion) chips.push(`<span class="seq-stat" style="color:#a7f3d0">-${rune.cleanseErosion}${renderActionImg('act_erode')}</span>`);
     if (rune.weakenAtk) chips.push(`<span class="seq-stat" style="color:#fde047">-${rune.weakenAtk}⚔</span>`);
     if (rune.cleanseDoom) chips.push(`<span class="seq-stat" style="color:#a7f3d0">-${rune.cleanseDoom}${renderActionImg('act_doom')}</span>`);
     if (rune.heal) chips.push(`<span class="seq-stat" style="color:#4ade80">${renderActionImg('act_heal')}+${rune.heal}</span>`);
@@ -1933,6 +1933,7 @@ window.CombatEngine = (function () {
             <div class="fighter-stats">
               <span id="p-gold-text">${renderCoinSpan(0, '+')}</span>
               <span style="color:#c084fc" id="p-doom-text">${renderActionImgHtml('act_doom')} 0</span>
+              <span style="color:#fb923c;display:none" id="p-erode-text"></span>
             </div>
           </div>
 
@@ -1951,6 +1952,7 @@ window.CombatEngine = (function () {
               <div class="bar-text" id="e-hp-text"></div>
             </div>
             <div class="fighter-stats">
+              <span style="color:#fb923c;display:none" id="e-erode-text"></span>
               <span style="color:#c084fc" id="e-doom-text">${renderActionImgHtml('act_doom')} 0</span>
               <span>${renderCoinSpan(enemy.rewardGold)}</span>
             </div>
@@ -2025,6 +2027,8 @@ window.CombatEngine = (function () {
       const eMaxHp = enemy.maxHp;
       const eBlk = battleSnap ? battleSnap.eBlock : (enemy.startBlock || 0);
       const eDoom = battleSnap ? battleSnap.eDoom : 0;
+      const pErosionVal = battleSnap ? battleSnap.pErosion : 0;
+      const eErosionVal = battleSnap ? battleSnap.eErosion : 0;
       const goldEarned = battleSnap ? battleSnap.goldEarned : 0;
       const activeBeat = battleSnap ? battleSnap.beatIdx : -1;
       const logs = battleSnap ? battleSnap.logs : [];
@@ -2036,11 +2040,21 @@ window.CombatEngine = (function () {
       document.getElementById('p-blk-text').innerHTML = `${renderActionImg('act_blk')} ${pBlk}`;
       document.getElementById('p-gold-text').innerHTML = `${renderCoinSpan(goldEarned, '+')}`;
       document.getElementById('p-doom-text').innerHTML = `${renderActionImg('act_doom')} ${pDoomVal}`;
+      const pErodeEl = document.getElementById('p-erode-text');
+      if (pErodeEl) {
+        pErodeEl.style.display = pErosionVal > 0 ? '' : 'none';
+        if (pErosionVal > 0) pErodeEl.innerHTML = `${renderActionImg('act_erode')} -${pErosionVal}`;
+      }
 
       document.getElementById('e-hp-fill').style.width = `${Math.max(0, (eHp / eMaxHp) * 100)}%`;
       document.getElementById('e-hp-text').innerHTML = `${renderActionImg('act_heal')} ${eHp}/${eMaxHp}`;
       document.getElementById('e-blk-text').innerHTML = `${renderActionImg('act_blk')} ${eBlk}`;
       document.getElementById('e-doom-text').innerHTML = `${renderActionImg('act_doom')} ${eDoom}`;
+      const eErodeEl = document.getElementById('e-erode-text');
+      if (eErodeEl) {
+        eErodeEl.style.display = eErosionVal > 0 ? '' : 'none';
+        if (eErosionVal > 0) eErodeEl.innerHTML = `${renderActionImg('act_erode')} -${eErosionVal}`;
+      }
 
       const eRow = document.getElementById('enemy-beat-row');
       eRow.style.gridTemplateColumns = totalBeats > 5 ? `repeat(${totalBeats}, minmax(0, 1fr))` : '';
