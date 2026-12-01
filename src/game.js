@@ -740,7 +740,6 @@
       // FIRE (2) — Attack-heavy
       {
         sprite: 'mite',
-        elements: ['fire'],
         name: floorNum === 1 ? 'Ember Mite' : `Ember Mite Lv.${floorNum}`,
         hp: hpMul(36),
         trait: 'rubyThorns',
@@ -755,7 +754,6 @@
       },
       {
         sprite: 'bat',
-        elements: ['fire'],
         name: floorNum === 1 ? 'Cinder Bat' : `Blaze Bat Lv.${floorNum}`,
         hp: hpMul(34),
         trait: 'batSwoop',
@@ -771,7 +769,6 @@
       // WATER (2) — Block-heavy
       {
         sprite: 'slime',
-        elements: ['water'],
         name: floorNum === 1 ? 'Tide Slime' : `Tide Slime Lv.${floorNum}`,
         hp: hpMul(40),
         startBlock: dmgMul(10),
@@ -787,7 +784,6 @@
       },
       {
         sprite: 'crab',
-        elements: ['water'],
         name: floorNum === 1 ? 'Tide Crab' : `Reef Crab Lv.${floorNum}`,
         hp: hpMul(38),
         trait: 'secondTriggerBlock',
@@ -803,7 +799,6 @@
       // EARTH (2) — Heal-heavy
       {
         sprite: 'sprout',
-        elements: ['earth'],
         name: floorNum === 1 ? 'Moss Sprout' : `Moss Sprout Lv.${floorNum}`,
         hp: hpMul(40),
         trait: 'emeraldDrain',
@@ -818,7 +813,6 @@
       },
       {
         sprite: 'toad',
-        elements: ['earth'],
         name: floorNum === 1 ? 'Bog Toad' : `Mire Toad Lv.${floorNum}`,
         hp: hpMul(42),
         trait: 'thornAura',
@@ -834,7 +828,6 @@
       // DARK (2) — Doom-heavy
       {
         sprite: 'rat',
-        elements: ['dark'],
         name: floorNum === 1 ? 'Crypt Rat' : `Plague Rat Lv.${floorNum}`,
         hp: hpMul(36),
         trait: 'onyxFeed',
@@ -849,7 +842,6 @@
       },
       {
         sprite: 'wraith',
-        elements: ['dark'],
         name: floorNum === 1 ? 'Dusk Shade' : `Gloom Shade Lv.${floorNum}`,
         hp: hpMul(36),
         trait: 'doomResist',
@@ -868,7 +860,6 @@
       // FIRE (2)
       {
         sprite: 'hound',
-        elements: ['fire'],
         name: floorNum === 1 ? 'Ember Hound' : `Hell Hound Lv.${floorNum}`,
         hp: hpMul(42),
         trait: 'oddBeatFury',
@@ -883,7 +874,6 @@
       },
       {
         sprite: 'imp',
-        elements: ['fire'],
         name: floorNum === 1 ? 'Cinder Imp' : `Hell Imp Lv.${floorNum}`,
         hp: hpMul(40),
         trait: 'beat3Spite',
@@ -899,7 +889,6 @@
       // WATER (2)
       {
         sprite: 'skeleton',
-        elements: ['water'],
         name: floorNum === 1 ? 'Frost Sentinel' : `Frost Knight Lv.${floorNum}`,
         hp: hpMul(44),
         trait: 'sapphireTax',
@@ -914,7 +903,6 @@
       },
       {
         sprite: 'serpent',
-        elements: ['water'],
         name: floorNum === 1 ? 'Sea Serpent' : `Tide Serpent Lv.${floorNum}`,
         hp: hpMul(44),
         startBlock: dmgMul(8),
@@ -931,7 +919,6 @@
       // EARTH (2)
       {
         sprite: 'golem',
-        elements: ['earth'],
         name: floorNum === 1 ? 'Moss Golem' : `Stone Golem Lv.${floorNum}`,
         hp: hpMul(46),
         trait: 'emeraldDrain',
@@ -946,7 +933,6 @@
       },
       {
         sprite: 'treant',
-        elements: ['earth'],
         name: floorNum === 1 ? 'Bramble Sprite' : `Thornbark Lv.${floorNum}`,
         hp: hpMul(44),
         trait: 'thornAura',
@@ -962,7 +948,6 @@
       // DARK (2)
       {
         sprite: 'cultist',
-        elements: ['dark'],
         name: floorNum === 1 ? 'Void Acolyte' : `Abyss Cultist Lv.${floorNum}`,
         hp: hpMul(44),
         trait: 'onyxFeed',
@@ -977,7 +962,6 @@
       },
       {
         sprite: 'skeleton',
-        elements: ['dark'],
         name: floorNum === 1 ? 'Umbral Ghoul' : `Dread Ghoul Lv.${floorNum}`,
         hp: hpMul(42),
         trait: 'doomArmor',
@@ -996,7 +980,6 @@
       // FIRE (2)
       {
         sprite: 'goblin',
-        elements: ['fire'],
         name: floorNum === 1 ? 'Goblin Bruiser' : `Goblin Raider Lv.${floorNum}`,
         hp: hpMul(48),
         trait: 'cycleHaste',
@@ -1011,7 +994,6 @@
       },
       {
         sprite: 'mage',
-        elements: ['fire'],
         name: floorNum === 1 ? 'Flame Warlock' : `Pyre Warlock Lv.${floorNum}`,
         hp: hpMul(44),
         trait: 'beat3Spite',
@@ -1027,7 +1009,6 @@
       // WATER (2)
       {
         sprite: 'mimic',
-        elements: ['water'],
         name: floorNum === 1 ? 'Gilded Mimic' : `Vault Mimic Lv.${floorNum}`,
         hp: hpMul(48),
         startBlock: dmgMul(10),
@@ -1043,7 +1024,6 @@
       },
       {
         sprite: 'sentinel',
-        elements: ['water'],
         name: floorNum === 1 ? 'Tide Warden' : `Abyss Guardian Lv.${floorNum}`,
         hp: hpMul(50),
         trait: 'sapphireTax',
@@ -1059,7 +1039,6 @@
       // EARTH (2)
       {
         sprite: 'treant',
-        elements: ['earth'],
         name: floorNum === 1 ? 'Grove Dryad' : `Elder Dryad Lv.${floorNum}`,
         hp: hpMul(48),
         trait: 'emeraldDrain',
@@ -1074,7 +1053,6 @@
       },
       {
         sprite: 'goblin',
-        elements: ['earth'],
         name: floorNum === 1 ? 'Goblin Shaman' : `Bramble Shaman Lv.${floorNum}`,
         hp: hpMul(48),
         trait: 'antiRepeat',
@@ -1090,7 +1068,6 @@
       // DARK (2)
       {
         sprite: 'cultist',
-        elements: ['dark'],
         name: floorNum === 1 ? 'Plague Cantor' : `Blight Cantor Lv.${floorNum}`,
         hp: hpMul(48),
         trait: 'doomArmor',
@@ -1105,7 +1082,6 @@
       },
       {
         sprite: 'wraith',
-        elements: ['dark'],
         name: floorNum === 1 ? 'Shadow Wraith' : `Specter Wraith Lv.${floorNum}`,
         hp: hpMul(46),
         trait: 'doomResist',
@@ -1124,7 +1100,6 @@
       // FIRE (2: 1 Pure Fire + 1 Fire/Dark mix)
       {
         sprite: 'elite',
-        elements: ['fire'],
         name: floorNum === 1 ? 'Fury Berserker' : `Infernal Brute F${floorNum}`,
         hp: hpMul(62),
         trait: 'antiRepeatRage',
@@ -1139,7 +1114,6 @@
       },
       {
         sprite: 'mage',
-        elements: ['fire', 'dark'],
         name: floorNum === 1 ? 'Infernal Pyrelord' : `Ashen Pyrelord F${floorNum}`,
         hp: hpMul(58),
         trait: 'beat3Spite',
@@ -1155,7 +1129,6 @@
       // WATER (2: 1 Pure Water + 1 Water/Fire mix)
       {
         sprite: 'juggernaut',
-        elements: ['water'],
         name: floorNum === 1 ? 'Ironclad Juggernaut' : `Steel Colossus F${floorNum}`,
         hp: hpMul(62),
         startBlock: dmgMul(18),
@@ -1171,7 +1144,6 @@
       },
       {
         sprite: 'sentinel',
-        elements: ['water', 'fire'],
         name: floorNum === 1 ? 'Storm Sentinel' : `Arcane Sentinel F${floorNum}`,
         hp: hpMul(60),
         trait: 'thunderPulse',
@@ -1187,7 +1159,6 @@
       // EARTH (2: 1 Pure Earth + 1 Earth/Water mix)
       {
         sprite: 'treant',
-        elements: ['earth'],
         name: floorNum === 1 ? 'Verdant Elder' : `Elder Oak F${floorNum}`,
         hp: hpMul(64),
         trait: 'emeraldDrain',
@@ -1202,7 +1173,6 @@
       },
       {
         sprite: 'golem',
-        elements: ['earth', 'water'],
         name: floorNum === 1 ? 'Tidal Swampbeast' : `Mire Behemoth F${floorNum}`,
         hp: hpMul(64),
         startBlock: dmgMul(12),
@@ -1219,7 +1189,6 @@
       // DARK (2: 1 Pure Dark + 1 Dark/Earth mix)
       {
         sprite: 'executioner',
-        elements: ['dark'],
         name: floorNum === 1 ? 'Blight Executioner' : `Dread Headsman F${floorNum}`,
         hp: hpMul(58),
         trait: 'doomReaper',
@@ -1234,7 +1203,6 @@
       },
       {
         sprite: 'cultist',
-        elements: ['dark', 'earth'],
         name: floorNum === 1 ? 'Blood Scribe' : `Crimson Scribe F${floorNum}`,
         hp: hpMul(60),
         trait: 'leechStrike',
@@ -1253,7 +1221,6 @@
       // FIRE (2)
       {
         sprite: 'boss',
-        elements: ['fire'],
         name: floorNum === 1 ? 'Dungeon Warden' : `Abyss Warden F${floorNum}`,
         hp: hpMul(76),
         trait: 'thornsA',
@@ -1268,7 +1235,6 @@
       },
       {
         sprite: 'boss_drake',
-        elements: ['fire', 'dark'],
         name: floorNum === 1 ? 'Infernal Drake' : `Cinder Wyrm F${floorNum}`,
         hp: hpMul(74),
         trait: 'oddBeatFury',
@@ -1284,7 +1250,6 @@
       // WATER (2)
       {
         sprite: 'boss_colossus',
-        elements: ['water'],
         name: floorNum === 1 ? 'Glacier Colossus' : `Monolith Titan F${floorNum}`,
         hp: hpMul(72),
         startBlock: dmgMul(26),
@@ -1300,7 +1265,6 @@
       },
       {
         sprite: 'boss_lich',
-        elements: ['water', 'dark'],
         name: floorNum === 1 ? 'Chrono Lich' : `Chrono Archlich F${floorNum}`,
         hp: hpMul(72),
         trait: 'mirrorBeat5',
@@ -1316,7 +1280,6 @@
       // EARTH (2)
       {
         sprite: 'boss_hydra',
-        elements: ['earth'],
         name: floorNum === 1 ? 'Verdant Hydra' : `Elder Hydra F${floorNum}`,
         hp: hpMul(80),
         trait: 'hydraRegen',
@@ -1331,7 +1294,6 @@
       },
       {
         sprite: 'boss_treant',
-        elements: ['earth', 'water'],
         name: floorNum === 1 ? 'Worldroot Titan' : `Ancient Worldroot F${floorNum}`,
         hp: hpMul(78),
         startBlock: dmgMul(12),
@@ -1348,7 +1310,6 @@
       // DARK (2)
       {
         sprite: 'boss_vampire',
-        elements: ['dark', 'earth'],
         name: floorNum === 1 ? 'Crimson Sovereign' : `Blood Monarch F${floorNum}`,
         hp: hpMul(74),
         trait: 'bloodTribute',
@@ -1363,7 +1324,6 @@
       },
       {
         sprite: 'boss_astral',
-        elements: ['dark'],
         name: floorNum === 1 ? 'Astral Architect' : `Star Sovereign F${floorNum}`,
         hp: hpMul(76),
         trait: 'prismShift',
@@ -2892,7 +2852,6 @@
                 kind: 'enemy',
                 stars: 4,
                 sprite: 'wanderer',
-                elements: ['dark', 'fire'],
                 name: 'Masked Arbiter',
                 hp: Math.round((highStakes ? 60 : 54) * s),
                 maxHp: Math.round((highStakes ? 60 : 54) * s),
@@ -4921,27 +4880,23 @@
       if (isEnemy || ent.id === hoverEntityId || ent.kind === 'shop' || ent.kind === 'quest' || ent.kind === 'researcher' || ent.kind === 'gold_drop' || (ent.kind === 'wanderer' && !ent.resolved)) {
         const starStr = isEnemy && ent.stars ? '★'.repeat(ent.stars) : '';
         const showFullName = ent.isBoss || !isEnemy || (ent.id === hoverEntityId && ent.stars !== 4 && !ent.isElite);
-        const elemIcons = isEnemy ? CombatEngine.renderElementIcons(ent) : '';
-        const primaryElem = isEnemy ? CombatEngine.getEnemyElements(ent)[0] : null;
-        const elemCol = primaryElem && CombatEngine.ELEMENT_META[primaryElem] ? CombatEngine.ELEMENT_META[primaryElem].color : '';
         const arbiterCost = ent.kind === 'wanderer' && ent.costGold ? ` ${CombatEngine.renderCoinSpan(ent.costGold)}` : '';
         const label = ent.kind === 'gold_drop'
           ? `${CombatEngine.renderCoinSpan(ent.goldAmount, '+')}`
           : showFullName
-          ? `${ent.name}${arbiterCost}${starStr ? ` <span class="map-stars">${starStr}</span>` : ''}${elemIcons ? ` ${elemIcons}` : ''}`
-          : `<span class="map-stars">${starStr}</span>${elemIcons ? ` ${elemIcons}` : ''}`;
+          ? `${ent.name}${arbiterCost}${starStr ? ` <span class="map-stars">${starStr}</span>` : ''}`
+          : `<span class="map-stars">${starStr}</span>`;
         const cls = ent.isBoss ? 'boss' : ent.isElite ? 'elite' : ent.kind === 'shop' || ent.kind === 'gold_drop' ? 'shop' : ent.kind === 'quest' ? 'quest' : isEnemy ? 'enemy-stars' : 'hover';
         const left = Math.round(m.offsetLeft + ent.x * m.scaleX);
         const top = Math.round(m.offsetTop + (ent.y - 13) * m.scaleY);
-        const colorStyle = isEnemy && elemCol && !ent.isBoss && !ent.isElite ? `color:${elemCol};` : '';
-        items.push({ label, cls, left, top, colorStyle });
+        items.push({ label, cls, left, top });
       }
     }
     const sig = items.map((x) => `${x.cls}:${x.label}:${x.left},${x.top}`).join('|');
     if (sig === lastLabelSig) return;
     lastLabelSig = sig;
     container.innerHTML = items
-      .map((x) => `<div class="map-label ${x.cls}" style="left:${x.left}px;top:${x.top}px;${x.colorStyle}">${x.label}</div>`)
+      .map((x) => `<div class="map-label ${x.cls}" style="left:${x.left}px;top:${x.top}px">${x.label}</div>`)
       .join('');
   }
 
@@ -5154,7 +5109,7 @@
           </div>
           <div class="tutorial-box">
             <div class="tutorial-row-head" style="color:#fca5a5">${sprImg('boss_warden')} <span style="color:#facc15">★★★★★</span> Floor Boss (${coinImg} 18)</div>
-            <span>Each floor rolls 1 of 8 elemental Bosses (Fire, Water, Earth, Dark, or dual mixes) and offers <strong>50% Rare/UR / 50% Legendary</strong> drops! On <strong>Floor 2, 3, 4+</strong>, higher-rarity odds gradually rise across tiers — and already-owned runes won't repeat!</span>
+            <span>Each floor rolls 1 of 8 Floor Bosses and offers <strong>50% Rare/UR / 50% Legendary</strong> drops! On <strong>Floor 2, 3, 4+</strong>, higher-rarity odds gradually rise across tiers — and already-owned runes won't repeat!</span>
           </div>
         `,
       },

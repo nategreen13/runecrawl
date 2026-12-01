@@ -10,13 +10,6 @@ window.CombatEngine = (function () {
     D: { key: 'D', gem: 'Emerald', color: '#4ade80', sprite: 'gem_emerald', role: 'Boon' },
   };
 
-  const ELEMENT_META = {
-    fire:  { key: 'fire',  name: 'Fire',  color: '#ef4444', sprite: 'elem_fire',  runeMatch: 'A' },
-    water: { key: 'water', name: 'Water', color: '#38bdf8', sprite: 'elem_water', runeMatch: 'B' },
-    earth: { key: 'earth', name: 'Earth', color: '#4ade80', sprite: 'elem_earth', runeMatch: 'D' },
-    dark:  { key: 'dark',  name: 'Dark',  color: '#c084fc', sprite: 'elem_dark',  runeMatch: 'C' },
-  };
-
   // Distinct Endgame Secret Stone Types (Rarity 6): forged in Lab for 100 Coins; each grants a new combat rune type with Paradigm (1 play/fight)
   const SECRET_STONES = {
     OPAL: {
@@ -208,19 +201,19 @@ window.CombatEngine = (function () {
       Common: [
         { name: 'Cleaver', atk: 26, lifesteal: 3, desc: 'Deal 26 DMG, Lifesteal 3' },
         { name: 'Piercer', atk: 22, pierce: 5, desc: 'Deal 22 DMG (+5 vs Block)' },
-        { name: 'Kindle', atk: 20, condElem: ['water'], condAtk: 20, desc: 'Deal 20 DMG (+20 against Water types)' },
-        { name: 'Counterspark', atk: 20, condElem: ['fire', 'dark'], condBlk: 5, desc: 'Deal 20 DMG (+5 Block against Fire and Dark)' },
+        { name: 'Kindle', atk: 20, condType: 'blk', condAtk: 20, desc: 'Deal 20 DMG (+20 damage if enemy is blocking)' },
+        { name: 'Counterspark', atk: 20, condFollow: { type: 'B', blk: 5 }, desc: 'Deal 20 DMG (+5 block if following a Sapphire)' },
       ],
       Uncommon: [
         { name: 'Sunlit', atk: 36, lifesteal: 5, desc: 'Deal 36 DMG, Lifesteal 5' },
-        { name: 'Momentum', atk: 30, condElem: ['water'], condAtk: 20, desc: 'Deal 30 DMG (+20 against Water types)' },
+        { name: 'Momentum', atk: 30, condType: 'blk', condAtk: 20, desc: 'Deal 30 DMG (+20 damage if enemy is blocking)' },
         { name: 'Pact Blade', atk: 48, selfDoom: 1, desc: 'Deal 48 DMG, gain +1 Self-Doom' },
-        { name: 'Shieldbreaker', atk: 26, condElem: ['water'], condAtk: 24, desc: 'Deal 26 DMG (+24 against Water)' },
+        { name: 'Shieldbreaker', atk: 26, condFollow: { type: 'D', atk: 24 }, desc: 'Deal 26 DMG (+24 DMG if following Emerald)' },
         { name: 'Quickblade', atk: 20, extraSlot: true, desc: 'Deal 20 DMG + 1 Bonus Sub-Slot' },
       ],
       Rare: [
         { name: 'Bloodfire', atk: 55, lifesteal: 5, desc: 'Deal 55 DMG, Lifesteal 5' },
-        { name: 'Shatter', atk: 42, condElem: ['fire', 'dark'], condBlk: 9, desc: 'Deal 42 DMG (+9 Block against Fire and Dark)' },
+        { name: 'Shatter', atk: 42, condFollow: { type: 'B', blk: 9 }, desc: 'Deal 42 DMG (+9 block if following a Sapphire)' },
         { name: 'Bloodletter', atk: 28, lifesteal: 15, desc: 'Deal 28 DMG, Lifesteal 15' },
         { name: 'Sanctifier', atk: 38, cleanseDoom: 2, bonusAtkIfNoSelfDoom: 10, desc: 'Deal 38 DMG & cleanse 2 Doom. If you have no Doom to cleanse, deal 48 DMG instead.' },
         { name: 'Warbrand', atk: 38, warbrandStunOnce: true, desc: 'Deal 38 DMG, Foe stunned next beat (Cycle 1 only; does not repeat each cycle).' },
@@ -229,7 +222,7 @@ window.CombatEngine = (function () {
       ],
       'Ultra Rare': [
         { name: 'Pyreheart', atk: 50, enragedIfEnemyAtkGte: { threshold: 20, beats: 3 }, fx: 'flip_fire', desc: 'Deal 50 DMG, become Enraged for 3 beats if being attacked for 20 or more' },
-        { name: 'Frostburn', atk: 60, frostburnCondBlk: 12, fx: 'flip_ice', desc: 'Deal 60 DMG (+12 Block if following a Sapphire or against a Water type enemy)' },
+        { name: 'Frostburn', atk: 60, condFollow: { type: 'B', blk: 12 }, fx: 'flip_ice', desc: 'Deal 60 DMG (+12 block if following a Sapphire)' },
         { name: 'Crimson Pact', atk: 90, selfDoom: 2, fx: 'flip_fire', desc: 'Deal 90 DMG, +2 Self-Doom' },
         { name: 'Guillotine', atk: 75, fx: 'flip_fire', desc: 'Deal 75 DMG' },
         { name: 'Warlord Fang', atk: 32, perBattleAtk: 12, fx: 'flip_fire', desc: 'Deal 32 + 12x Battles Faced DMG' },
@@ -238,7 +231,7 @@ window.CombatEngine = (function () {
       ],
       Legendary: [
         { name: 'Starfire', atk: 104, fx: 'meteor_fire', desc: 'Deal 104 DMG' },
-        { name: 'Glacierflame', atk: 88, condElem: ['water'], condEnragedBeats: 2, fx: 'flip_ice', desc: 'Deal 88 DMG (Enraged against Water for 2 beats)' },
+        { name: 'Glacierflame', atk: 88, condType: 'blk', condEnragedBeats: 2, fx: 'flip_ice', desc: 'Deal 88 DMG (Enraged against blocking enemies for 2 beats)' },
         { name: 'Worldsplitter', enragedBeats: 3, pctHp: 30, weakenAtk: 10, fx: 'meteor_fire', desc: 'Enraged for 3 beats + 30% Foe HP, -10 Foe ATK' },
         { name: 'Apocalypse', atk: 145, selfDoom: 2, fx: 'meteor_fire', desc: 'Deal 145 DMG, +2 Self-Doom' },
         { name: 'Chronos Blade', atk: 40, perBattleAtk: 16, fx: 'meteor_fire', desc: 'Deal 40 + 16x Battles Faced DMG' },
@@ -250,12 +243,12 @@ window.CombatEngine = (function () {
         { name: 'Faceted', blk: 16, desc: 'Gain 16 Block' },
         { name: 'Barbed', blk: 12, thorns: 3, desc: 'Gain 12 Block, reflect 3' },
         { name: 'Flash Ward', tempBlk: 20, desc: '20 Temp Block' },
-        { name: 'Ironward', blk: 10, condElem: ['fire', 'dark'], condBlk: 18, desc: 'Gain 10 Block (+18 Block vs Fire or Dark)' },
+        { name: 'Ironward', blk: 10, condFollow: { type: 'B', blk: 18 }, desc: 'Gain 10 Block (+18 block if following a Sapphire)' },
       ],
       Uncommon: [
         { name: 'Cobalt', blk: 22, desc: 'Gain 22 Block' },
         { name: 'Mirror', blk: 18, thorns: 5, desc: 'Gain 18 Block, reflect 5' },
-        { name: 'Parry Stone', blk: 14, condElem: ['fire', 'dark'], condThorns: 9, desc: 'Gain 14 Block (reflect 9 against Fire and Dark)' },
+        { name: 'Parry Stone', blk: 14, condFollow: { type: 'A', thorns: 9 }, desc: 'Gain 14 Block (reflect 9 if following a Ruby)' },
         { name: 'Spire Shield', tempBlk: 28, desc: '28 Temp Block (this beat only)' },
         { name: 'Twinward', blk: 10, extraSlot: true, desc: 'Gain 10 Block + 1 Bonus Sub-Slot' },
       ],
@@ -263,7 +256,7 @@ window.CombatEngine = (function () {
         { name: 'Bastion', blk: 30, desc: '30 Block' },
         { name: 'Frostward', intangibleBeats: 1, confounding: true, paradigm: true, fx: 'ice_shield', desc: 'Intangible this beat (Confounding) (Paradigm)' },
         { name: 'Pure Aegis', blk: 22, cleanseDoom: 2, desc: 'Gain 22 Block & cleanse 2 Doom' },
-        { name: 'Riposte', blk: 16, condElem: ['fire', 'dark'], condBlk: 20, desc: '16 Block (+20 vs Fire and Dark)' },
+        { name: 'Riposte', blk: 16, condFollow: { type: 'D', blk: 20 }, desc: '16 Block (+20 block if following an Emerald)' },
         { name: 'Bashwall', blk: 18, blockToAtk: 0.65, desc: '18 Block & deal 65% Block as DMG' },
         { name: 'Seasoned Wall', blk: 12, perBattleBlk: 4, desc: 'Gain 12 + 4x Battles Faced Block' },
         { name: 'Living Bastion', blk: 16, growBlkPerUse: 1, desc: 'Gain 16 Block; permanently +1 Blk each trigger' },
@@ -291,9 +284,9 @@ window.CombatEngine = (function () {
       ],
       Uncommon: [
         { name: 'Blight', doom: 2, atk: 12, desc: '12 DMG & +2 Doom' },
-        { name: 'Verdict', doom: 2, condElem: ['earth'], condErosion: 2, desc: '+2 Doom (+2 Erosion vs Earth)' },
-        { name: 'Bane Pact', doom: 3, selfDoom: 1, noSelfDoomVsElem: ['earth'], desc: '+3 Foe Doom, +1 Self-Doom (no Self-Doom vs Earth)' },
-        { name: 'Interrupt', doom: 1, condElem: ['earth', 'dark'], condAtk: 24, desc: '+1 Doom (+24 DMG vs Earth and Dark)' },
+        { name: 'Verdict', doom: 2, erosion: 1, desc: '+2 Doom +1 Erosion' },
+        { name: 'Bane Pact', doom: 3, selfDoom: 1, desc: '+3 Foe Doom, +1 Self-Doom' },
+        { name: 'Interrupt', doom: 1, atkIfEnemyDoomLt: { threshold: 3, atk: 24 }, desc: '+1 Doom (+24 DMG if enemy has less than 3 doom)' },
         { name: 'Flux Orb', doom: 1, extraSlot: true, desc: '+1 Doom + 1 Bonus Sub-Slot' },
         { name: 'Melting Sanity', erosion: 1, extraSlot: true, desc: '+1 Erosion + 1 Bonus Sub-Slot' },
       ],
@@ -327,7 +320,7 @@ window.CombatEngine = (function () {
       ],
       Uncommon: [
         { name: 'Vault', heal: 4, gold: 2, cap: 8, desc: 'Heal 4, +2 Coins (cap 8)' },
-        { name: 'Vital', heal: 8, vitalMaxHpVsDark: 1, cap: 10, desc: 'Heal 8 HP, gain +1 Max HP once/fight against Dark type (cap 10/fight)' },
+        { name: 'Vital', heal: 8, vitalMaxHpStarsGte: 4, cap: 10, desc: 'Heal 8 HP, gain 1 max HP once per fight against 4+ stars (cap 10/fight)' },
         { types: ['D', 'A'], name: 'Briar', heal: 4, atk: 18, cap: 10, desc: 'Heal 4 (cap 10) & 18 DMG' },
         { name: 'Sprout', heal: 4, extraSlot: true, cap: 10, desc: 'Heal 4 + Bonus Sub-Slot (cap 10)' },
       ],
@@ -389,12 +382,12 @@ window.CombatEngine = (function () {
   // Exceptionally rare Triple & Quad-type stones for Ultra Rare & Legendary tiers
   const TRIPLE_QUAD_POOL = {
     'Ultra Rare': [
-      { types: ['A', 'B', 'C'], name: 'Void Prism', atk: 44, blk: 20, doom: 2, doubleTriggersVsElem: 'earth', fx: 'void_nova', desc: '44 DMG, 20 Blk & +2 Doom (triggers twice against Earth enemies)' },
-      { types: ['B', 'C', 'D'], name: 'Blightheart', blk: 22, doom: 2, heal: 10, cap: 10, doubleTriggersVsElem: 'fire', fx: 'ice_dome', desc: '22 Blk, +2 Doom, Heal 10 (cap 10) (triggers twice against Fire enemies)' },
+      { types: ['A', 'B', 'C'], name: 'Void Prism', atk: 44, blk: 20, doom: 2, fx: 'void_nova', desc: '44 DMG, 20 Blk & +2 Doom' },
+      { types: ['B', 'C', 'D'], name: 'Blightheart', blk: 22, doom: 2, heal: 10, cap: 10, fx: 'ice_dome', desc: '22 Blk, +2 Doom, Heal 10 (cap 10)' },
     ],
     Legendary: [
-      { types: ['A', 'B', 'D'], name: 'Celestial Edge', atk: 56, blk: 26, heal: 10, cap: 10, doubleTriggersVsElem: 'dark', fx: 'meteor_fire', desc: '56 DMG, 26 Blk, Heal 10 (cap 10) (triggers twice against Dark enemies)' },
-      { types: ['A', 'C', 'D'], name: 'Eclipsed Crown', atk: 56, doom: 3, heal: 12, cap: 10, doubleTriggersVsElem: 'water', fx: 'void_nova', desc: '56 DMG, +3 Doom, Heal 12 (cap 10) (triggers twice against Water enemies)' },
+      { types: ['A', 'B', 'D'], name: 'Celestial Edge', atk: 56, blk: 26, heal: 10, cap: 10, fx: 'meteor_fire', desc: '56 DMG, 26 Blk, Heal 10 (cap 10)' },
+      { types: ['A', 'C', 'D'], name: 'Eclipsed Crown', atk: 56, doom: 3, heal: 12, cap: 10, fx: 'void_nova', desc: '56 DMG, +3 Doom, Heal 12 (cap 10)' },
       { types: ['A', 'B', 'C', 'D'], name: 'Omnigem', atk: 50, blk: 50, doom: 5, heal: 10, extraSlot: true, paradigm: true, cap: 10, fx: 'meteor_fire', desc: '50 DMG, 50 Blk, +5 Doom, Heal 10 + Sub-Slot (cap 10) (Paradigm)' },
     ],
   };
@@ -460,11 +453,18 @@ window.CombatEngine = (function () {
       if (r.pierce) { r.pierce += 1; buffed = true; }
       if (r.condAtk) { r.condAtk += 1; buffed = true; }
       if (r.condBlk) { r.condBlk += 1; buffed = true; }
-      if (r.condThorns) { r.condThorns += 1; buffed = true; }
-      if (r.condErosion) { r.condErosion += 1; buffed = true; }
-      if (r.frostburnCondBlk) { r.frostburnCondBlk += 1; buffed = true; }
+      if (r.condFollow) {
+        r.condFollow = { ...r.condFollow };
+        if (r.condFollow.atk) r.condFollow.atk += 1;
+        if (r.condFollow.blk) r.condFollow.blk += 1;
+        if (r.condFollow.thorns) r.condFollow.thorns += 1;
+        buffed = true;
+      }
+      if (r.atkIfEnemyDoomLt) {
+        r.atkIfEnemyDoomLt = { ...r.atkIfEnemyDoomLt, atk: (r.atkIfEnemyDoomLt.atk || 0) + 1 };
+        buffed = true;
+      }
       if (r.bonusAtkIfNoSelfDoom) { r.bonusAtkIfNoSelfDoom += 1; buffed = true; }
-      if (r.bonusIfPrevA) { r.bonusIfPrevA += 1; buffed = true; }
       if (r.lifesteal) { r.lifesteal += 1; buffed = true; }
       if (r.erosion) { r.erosion += 1; buffed = true; }
       if (r.cleanseErosion) { r.cleanseErosion += 1; buffed = true; }
@@ -807,16 +807,26 @@ window.CombatEngine = (function () {
     if (rune.lifesteal) chips.push(`<span class="cond-chip" style="color:#fb7185;border-color:#fb7185">LEECH ${rune.lifesteal}</span>`);
     if (rune.pctHp) chips.push(`<span class="seq-stat" style="color:#fb7185">${renderActionImg('act_atk')}${rune.pctHp}%</span>`);
     if (rune.pierce) chips.push(`<span class="cond-chip">🛡+${rune.pierce}</span>`);
-    if (rune.bonusIfPrevA) chips.push(`<span class="cond-chip">after♦+${rune.bonusIfPrevA}</span>`);
-    if (rune.condElem) {
-      const elTxt = rune.condElem.map((e) => e[0].toUpperCase() + e.slice(1)).join('/');
-      const effTxt = rune.condAtk ? `+${rune.condAtk}⚔` : rune.condBlk ? `+${rune.condBlk}🛡` : rune.condThorns ? `+${rune.condThorns}⚡` : rune.condErosion ? `+${rune.condErosion}${renderActionImg('act_erode')}` : rune.condEnragedBeats ? `ENR ${rune.condEnragedBeats}` : 'BONUS';
-      chips.push(`<span class="cond-chip">vs ${elTxt}:${effTxt}</span>`);
+    if (rune.condFollow) {
+      const f = rune.condFollow;
+      const fGem = renderGemImg(f.type);
+      if (f.atk) chips.push(`<span class="cond-chip cond-follow">${fGem}${renderActionImg('act_atk')}${f.atk}</span>`);
+      if (f.blk) chips.push(`<span class="cond-chip cond-follow">${fGem}${renderActionImg('act_blk')}${f.blk}</span>`);
+      if (f.thorns) chips.push(`<span class="cond-chip cond-follow">${fGem}⚡${f.thorns}</span>`);
+    }
+    if (rune.atkIfEnemyDoomLt) {
+      chips.push(`<span class="cond-chip">&lt;${rune.atkIfEnemyDoomLt.threshold}${renderActionImg('act_doom')}${renderActionImg('act_atk')}${rune.atkIfEnemyDoomLt.atk}</span>`);
     }
     if (rune.condType) {
       const condPrefix = rune.condType === 'atk' ? '⚔' : rune.condType === 'blk' ? '🛡' : rune.condType === 'blank' ? '—' : '✦';
-      const val = rune.condAtk ? `+${rune.condAtk}` : `+${rune.condBlk}🛡`;
-      chips.push(`<span class="cond-chip">${condPrefix}${val}</span>`);
+      const effTxt = rune.condAtk
+        ? `${renderActionImg('act_atk')}${rune.condAtk}`
+        : rune.condBlk
+        ? `${renderActionImg('act_blk')}${rune.condBlk}`
+        : rune.condEnragedBeats
+        ? `ENR ${rune.condEnragedBeats}`
+        : 'BONUS';
+      chips.push(`<span class="cond-chip">${condPrefix}${effTxt}</span>`);
     }
     if (rune.blk) chips.push(`<span class="seq-stat" style="color:#38bdf8">${renderActionImg('act_blk')}${rune.blk}</span>`);
     if (rune.tempBlk) chips.push(`<span class="seq-stat" style="color:#67e8f9">${renderActionImg('act_blk')}~${rune.tempBlk}</span>`);
@@ -830,7 +840,7 @@ window.CombatEngine = (function () {
     if (rune.heal) chips.push(`<span class="seq-stat" style="color:#4ade80">${renderActionImg('act_heal')}+${rune.heal}</span>`);
     if (rune.gold) chips.push(`<span class="seq-stat" style="color:#facc15">+${renderCoinImg()}${rune.gold}</span>`);
     if (rune.maxHp) chips.push(`<span class="seq-stat" style="color:#4ade80">▲+${rune.maxHp}</span>`);
-    if (rune.vitalMaxHpVsDark) chips.push(`<span class="cond-chip" style="color:#4ade80">vsDark ▲+${rune.vitalMaxHpVsDark}</span>`);
+    if (rune.vitalMaxHpStarsGte) chips.push(`<span class="cond-chip" style="color:#4ade80">${rune.vitalMaxHpStarsGte}★ ▲+1</span>`);
     if (rune.selfDoom) chips.push(`<span class="seq-stat" style="color:#f472b6">Self+${rune.selfDoom}☠</span>`);
     if (rune.perBattleAtk) chips.push(`<span class="cond-chip">+${rune.perBattleAtk}×⚔</span>`);
     if (rune.perBattleBlk) chips.push(`<span class="cond-chip">+${rune.perBattleBlk}×🛡</span>`);
@@ -855,45 +865,11 @@ window.CombatEngine = (function () {
     if (rune.secMidFightHone) chips.push(`<span class="cond-chip" style="color:#fcd34d;border-color:#fcd34d">+HONE A/B</span>`);
     if (rune.secStunBeats && !rune.secShatterBlock) chips.push(`<span class="cond-chip" style="color:#fde047;border-color:#fde047">STUN ${rune.secStunBeats}</span>`);
     if (rune.warbrandStunOnce) chips.push(`<span class="cond-chip" style="color:#fde047;border-color:#fde047">STUN C1</span>`);
-    if (rune.doubleTriggersVsElem) chips.push(`<span class="cond-chip" style="color:#facc15;border-color:#facc15">2× vs ${rune.doubleTriggersVsElem.toUpperCase()}</span>`);
     if (isConfoundingRune(rune)) chips.push(`<span class="cond-chip" style="color:#cbd5e1;border-color:#cbd5e1">CONFOUNDING</span>`);
     if (isParadigmRune(rune)) chips.push(`<span class="cond-chip" style="color:#fde68a;border-color:#fde68a">PARADIGM</span>`);
     if ((rune.repeatHits || 1) >= 2) chips.push(`<span class="cond-chip" style="color:#facc15;border-color:#facc15">⚡×${rune.repeatHits}</span>`);
     if (rune.extraSlot && !opts.hideExtraSlot) chips.push(`<span class="seq-stat" style="color:#facc15">+SLOT</span>`);
     return `<div class="seq-stats">${chips.join('')}</div>`;
-  }
-
-  function getEnemyElements(enemy) {
-    if (!enemy) return [];
-    if (Array.isArray(enemy.elements) && enemy.elements.length > 0) {
-      return enemy.elements.filter((k) => Boolean(ELEMENT_META[k]));
-    }
-    if (enemy.element && ELEMENT_META[enemy.element]) return [enemy.element];
-    return [];
-  }
-
-  function renderElementIcons(enemy, extraClass = '') {
-    const els = getEnemyElements(enemy);
-    if (!els.length) return '';
-    return els
-      .map((k) => {
-        const m = ELEMENT_META[k];
-        const src = PixelSprites.getDataUrl(m.sprite, 0);
-        return `<img class="elem-icon ${extraClass}" src="${src}" alt="${m.name}" />`;
-      })
-      .join('');
-  }
-
-  function renderElementLabels(enemy) {
-    const els = getEnemyElements(enemy);
-    if (!els.length) return '';
-    return els
-      .map((k) => {
-        const m = ELEMENT_META[k];
-        const src = PixelSprites.getDataUrl(m.sprite, 0);
-        return `<span class="elem-pill" style="color:${m.color};border-color:${m.color}"><img class="elem-icon" src="${src}" alt="${m.name}" /><span>${m.name}</span></span>`;
-      })
-      .join('');
   }
 
   function renderCoinImg() {
@@ -1677,8 +1653,7 @@ window.CombatEngine = (function () {
     const closeBtn = document.getElementById('modal-close');
 
     const starStr = enemy.stars ? ` ${'★'.repeat(enemy.stars)}` : '';
-    const elemIconsHtml = renderElementIcons(enemy);
-    titleEl.innerHTML = `<span class="modal-title-elems">${elemIconsHtml}<span>${escAttr(enemy.name.toUpperCase())}${starStr}</span></span>`;
+    titleEl.textContent = `${enemy.name.toUpperCase()}${starStr}`;
     backdrop.classList.remove('hidden');
     const modalScroll = document.getElementById('modal-scroll');
     if (modalScroll) modalScroll.scrollTop = 0;
@@ -1949,7 +1924,6 @@ window.CombatEngine = (function () {
           <div class="fighter-hud right">
             <div class="fighter-title-row">
               <span class="blk-pill" id="e-blk-text">${renderActionImgHtml('act_blk')} 0</span>
-              ${renderElementLabels(enemy)}
               <strong>${enemy.name}</strong>
             </div>
             <div class="bar-wrap">
@@ -2344,12 +2318,10 @@ window.CombatEngine = (function () {
         beatIdx: 0,
         beatCount: 0,
         prevRuneType: null,
+        prevRuneTypes: [],
         typeCounts: { A: 0, B: 0, C: 0, D: 0 },
         logs: [],
       };
-      const enemyElems = getEnemyElements(enemy);
-      const enemyHasElem = (list) =>
-        Array.isArray(list) ? list.some((e) => enemyElems.includes(e)) : enemyElems.includes(list);
 
       const maxCycles = 50;
       const speedCfg =
@@ -2413,8 +2385,7 @@ window.CombatEngine = (function () {
 
         function collectRuneContribution(rObj, slotType, allowBoonCap, isEcho = false) {
           if (!rObj) return;
-          const elemHitMul = rObj.doubleTriggersVsElem && enemyHasElem(rObj.doubleTriggersVsElem) ? 2 : 1;
-          const hits = Math.max(1, rObj.repeatHits || 1) * elemHitMul;
+          const hits = Math.max(1, rObj.repeatHits || 1);
           for (let h = 0; h < hits; h++) {
             pAtk += rObj.atk || 0;
             pLifesteal += rObj.lifesteal || 0;
@@ -2422,12 +2393,13 @@ window.CombatEngine = (function () {
             pBlk += rObj.blk || 0;
             if (rObj.perBattleBlk) pBlk += rObj.perBattleBlk * battlesFaced;
             pTempBlk += rObj.tempBlk || 0;
+            const enemyDoomBefore = snap.eDoom + pDoom;
             pDoom += rObj.doom || 0;
             pErosion += rObj.erosion || 0;
             pCleanseErosion += rObj.cleanseErosion || 0;
             if (rObj.doubleEnemyDoom) pDoubleDoom += 1;
             pThorns += rObj.thorns || 0;
-            if (rObj.selfDoom && !(rObj.noSelfDoomVsElem && enemyHasElem(rObj.noSelfDoomVsElem))) {
+            if (rObj.selfDoom) {
               pSelfDoom += rObj.selfDoom;
             }
             pCleanseDoom += rObj.cleanseDoom || 0;
@@ -2436,21 +2408,16 @@ window.CombatEngine = (function () {
             if (rObj.blockToAtk) pBlockToAtk = Math.max(pBlockToAtk, rObj.blockToAtk);
             if (rObj.pierce) pPierce += rObj.pierce;
 
-            if (rObj.bonusIfPrevA && snap.prevRuneType === 'A') {
-              pAtk += rObj.bonusIfPrevA;
+            if (rObj.condFollow && snap.prevRuneTypes && snap.prevRuneTypes.includes(rObj.condFollow.type)) {
+              pAtk += rObj.condFollow.atk || 0;
+              pBlk += rObj.condFollow.blk || 0;
+              pThorns += rObj.condFollow.thorns || 0;
+            }
+            if (rObj.atkIfEnemyDoomLt && enemyDoomBefore < rObj.atkIfEnemyDoomLt.threshold) {
+              pAtk += rObj.atkIfEnemyDoomLt.atk || 0;
             }
             if (rObj.bonusAtkIfNoSelfDoom && snap.pDoom === 0 && pSelfDoom === 0) {
               pAtk += rObj.bonusAtkIfNoSelfDoom;
-            }
-            if (rObj.frostburnCondBlk && (snap.prevRuneType === 'B' || enemyHasElem('water'))) {
-              pBlk += rObj.frostburnCondBlk;
-            }
-            if (rObj.condElem && enemyHasElem(rObj.condElem)) {
-              pAtk += rObj.condAtk || 0;
-              pBlk += rObj.condBlk || 0;
-              pThorns += rObj.condThorns || 0;
-              pErosion += rObj.condErosion || 0;
-              if (rObj.condEnragedBeats) snap.playerEnragedBeats += rObj.condEnragedBeats;
             }
             if (rObj.enragedIfEnemyAtkGte && intendedEAtk >= rObj.enragedIfEnemyAtkGte.threshold) {
               snap.playerEnragedBeats += rObj.enragedIfEnemyAtkGte.beats || 3;
@@ -2465,12 +2432,13 @@ window.CombatEngine = (function () {
               const eBlank = !eMove.atk && !eMove.blk && !eMove.healEnemy && !eMove.doomPlayer;
               const condMet =
                 (rObj.condType === 'atk' && eMove.atk > 0) ||
-                (rObj.condType === 'blk' && eMove.blk > 0) ||
+                (rObj.condType === 'blk' && (eMove.blk > 0 || snap.eBlock > 0)) ||
                 (rObj.condType === 'healOrDoom' && (eMove.healEnemy > 0 || eMove.doomPlayer > 0)) ||
                 (rObj.condType === 'blank' && eBlank);
               if (condMet) {
                 pAtk += rObj.condAtk || 0;
                 pBlk += rObj.condBlk || 0;
+                if (rObj.condEnragedBeats) snap.playerEnragedBeats += rObj.condEnragedBeats;
               }
             }
 
@@ -2489,7 +2457,7 @@ window.CombatEngine = (function () {
             }
 
             // Healing/Gold/MaxHP (apply cap cleanly when rune belongs to Emerald boon or carries cap)
-            const vitalBonusMaxHp = (rObj.vitalMaxHpVsDark && !isEcho && enemyHasElem('dark') && !snap.vitalMaxHpUsed) ? rObj.vitalMaxHpVsDark : 0;
+            const vitalBonusMaxHp = (rObj.vitalMaxHpStarsGte && !isEcho && (enemy.stars || 0) >= rObj.vitalMaxHpStarsGte && !snap.vitalMaxHpUsed) ? 1 : 0;
             const maxHpDelta = (isEcho ? 0 : rObj.maxHp || 0) + vitalBonusMaxHp;
             if (rObj.heal || rObj.gold || maxHpDelta) {
               if (allowBoonCap && rObj.cap) {
@@ -3175,6 +3143,7 @@ window.CombatEngine = (function () {
         });
 
         snap.prevRuneType = sequence[i];
+        snap.prevRuneTypes = rune ? getRuneTypes(rune) : [];
         snap.beatCount += 1;
         snap.beatIdx += 1;
         if (snap.beatIdx >= totalBeats) {
@@ -3295,10 +3264,6 @@ window.CombatEngine = (function () {
     RARITIES,
     MAX_STANDARD_RARITY,
     GEM_META,
-    ELEMENT_META,
-    getEnemyElements,
-    renderElementIcons,
-    renderElementLabels,
     SUPER_GEMS,
     SUPER_KEYS,
     getRelicCopies,

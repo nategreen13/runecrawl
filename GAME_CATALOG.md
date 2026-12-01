@@ -21,29 +21,29 @@ You can edit any stats, prices, or descriptions directly in this document (or co
 | Starter | Shard | Deal 16 DMG |
 | Common | Cleaver | Deal 26 DMG, Lifesteal 3 |
 | Common | Piercer | Deal 22 DMG (+5 vs Block) |
-| Common | Kindle | Deal 20 DMG (+20 against Water types) |
-| Common | Counterspark | Deal 20 DMG (+5 Block against Fire and Dark) |
+| Common | Kindle | Deal 20 DMG (+20 damage if enemy is blocking) |
+| Common | Counterspark | Deal 20 DMG (+5 block if following a Sapphire) |
 | Uncommon | Sunlit | Deal 36 DMG, Lifesteal 5 |
-| Uncommon | Momentum | Deal 30 DMG (+20 against Water types) |
+| Uncommon | Momentum | Deal 30 DMG (+20 damage if enemy is blocking) |
 | Uncommon | Pact Blade | Deal 48 DMG, gain +1 Self-Doom |
-| Uncommon | Shieldbreaker | Deal 26 DMG (+24 against Water) |
+| Uncommon | Shieldbreaker | Deal 26 DMG (+24 DMG if following Emerald) |
 | Uncommon | Quickblade | Deal 20 DMG + 1 Bonus Sub-Slot |
 | Rare | Bloodfire | Deal 55 DMG, Lifesteal 5 |
-| Rare | Shatter | Deal 42 DMG (+9 Block against Fire and Dark) |
+| Rare | Shatter | Deal 42 DMG (+9 block if following a Sapphire) |
 | Rare | Bloodletter | Deal 28 DMG, Lifesteal 15 |
 | Rare | Sanctifier | Deal 38 DMG & cleanse 2 Doom. If you have no Doom to cleanse, deal 48 DMG instead. |
 | Rare | Warbrand | Deal 38 DMG, Foe stunned next beat (Cycle 1 only; does not repeat each cycle). |
 | Rare | Veteran Edge | Deal 24 + 4x Battles Faced DMG |
 | Rare | Ember Growth | Deal 28 DMG; permanently +2 ATK each trigger |
 | Ultra Rare | Pyreheart | Deal 50 DMG, become Enraged for 3 beats if being attacked for 20 or more |
-| Ultra Rare | Frostburn | Deal 60 DMG (+12 Block if following a Sapphire or against a Water type enemy) |
+| Ultra Rare | Frostburn | Deal 60 DMG (+12 block if following a Sapphire) |
 | Ultra Rare | Crimson Pact | Deal 90 DMG, +2 Self-Doom |
 | Ultra Rare | Guillotine | Deal 75 DMG |
 | Ultra Rare | Warlord Fang | Deal 32 + 12x Battles Faced DMG |
 | Ultra Rare | Bloodspiral | Deal 40 DMG; permanently +4 ATK each trigger |
 | Ultra Rare | Twinfang | Deal 30 DMG, Lifesteal 30 |
 | Legendary | Starfire | Deal 104 DMG |
-| Legendary | Glacierflame | Deal 88 DMG (Enraged against Water for 2 beats) |
+| Legendary | Glacierflame | Deal 88 DMG (Enraged against blocking enemies for 2 beats) |
 | Legendary | Worldsplitter | Enraged for 3 beats + 30% Foe HP, -10 Foe ATK |
 | Legendary | Apocalypse | Deal 145 DMG, +2 Self-Doom |
 | Legendary | Chronos Blade | Deal 40 + 16x Battles Faced DMG |
@@ -56,16 +56,16 @@ You can edit any stats, prices, or descriptions directly in this document (or co
 | Common | Faceted | Gain 16 Block |
 | Common | Barbed | Gain 12 Block, reflect 3 |
 | Common | Flash Ward | 20 Temp Block |
-| Common | Ironward | Gain 10 Block (+18 Block vs Fire or Dark) |
+| Common | Ironward | Gain 10 Block (+18 block if following a Sapphire) |
 | Uncommon | Cobalt | Gain 22 Block |
 | Uncommon | Mirror | Gain 18 Block, reflect 5 |
-| Uncommon | Parry Stone | Gain 14 Block (reflect 9 against Fire and Dark) |
+| Uncommon | Parry Stone | Gain 14 Block (reflect 9 if following a Ruby) |
 | Uncommon | Spire Shield | 28 Temp Block (this beat only) |
 | Uncommon | Twinward | Gain 10 Block + 1 Bonus Sub-Slot |
 | Rare | Bastion | 30 Block |
 | Rare | Frostward | Intangible this beat (Confounding) (Paradigm) |
 | Rare | Pure Aegis | Gain 22 Block & cleanse 2 Doom |
-| Rare | Riposte | 16 Block (+20 vs Fire and Dark) |
+| Rare | Riposte | 16 Block (+20 block if following an Emerald) |
 | Rare | Bashwall | 18 Block & deal 65% Block as DMG |
 | Rare | Seasoned Wall | Gain 12 + 4x Battles Faced Block |
 | Rare | Living Bastion | Gain 16 Block; permanently +1 Blk each trigger |
@@ -88,9 +88,9 @@ You can edit any stats, prices, or descriptions directly in this document (or co
 | Common | Hexnull | +1 Doom, cleanse 1 Self-Erosion and Self-Doom |
 | Common | Dampener | +1 Doom, +1 Erosion |
 | Uncommon | Blight | 12 DMG & +2 Doom |
-| Uncommon | Verdict | +2 Doom (+2 Erosion vs Earth) |
-| Uncommon | Bane Pact | +3 Foe Doom, +1 Self-Doom (no Self-Doom vs Earth) |
-| Uncommon | Interrupt | +1 Doom (+24 DMG vs Earth and Dark) |
+| Uncommon | Verdict | +2 Doom +1 Erosion |
+| Uncommon | Bane Pact | +3 Foe Doom, +1 Self-Doom |
+| Uncommon | Interrupt | +1 Doom (+24 DMG if enemy has less than 3 doom) |
 | Uncommon | Flux Orb | +1 Doom + 1 Bonus Sub-Slot |
 | Uncommon | Melting Sanity | +1 Erosion + 1 Bonus Sub-Slot |
 | Rare | Ruin | +3 Doom |
@@ -117,7 +117,7 @@ You can edit any stats, prices, or descriptions directly in this document (or co
 | Common | Bloom | Heal 8 HP, cleanse 1 Doom (cap 10/fight) |
 | Common | Purge Herb | Heal 4, cleanse 1 Doom (cap 10) |
 | Uncommon | Vault | Heal 4, +2 Coins (cap 8) |
-| Uncommon | Vital | Heal 8 HP, gain +1 Max HP once/fight against Dark type (cap 10/fight) |
+| Uncommon | Vital | Heal 8 HP, gain 1 max HP once per fight against 4+ stars (cap 10/fight) |
 | Uncommon | Briar | Heal 4 (cap 10) & 18 DMG |
 | Uncommon | Sprout | Heal 4 + Bonus Sub-Slot (cap 10) |
 | Rare | Alchemist | Heal 6, +2 Coins (morphs after 5!) |
@@ -164,10 +164,10 @@ You can edit any stats, prices, or descriptions directly in this document (or co
 
 | Rarity | Name | Colors | Effect |
 | --- | --- | --- | --- |
-| Ultra Rare | Void Prism | Ruby / Sapphire / Onyx | 44 DMG, 20 Blk & +2 Doom (triggers twice against Earth enemies) |
-| Ultra Rare | Blightheart | Sapphire / Onyx / Emerald | 22 Blk, +2 Doom, Heal 10 (cap 10) (triggers twice against Fire enemies) |
-| Legendary | Celestial Edge | Ruby / Sapphire / Emerald | 56 DMG, 26 Blk, Heal 10 (cap 10) (triggers twice against Dark enemies) |
-| Legendary | Eclipsed Crown | Ruby / Onyx / Emerald | 56 DMG, +3 Doom, Heal 12 (cap 10) (triggers twice against Water enemies) |
+| Ultra Rare | Void Prism | Ruby / Sapphire / Onyx | 44 DMG, 20 Blk & +2 Doom |
+| Ultra Rare | Blightheart | Sapphire / Onyx / Emerald | 22 Blk, +2 Doom, Heal 10 (cap 10) |
+| Legendary | Celestial Edge | Ruby / Sapphire / Emerald | 56 DMG, 26 Blk, Heal 10 (cap 10) |
+| Legendary | Eclipsed Crown | Ruby / Onyx / Emerald | 56 DMG, +3 Doom, Heal 12 (cap 10) |
 | Legendary | Omnigem | Ruby / Sapphire / Onyx / Emerald | 50 DMG, 50 Blk, +5 Doom, Heal 10 + Sub-Slot (cap 10) (Paradigm) |
 
 ## All 24 Secret Stones

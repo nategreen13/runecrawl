@@ -2010,6 +2010,7 @@ html, body {
 .cond-chip {
   display: inline-flex;
   align-items: center;
+  gap: 2px;
   padding: 2px 6px;
   background: #211814;
   border: 2px solid #0e0a08;
@@ -2020,4 +2021,9 @@ html, body {
   color: #fde68a;
   letter-spacing: 0.2px;
   white-space: nowrap;
+}
+
+.cond-chip .gem-icon {
+  width: 11px;
+  height: 11px;
 }
