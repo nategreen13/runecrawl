@@ -15,6 +15,11 @@ window.PixelSprites = (function () {
     'r': '#ef4444', // ruby red
     'R': '#991b1b', // deep ruby
     'i': '#fca5a5', // ruby highlight
+    'I': '#e11d48', // crimson rose facet
+    'C': '#67e8f9', // icy cyan facet
+    'M': '#2563eb', // royal sapphire mid
+    'V': '#9333ea', // vivid arcane violet
+    'l': '#e9d5ff', // silver-lavender highlight
     'p': '#c084fc', // violet highlight
     'P': '#581c87', // deep onyx purple
     'x': '#272030', // onyx charcoal
@@ -323,43 +328,59 @@ window.PixelSprites = (function () {
 
     gem_ruby: [
       [
-        '................',
-        '................',
-        '..kkkkkkkkkkkk..',
-        '..kiiiiiiirrrk..',
-        '..kirrrrrrrrRk..',
-        '..kirrwrrrrRRk..',
-        '..kirrrrrrrRRk..',
-        '..krrrrrrrrRRk..',
-        '..krrrrrrrrRRk..',
-        '..krrrrrrrrRRk..',
-        '..krrrrrrrrRRk..',
-        '..kRRRRRRRRRRk..',
-        '..kRRRRRRRRRRk..',
-        '..kkkkkkkkkkkk..',
-        '................',
-        '................',
+        '........................',
+        '......kkkkkkkkkkkk......',
+        '.....kiiiiiiiiiiiIk.....',
+        '....kiirrrrrrrriIIrk....',
+        '...kikrwwwwrrrrrIkRrk...',
+        '..kiikrrwrrrrrrIIkkRrk..',
+        '..kirrwwrrrrrrIIrIkrRk..',
+        '..kirrwrrrrrrIrrrrIkRk..',
+        '..kirrrrrrkrrrkrrIIRRk..',
+        '..kirrrrkkiiiiikrrRRRk..',
+        '..kirrrkirwwrriIkRRRRk..',
+        '..kIrrrkirrrrrrrIkRRRk..',
+        '..kIIrrkirrrIIIrkRRRRk..',
+        '..kIIrRkkrrIIIIkkRRRRk..',
+        '..kIRRRrrkkIIkkRRRRRRk..',
+        '..kIRRRRRrrkkRRRRRRRRk..',
+        '..kRkRRRRRRRRRRRRRRkRk..',
+        '...kIkRRRRRRRRRRRRkRk...',
+        '....kIIRRRRRRRRRRRRk....',
+        '.....kRRRRRRRRRRRRk.....',
+        '......kkkkkkkkkkkk......',
+        '........................',
+        '........................',
+        '........................',
       ],
     ],
 
     gem_sapphire: [
       [
-        '................',
-        '.......kk.......',
-        '......kwwk......',
-        '.....kwbbbk.....',
-        '....kwbbbbBk....',
-        '...kwbbbbbbBk...',
-        '..kwbbbbbbbBBk..',
-        '.kwbbbbbbBBBBBk.',
-        '.kbbbbBBBBBBBBk.',
-        '..kbbbBBBBBBBk..',
-        '...kbbBBBBBBk...',
-        '....kbBBBBBk....',
-        '.....kBBBBk.....',
-        '......kBBk......',
-        '.......kk.......',
-        '................',
+        '........................',
+        '...........kk...........',
+        '..........kwwk..........',
+        '.........kwCCwk.........',
+        '........kwCbbbwk........',
+        '.......kwCbbbbBMk.......',
+        '......kwbbkbbkbbMk......',
+        '.....kwbbkbbbbkbBMk.....',
+        '....kCbbkbbwwbbkBBMk....',
+        '...kCbbkbbwCCwbbkBBMk...',
+        '..kCbbkCbwCbbCwbMkBBMk..',
+        '.kwbbkCbbbCbbCbbMMkBBBk.',
+        '.kbMMkbbbbbbbbbbMMkBBBk.',
+        '..kBMkbbMMMMMMMMMMkBBk..',
+        '...kBMkbbMMMMMMMMkBBk...',
+        '....kBMkkMMMMMMkkBBk....',
+        '.....kBMkkBBBBkkBBk.....',
+        '......kBMkBBBBkBBk......',
+        '.......kBMBBBBBBk.......',
+        '........kBBBBBBk........',
+        '.........kBBBBk.........',
+        '..........kBBk..........',
+        '...........kk...........',
+        '........................',
       ],
     ],
 
@@ -386,22 +407,30 @@ window.PixelSprites = (function () {
 
     gem_onyx: [
       [
-        '................',
-        '.....kkkkkk.....',
-        '...kkpppxxxkk...',
-        '..kpwxxxxxxxPk..',
-        '..kpxxxxxxxPPk..',
-        '.kpxxxxxxxxxPPk.',
-        '.kpxxxxPPxxxPPk.',
-        '.kpxxxPPPPxxPPk.',
-        '.kxPPPPPPPPPPPk.',
-        '.kPPPPPPPPPPPPk.',
-        '..kPPPPPPPPPPk..',
-        '..kPPPPPPPPPPk..',
-        '...kkPPPPPPkk...',
-        '.....kkkkkk.....',
-        '................',
-        '................',
+        '........................',
+        '........kkkkkkkk........',
+        '......kklllpppppkk......',
+        '.....klwwpppppppVPk.....',
+        '....klwpppxxxxxxPPPk....',
+        '...klppxxxVppppVxxPPk...',
+        '..kkppxxVppllllpPVxxPk..',
+        '.klppxxVppkxxxxkppVxPPk.',
+        '.kpxxxVppkxwllwxkppVxPk.',
+        '.kpxxVVpkxxpllppxkPVxPk.',
+        '.kpxxVpkxxPlwwlPxxkPVPk.',
+        '.kpxxVpkxPplwwlpPxkPVPk.',
+        '.kpxxVVpkxxPllPxxkPVxPk.',
+        '.kPxxxVppkxppppkxppVxPk.',
+        '.kPPxxVVppkxxxxkppVxPPk.',
+        '..kkPxxVVppllllpPVxxPk..',
+        '...kPPxxxVVppppVxPPPk...',
+        '....kPPxxxxxxxxxPPPk....',
+        '.....kPPPPPPPPPPPPk.....',
+        '......kkPPPPPPPPkk......',
+        '........kkkkkkkk........',
+        '........................',
+        '........................',
+        '........................',
       ],
     ],
 
@@ -2907,13 +2936,15 @@ window.PixelSprites = (function () {
   const cache = {};
 
   function compileFrame(rows) {
+    const h = rows.length || 16;
+    const w = (rows[0] && rows[0].length) || 16;
     const c = document.createElement('canvas');
-    c.width = 16;
-    c.height = 16;
+    c.width = w;
+    c.height = h;
     const ctx = c.getContext('2d');
-    for (let y = 0; y < 16; y++) {
+    for (let y = 0; y < h; y++) {
       const row = rows[y] || '';
-      for (let x = 0; x < 16; x++) {
+      for (let x = 0; x < w; x++) {
         const ch = row[x];
         const color = PALETTE[ch];
         if (color) {

@@ -216,9 +216,10 @@
     const now = new Date();
     const pad2 = (n) => String(n).padStart(2, '0');
     const dateStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-    const runeSummary = ['A', 'B', 'C', 'D'].map((t) => {
+    const runeSummary = CombatEngine.CORE_TYPES.map((t) => {
       const r = state.runes && state.runes[t];
-      return r ? `${r.name} (${CombatEngine.getRarityCode(r.rarityIdx)})` : 'Loaned';
+      const uCount = r && Array.isArray(r.upgrades) ? r.upgrades.length : 0;
+      return r ? `${r.name} (+${uCount})` : t;
     });
     acc.runs = Array.isArray(acc.runs) ? acc.runs : [];
     acc.runs.unshift({
@@ -258,7 +259,6 @@
         A: { hone: 0, replay: 0 },
         B: { hone: 0, replay: 0 },
         C: { hone: 0, replay: 0 },
-        D: { hone: 0, replay: 0 },
       },
       superRelics: {},
       boughtArtifacts: [],
@@ -288,7 +288,7 @@
       battlesFaced: 0,
       exitCinematic: null,
       shopStock: null,
-      lastSequence: ['A', 'B', 'A', 'C', 'D'],
+      lastSequence: ['A', 'B', 'A', 'C', 'B'],
       player: { x: 44, y: 146, speed: 108, facing: 1, walkTimer: 0 },
       entities: [],
       bossDefeated: false,
@@ -303,7 +303,7 @@
   function equipRuneToSlot(rune, slotType) {
     if (!rune || rune.loaned) return;
     state.runes[slotType] = rune;
-    for (const s of ['A', 'B', 'C', 'D']) {
+    for (const s of CombatEngine.CORE_TYPES) {
       if (s !== slotType && state.runes[s] && state.runes[s].uid === rune.uid) {
         state.runes[s] = null;
         autoEquipFallback(s);
@@ -361,8 +361,8 @@
     },
     {
       id: 'stones_3',
-      trial: 'Acquire 3 stones ON THIS FLOOR (loot, Bazaar, or Lab)',
-      progress: (fq) => `${Math.min(3, fq.stonesAcquired || 0)} / 3 stones`,
+      trial: 'Claim 3 upgrades or Secrets ON THIS FLOOR',
+      progress: (fq) => `${Math.min(3, fq.stonesAcquired || 0)} / 3 claimed`,
       ready: (fq) => (fq.stonesAcquired || 0) >= 3,
     },
     {
@@ -415,7 +415,6 @@
         A: { hone: 0, replay: 0 },
         B: { hone: 0, replay: 0 },
         C: { hone: 0, replay: 0 },
-        D: { hone: 0, replay: 0 },
       };
     }
     return state.slotBuffs;
@@ -435,7 +434,7 @@
   }
 
   function getActiveCombatSlotKeys() {
-    const base = ['A', 'B', 'C', 'D'].filter((t) => Boolean(state && state.runes && state.runes[t]));
+    const base = CombatEngine.CORE_TYPES.filter((t) => Boolean(state && state.runes && state.runes[t]));
     const sec = CombatEngine.SECRET_KEYS.filter((k) => Boolean(state && state.secretRunes && state.secretRunes[k]));
     return [...base, ...sec];
   }
@@ -444,9 +443,39 @@
     const ownedSecrets = CombatEngine.SECRET_KEYS.filter(
       (k) => Boolean(state && state.secretRunes && state.secretRunes[k] && !CombatEngine.isConfoundingRune(state.secretRunes[k]))
     );
-    const t = pickRandom(['A', 'B', 'C', 'D', ...ownedSecrets]);
+    const t = pickRandom([...CombatEngine.CORE_TYPES, ...ownedSecrets]);
     applySlotBuff(t, kind, amount);
     return t;
+  }
+
+  function applyPlayerUpgradeChoice(upg) {
+    if (!upg || !state || !state.runes) return null;
+    const rune = state.runes[upg.type];
+    if (!rune) return null;
+    CombatEngine.applyUpgradeToRune(rune, upg, true);
+    if (upg.effect && upg.effect.immediateMaxHp) {
+      const gain = upg.effect.immediateMaxHp;
+      state.maxHp += gain;
+      state.hp = Math.min(state.maxHp, state.hp + gain);
+    }
+    if (!state.floorQuestStats) {
+      state.floorQuestStats = { sameFirstLastWins: 0, eliteHighHpWin: false, stonesAcquired: 0, goldSpent: 0 };
+    }
+    state.floorQuestStats.stonesAcquired = (state.floorQuestStats.stonesAcquired || 0) + 1;
+    updateHud();
+    if (typeof CombatEngine.refreshActiveBattleUI === 'function') {
+      CombatEngine.refreshActiveBattleUI();
+    }
+    return rune;
+  }
+
+  function rollAndApplyRandomUpgrade(forcedType = null, forcedStars = null) {
+    const t = forcedType || pickRandom(CombatEngine.CORE_TYPES);
+    const stars = forcedStars || Math.min(5, Math.max(1, (state.floor || 1) + 1));
+    const cur = state && state.runes ? state.runes[t] : null;
+    const upg = CombatEngine.rollUpgradeForRune(t, stars, state.floor || 1, cur, null);
+    const updated = applyPlayerUpgradeChoice(upg);
+    return { upg, rune: updated };
   }
 
   function addRuneToLibrary(rune, autoEquip = true) {
@@ -517,32 +546,6 @@
     return new Set(lib.map((r) => getBaseRuneName(r.name)));
   }
 
-  function pickUnownedRune(preferredType, rarIdx, extraExclude = null, allowedTypes = ['A', 'B', 'C', 'D']) {
-    const blocked = new Set([...getOwnedRuneNames(), ...(extraExclude || [])]);
-    const typesOrder = [preferredType, ...allowedTypes.filter((t) => t !== preferredType)].filter((t) =>
-      allowedTypes.includes(t)
-    );
-    for (const t of typesOrder) {
-      const picked = CombatEngine.getRandomRuneAtRarity(t, rarIdx, blocked, true);
-      if (picked) return picked;
-    }
-    for (let step = 1; step <= 5; step++) {
-      if (rarIdx + step <= 5) {
-        for (const t of typesOrder) {
-          const picked = CombatEngine.getRandomRuneAtRarity(t, rarIdx + step, blocked, true);
-          if (picked) return picked;
-        }
-      }
-      if (rarIdx - step >= 1) {
-        for (const t of typesOrder) {
-          const picked = CombatEngine.getRandomRuneAtRarity(t, rarIdx - step, blocked, true);
-          if (picked) return picked;
-        }
-      }
-    }
-    return null;
-  }
-
   function enchantRandomEquipped(mult = 2) {
     const pool = getActiveCombatSlotKeys()
       .map(getCombatRuneByKey)
@@ -569,31 +572,19 @@
   function buildShopStock(floorNum) {
     const fb = Math.max(0, floorNum - 1);
     const fBonus = Math.floor(fb * 2);
-    const targetRarity = Math.min(CombatEngine.MAX_STANDARD_RARITY, Math.max(1, Math.floor((floorNum + 1) / 2)));
-    const highRarity = Math.min(CombatEngine.MAX_STANDARD_RARITY, targetRarity + 1);
-
-    function pickTypeExcluding(ex) {
-      for (let i = 0; i < 8; i++) {
-        const t = rollWeightedType();
-        if (t !== ex) return t;
-      }
-      return pickRandom(['A', 'B', 'C', 'D'].filter((x) => x !== ex));
-    }
 
     const ownedSecretKeysList = CombatEngine.SECRET_KEYS.filter((k) => Boolean(state && state.secretRunes && state.secretRunes[k]));
-    const allOwnedUpgradeSlots = ['A', 'B', 'C', 'D', ...ownedSecretKeysList];
-    const gemType = rollWeightedType();
-    const rareGemType = pickTypeExcluding(gemType);
-    const polishType = pickRandom(allOwnedUpgradeSlots.filter((x) => x !== gemType));
+    const allOwnedUpgradeSlots = [...CombatEngine.CORE_TYPES, ...ownedSecretKeysList];
+    const upgStarLow = Math.min(5, Math.max(1, floorNum));
+    const upgStarHigh = Math.min(5, upgStarLow + 1);
+    const upgType1 = pickRandom(CombatEngine.CORE_TYPES);
+    const upgType2 = pickRandom(CombatEngine.CORE_TYPES.filter((x) => x !== upgType1));
+    const coreUpgradeLow = CombatEngine.rollUpgradeForRune(upgType1, upgStarLow, floorNum, state && state.runes ? state.runes[upgType1] : null);
+    const coreUpgradeHigh = CombatEngine.rollUpgradeForRune(upgType2, upgStarHigh, floorNum, state && state.runes ? state.runes[upgType2] : null);
+
+    const polishType = pickRandom(allOwnedUpgradeSlots);
     const slotBuffType = pickRandom(allOwnedUpgradeSlots);
-    const slotReplayType = pickRandom(allOwnedUpgradeSlots.filter((x) => x !== slotBuffType));
-    const shopUsedNames = new Set();
-    const gemRune = pickUnownedRune(gemType, targetRarity, shopUsedNames);
-    if (gemRune) shopUsedNames.add(gemRune.name);
-    const rareGemRune = pickUnownedRune(rareGemType, Math.max(3, highRarity), shopUsedNames);
-    if (rareGemRune) shopUsedNames.add(rareGemRune.name);
-    const legGemRune = pickUnownedRune(rollWeightedType(), 5, shopUsedNames);
-    if (legGemRune) shopUsedNames.add(legGemRune.name);
+    const slotReplayType = pickRandom(allOwnedUpgradeSlots);
     const polishMeta = CombatEngine.getGemMeta(polishType);
     const slotMeta = CombatEngine.getGemMeta(slotBuffType);
     const slotReplayMeta = CombatEngine.getGemMeta(slotReplayType);
@@ -601,7 +592,7 @@
     const ownedSecretKeys = new Set(Object.keys((state && state.secretRunes) || {}));
     const hasUnownedSecret = CombatEngine.SECRET_KEYS.some((k) => !ownedSecretKeys.has(k));
 
-    // Weighted pool: card upgrades apply to 1 rune; more expensive Slot upgrades apply permanently to whatever sits in that Slot!
+    // Weighted pool: upgrades, potions, Polish, permanent Slot buffs, rare Secrets & much rarer ×Mult items
     const catalog = [
       { id: 'vial', weight: 19, name: 'Crimson Vial', color: '#86efac', sprite: 'item_vial', baseCost: 6, sub: 'Healing Potion', desc: 'Restores +24 HP immediately.' },
       { id: 'bandage', weight: 15, name: 'Field Bandage', color: '#86efac', sprite: 'item_vial', baseCost: 4, sub: 'Quick Remedy', desc: 'Restores +16 HP immediately.' },
@@ -609,53 +600,65 @@
       { id: 'iron_flask', weight: 11, name: 'Ironheart Flask', color: '#38bdf8', sprite: 'item_vial', baseCost: 11, sub: 'Vital Draught', desc: 'Full Heal + permanently gain +6 Max HP.' },
       { id: 'blood_chalice', weight: 7, name: 'Crimson Chalice', color: '#fb7185', sprite: 'item_vial', baseCost: 8, sub: 'Blood Bargain', desc: 'Pay 20 HP (non-lethal) to permanently gain +24 Max HP & +8 Coins!' },
       { id: 'golden_dice', weight: 7, name: 'Gilded Loaded Die', color: '#facc15', sprite: 'item_lucky', baseCost: 10, sub: 'Tavern Gamble', desc: '50% chance to win +25 Coins; otherwise permanently gain +10 Max HP!' },
-      { id: 'polish', weight: 17, name: `${polishMeta.gem} Polish`, color: polishMeta.color, sprite: 'item_polish', baseCost: 11, polishType, sub: 'Rune Hone (1 Card)', desc: `Permanently hones ALL stats on your active ${polishMeta.gem} stone.` },
-      { id: 'slot_polish', weight: 8 + fb * 0.8, name: `${slotMeta.gem} Slot Grindstone`, color: slotMeta.color, sprite: 'item_polish', baseCost: 22 + Math.round(fBonus * 0.5), slotType: slotBuffType, sub: 'Slot Hone (Permanent Slot)', desc: `Buffs your ${slotMeta.gem} SLOT (+1 Hone forever) — applies to ANY stone placed in ${slotMeta.gem}!` },
+      { id: 'polish', weight: 15, name: `${polishMeta.gem} Polish`, color: polishMeta.color, sprite: 'item_polish', baseCost: 11, polishType, sub: 'Rune Hone', desc: `Permanently hones ALL stats on your ${polishMeta.gem} stone.` },
+      { id: 'slot_polish', weight: 8 + fb * 0.8, name: `${slotMeta.gem} Slot Grindstone`, color: slotMeta.color, sprite: 'item_polish', baseCost: 22 + Math.round(fBonus * 0.5), slotType: slotBuffType, sub: 'Slot Hone (Permanent)', desc: `Buffs your ${slotMeta.gem} SLOT (+1 Hone forever) — applies to any triggers in ${slotMeta.gem}!` },
       { id: 'charm', weight: 12, name: "Haggler's Charm", color: '#5eead4', sprite: 'item_tonic', baseCost: 8, sub: 'Tiny Relic', desc: 'Gain +4 Max HP & Heal +8 HP.' },
       { id: 'tonic', weight: 10, name: 'Vitality Tonic', color: '#bbf7d0', sprite: 'item_tonic', baseCost: 14 + fBonus, sub: 'Boon Elixir', desc: 'Permanently gain +8 Max HP & Heal +8 HP.' },
-      { id: 'twin_polish', weight: 7, name: 'Twin Whetstone', color: '#facc15', sprite: 'item_polish', baseCost: 17, sub: 'Rune Hone (2 Cards)', desc: 'Permanently hones ALL stats on TWO random equipped runes.' },
-      { id: 'whetstone_box', weight: 4.5 + fb * 0.5, name: 'Master Polish Kit', color: '#fbbf24', sprite: 'item_polish', baseCost: 24 + fBonus, sub: 'Guild Craft', desc: 'Permanently +1 Hones ALL of your equipped stones (including Secrets)!' },
+      { id: 'twin_polish', weight: 7, name: 'Twin Whetstone', color: '#facc15', sprite: 'item_polish', baseCost: 17, sub: 'Rune Hone (2 Runes)', desc: 'Permanently hones ALL stats on TWO random equipped runes.' },
+      { id: 'whetstone_box', weight: 4.5 + fb * 0.5, name: 'Master Polish Kit', color: '#fbbf24', sprite: 'item_polish', baseCost: 24 + fBonus, sub: 'Guild Craft', desc: 'Permanently +1 Hones ALL of your equipped runes (including Secrets)!' },
       { id: 'slot_master', weight: 2.5 + fb * 0.4, name: 'Universal Socket Charm', color: '#facc15', sprite: 'item_polish', baseCost: 34 + fBonus, sub: 'Omni Slot Buff', desc: 'Permanently grants +1 Hone to ALL of your active Slots forever!' },
-      { id: 'chrono_hourglass', weight: 5, name: 'Chronos Hourglass', color: '#fbbf24', sprite: 'item_beaker', baseCost: 16 + fBonus, sub: 'Sub-Slot Catalyst', desc: 'Grants +SLOT permanently to a random equipped stone without one (or +2 Hone to a Slot)!' },
-      { id: 'crucible', weight: 6, name: 'Pocket Crucible', color: '#c084fc', sprite: 'item_beaker', baseCost: 9, sub: 'Lab Catalyst', desc: 'Finishes active Researcher study, or hones a rune!' },
+      { id: 'chrono_hourglass', weight: 5, name: 'Chronos Hourglass', color: '#fbbf24', sprite: 'item_beaker', baseCost: 16 + fBonus, sub: 'Sub-Slot Catalyst', desc: 'Grants +SLOT permanently to a random core rune without one (or +2 Hone to a Slot)!' },
+      { id: 'crucible', weight: 8, name: 'Pocket Crucible', color: '#c084fc', sprite: 'item_beaker', baseCost: 12 + fBonus, sub: 'Shortcut Upgrade', desc: 'Immediately grants a random Upgrade to one of your core runes (Ruby, Sapphire, or Onyx)!' },
       { id: 'satchel', weight: 6, name: 'Gilded Satchel', color: '#fde047', sprite: 'item_bag', baseCost: 13, sub: 'Passive Income', desc: 'Earn +1 bonus Coin after every fight for the rest of the run!' },
       { id: 'merchant_vip', weight: 5, name: "Merchant's Charter", color: '#fde68a', sprite: 'item_scroll', baseCost: 15, sub: 'Trade Guild', desc: 'Lowers Shop Refresh cost by -2 Coins & grants +1 bonus Coin per fight!' },
       { id: 'hearth_kettle', weight: 8, name: 'Hearth Kettle', color: '#4ade80', sprite: 'item_tonic', baseCost: 14 + fBonus, sub: 'Campfire Relic', desc: 'Whenever you Rest at a Campfire (even at full HP!), permanently gain +6 Max HP & +6 HP!' },
-      { id: 'barter_seal', weight: 6, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 9, sub: 'Merchant Seal', desc: 'Refreshes your floor Researcher upgrade & Heal +12 HP.' },
+      { id: 'barter_seal', weight: 7, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 13 + fBonus, sub: 'Shortcut Upgrade & Mend', desc: 'Immediately grants a random Upgrade to one of your core runes & restores +14 HP!' },
       { id: 'heart_gold', weight: 4, name: 'Elixir of Titans', color: '#4ade80', sprite: 'item_tonic', baseCost: 19 + fBonus, sub: 'Rare Draught', desc: 'Gain +14 Max HP & Full Heal!' },
-      { id: 'archmage', weight: 4, name: 'Ascension Draught', color: '#c084fc', sprite: 'item_beaker', baseCost: 21, sub: 'Rare Alchemy', desc: 'Upgrades a random equipped rune to the NEXT rarity tier!' },
-      { id: 'prism_mirror', weight: 3 + fb * 0.4, name: 'Prismatic Catalyst', color: '#e879f9', sprite: 'item_beaker', baseCost: 30 + fBonus, sub: 'Grand Alchemy', desc: 'Upgrades TWO random equipped runes to the NEXT rarity tier!' },
-      { id: 'enchant_x2', weight: 4 + fb * 1.1, name: 'Twin Seal Scroll', color: '#facc15', sprite: 'item_scroll', baseCost: 18 + fBonus, sub: 'Rune Replay (+×2)', desc: 'Choose an equipped stone to add ×2 Replay (stacks additively: ×2 → ×4 → ×6; multiplies with Slot)!' },
-      { id: 'enchant_x3', weight: 1.5 + fb * 0.5, name: 'Tri-Echo Sigil', color: '#c084fc', sprite: 'item_lucky', baseCost: 28 + fBonus, sub: 'Mythic Replay (+×3)', desc: 'Choose an equipped stone to add ×3 Replay (stacks additively on stone; multiplies with Slot buffs)!' },
-      { id: 'slot_replay', weight: 2.5 + fb * 0.8, name: `${slotReplayMeta.gem} Slot Echo Sigil`, color: slotReplayMeta.color, sprite: 'item_lucky', baseCost: 36 + fBonus, slotType: slotReplayType, sub: 'Slot Replay (+×2)', desc: `Grants ×2 Replay to your ${slotReplayMeta.gem} SLOT forever (stacks ×2 → ×4 → ×6; multiplies against stones inside)!` },
+      { id: 'enchant_x2', weight: 1.5 + fb * 0.35, name: 'Twin Seal Scroll', color: '#facc15', sprite: 'item_scroll', baseCost: 26 + fBonus, sub: 'Rare Replay (+×2)', desc: 'Choose a non-Confounding rune to add ×2 Replay (stacks additively: ×2 → ×4 → ×6; multiplies with Slot)!' },
+      { id: 'enchant_x3', weight: 0.45 + fb * 0.15, name: 'Tri-Echo Sigil', color: '#c084fc', sprite: 'item_lucky', baseCost: 42 + fBonus, sub: 'Ultra-Rare Replay (+×3)', desc: 'Choose a non-Confounding rune to add ×3 Replay (stacks additively; multiplies with Slot buffs)!' },
+      { id: 'slot_replay', weight: 0.85 + fb * 0.25, name: `${slotReplayMeta.gem} Slot Echo Sigil`, color: slotReplayMeta.color, sprite: 'item_lucky', baseCost: 46 + fBonus, slotType: slotReplayType, sub: 'Rare Slot Replay (+×2)', desc: `Grants ×2 Replay to your ${slotReplayMeta.gem} SLOT forever (multiplies against non-Confounding runes inside)!` },
       { id: 'lucky_winner', weight: 2, name: 'Lucky Winner!', color: '#facc15', sprite: 'item_lucky', baseCost: 0, isFree: true, sub: 'Ultra-Rare Ticket', desc: 'Claim +25 Gold for FREE!!' },
-      { id: 'relic_frag', weight: 2, name: 'Super Rune Shard', color: '#2dd4bf', sprite: 'item_lucky', baseCost: 24, sub: 'Mythic Relic', desc: 'Awakens a random Super Rune passive relic (or stacks a copy if all 30 are owned)!' },
+      { id: 'relic_frag', weight: 2.5, name: 'Super Rune Shard', color: '#2dd4bf', sprite: 'item_lucky', baseCost: 24, sub: 'Mythic Relic', desc: 'Awakens a random Super Rune passive relic (or stacks a copy if all 30 are owned)!' },
       ...(hasUnownedSecret
         ? [
             {
               id: 'secret_drop',
-              weight: 0.45 + fb * 0.1,
+              weight: 1.1 + fb * 0.25,
               name: 'Astral Secret Vault',
               color: '#f0abfc',
               sprite: 'brand_rune',
-              baseCost: 75 + fBonus * 2,
-              sub: 'Ultra-Rare Secret Stone',
+              baseCost: 65 + fBonus * 2,
+              sub: 'Secret Stone (Shop / Arbiter)',
               desc: 'Unlocks 1 random unowned Secret Stone Type immediately (OPAL, CHROME, AMBER, etc.)!',
             },
           ]
         : []),
     ];
-    if (gemRune) {
-      const gemMeta = CombatEngine.getGemMeta(gemRune.type);
-      catalog.push({ id: 'gem', weight: 18, name: gemRune.name, color: gemMeta.color, rune: gemRune, baseCost: 8 + (gemRune.rarityIdx || targetRarity) * 4 });
+    if (coreUpgradeLow) {
+      const m1 = CombatEngine.getGemMeta(coreUpgradeLow.type);
+      catalog.push({
+        id: 'upg_core',
+        weight: 19,
+        name: `${m1.gem} Tome`,
+        color: m1.color,
+        upgrade: coreUpgradeLow,
+        baseCost: 9 + upgStarLow * 2 + fBonus,
+        sub: `${'★'.repeat(upgStarLow)} ${m1.gem} Upgrade`,
+        desc: `Upgrades your ${m1.gem}: ${coreUpgradeLow.summary}`,
+      });
     }
-    if (rareGemRune) {
-      const rareGemMeta = CombatEngine.getGemMeta(rareGemRune.type);
-      catalog.push({ id: 'rare_gem', weight: 6 + fb * 2.5, name: rareGemRune.name, color: rareGemMeta.color, rune: rareGemRune, baseCost: 16 + fBonus });
-    }
-    if (legGemRune) {
-      const legGemMeta = CombatEngine.getGemMeta(legGemRune.type);
-      catalog.push({ id: 'legend_gem', weight: 2 + fb * 1.5, name: legGemRune.name, color: legGemMeta.color, rune: legGemRune, baseCost: 26 + fBonus });
+    if (coreUpgradeHigh) {
+      const m2 = CombatEngine.getGemMeta(coreUpgradeHigh.type);
+      catalog.push({
+        id: 'upg_high',
+        weight: 8 + fb * 2,
+        name: `${m2.gem} Codex`,
+        color: m2.color,
+        upgrade: coreUpgradeHigh,
+        baseCost: 15 + upgStarHigh * 2 + fBonus,
+        sub: `${'★'.repeat(upgStarHigh)} Rare ${m2.gem} Upgrade`,
+        desc: `Upgrades your ${m2.gem}: ${coreUpgradeHigh.summary}`,
+      });
     }
 
     const chosen = [];
@@ -802,12 +805,12 @@
         name: floorNum === 1 ? 'Moss Sprout' : `Moss Sprout Lv.${floorNum}`,
         hp: hpMul(40),
         trait: 'emeraldDrain',
-        traitDesc: 'Sap Leech: Heals +6 HP whenever you play an Emerald.',
+        traitDesc: 'Sap Leech: Heals +6 HP whenever you play a Ruby.',
         moves: [
           { label: `Root Ward`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
           { label: `Leaf Lash`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
           { label: `Photosynth`, healEnemy: dmgMul(8), desc: `Heal ${dmgMul(8)} HP` },
-          { label: `Dew Sip`, healEnemy: dmgMul(8), blk: dmgMul(4), desc: `Heal ${dmgMul(8)}, +${dmgMul(4)} Blk` },
+          { label: `Dew Sip`, healEnemy: dmgMul(8), blk: dmgMul(4), cleanseEnemyErosion: 1, desc: `Heal ${dmgMul(8)}, +${dmgMul(4)} Blk & -1 Erode` },
           { label: `Vine Strike`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
         ],
       },
@@ -897,7 +900,7 @@
           { label: `Ice Wall`, blk: dmgMul(14), desc: `Block ${dmgMul(14)}` },
           { label: `Chill Blade`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
           { label: `Shield Bash`, atk: dmgMul(8), blk: dmgMul(8), desc: `${dmgMul(8)} DMG, +${dmgMul(8)} Blk` },
-          { label: `Glacier Guard`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Glacier Guard`, blk: dmgMul(12), cleanseEnemyErosion: 1, desc: `Block ${dmgMul(12)} & -1 Erode` },
           { label: `Frost Split`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
         ],
       },
@@ -922,12 +925,12 @@
         name: floorNum === 1 ? 'Moss Golem' : `Stone Golem Lv.${floorNum}`,
         hp: hpMul(46),
         trait: 'emeraldDrain',
-        traitDesc: 'Sap Leech: Heals +6 HP whenever you play an Emerald.',
+        traitDesc: 'Sap Leech: Heals +6 HP whenever you play a Ruby.',
         moves: [
           { label: `Granite`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
           { label: `Boulder`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
           { label: `Living Moss`, healEnemy: dmgMul(10), desc: `Heal ${dmgMul(10)} HP` },
-          { label: `Regrowth`, healEnemy: dmgMul(8), blk: dmgMul(6), desc: `Heal ${dmgMul(8)}, +${dmgMul(6)} Blk` },
+          { label: `Regrowth`, healEnemy: dmgMul(8), blk: dmgMul(6), cleanseEnemyErosion: 1, desc: `Heal ${dmgMul(8)}, +${dmgMul(6)} Blk & -1 Erode` },
           { label: `Crush`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
         ],
       },
@@ -1013,7 +1016,7 @@
         hp: hpMul(48),
         startBlock: dmgMul(10),
         trait: 'greedyTax',
-        traitDesc: `Goldsnap: Starts with +${dmgMul(10)} Block & steals +4 Block whenever you play an Emerald!`,
+        traitDesc: `Goldsnap: Starts with +${dmgMul(10)} Block & steals +4 Block whenever you play a Sapphire!`,
         moves: [
           { label: `Lid Slam`, blk: dmgMul(14), desc: `Block ${dmgMul(14)}` },
           { label: `Snap Bite`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
@@ -1031,7 +1034,7 @@
         moves: [
           { label: `Tidal Shield`, blk: dmgMul(16), desc: `Block ${dmgMul(16)}` },
           { label: `Trident Thrust`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
-          { label: `Seafoam Guard`, atk: dmgMul(6), blk: dmgMul(12), desc: `${dmgMul(6)} DMG, +${dmgMul(12)} Blk` },
+          { label: `Seafoam Guard`, atk: dmgMul(6), blk: dmgMul(12), cleanseEnemyErosion: 1, desc: `${dmgMul(6)} DMG, +${dmgMul(12)} Blk & -1 Erode` },
           { label: `Brine Ward`, blk: dmgMul(14), desc: `Block ${dmgMul(14)}` },
           { label: `Riptide`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
         ],
@@ -1042,12 +1045,12 @@
         name: floorNum === 1 ? 'Grove Dryad' : `Elder Dryad Lv.${floorNum}`,
         hp: hpMul(48),
         trait: 'emeraldDrain',
-        traitDesc: 'Sap Leech: Heals +6 HP whenever you play an Emerald.',
+        traitDesc: 'Sap Leech: Heals +6 HP whenever you play a Ruby.',
         moves: [
           { label: `Bark Ward`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
           { label: `Briar Lash`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
           { label: `Bloom`, healEnemy: dmgMul(14), desc: `Heal ${dmgMul(14)} HP` },
-          { label: `Verdant Mend`, healEnemy: dmgMul(10), blk: dmgMul(8), desc: `Heal ${dmgMul(10)}, +${dmgMul(8)} Blk` },
+          { label: `Verdant Mend`, healEnemy: dmgMul(10), blk: dmgMul(8), cleanseEnemyErosion: 1, desc: `Heal ${dmgMul(10)}, +${dmgMul(8)} Blk & -1 Erode` },
           { label: `Root Strike`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
         ],
       },
@@ -1087,7 +1090,7 @@
         trait: 'doomResist',
         traitDesc: 'Spectral Shroud: Halves all incoming Doom applied per trigger (min 1).',
         moves: [
-          { label: `Mist Fade`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
+          { label: `Mist Fade`, blk: dmgMul(10), cleanseEnemyErosion: 1, desc: `Block ${dmgMul(10)} & -1 Erode` },
           { label: `Chill Touch`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
           { label: `Wail`, atk: dmgMul(6), doomPlayer: doomLow, desc: `${dmgMul(6)} DMG & +${doomLow} Doom` },
           { label: `Abyssal Hex`, doomPlayer: floorNum === 1 ? 2 : dmgMul(2), desc: `+${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
@@ -1122,7 +1125,7 @@
           { label: `Ashen Ward`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
           { label: `Hellflare`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
           { label: `Dread Ember`, atk: dmgMul(8), doomPlayer: floorNum === 1 ? 2 : dmgMul(2), desc: `${dmgMul(8)} DMG & +${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
-          { label: `Scorch Hex`, atk: dmgMul(12), doomPlayer: 1, desc: `${dmgMul(12)} DMG & +1 Doom` },
+          { label: `Scorch Hex`, atk: dmgMul(12), doomPlayer: 1, erodePlayer: 1, desc: `${dmgMul(12)} DMG, +1 Doom & +1 Erode` },
           { label: `Meteor Burst`, atk: dmgMul(18), desc: `Deal ${dmgMul(18)} DMG` },
         ],
       },
@@ -1137,7 +1140,7 @@
         moves: [
           { label: `Tower Shield`, blk: dmgMul(18), desc: `Block ${dmgMul(18)}` },
           { label: `Shield Slam`, atk: dmgMul(12), blk: dmgMul(10), desc: `${dmgMul(12)} DMG, +${dmgMul(10)} Blk` },
-          { label: `Glacier Shell`, blk: dmgMul(16), desc: `Block ${dmgMul(16)}` },
+          { label: `Glacier Shell`, blk: dmgMul(16), cleanseEnemyErosion: floorNum <= 2 ? 1 : 2, desc: `Block ${dmgMul(16)} & -${floorNum <= 2 ? 1 : 2} Erode` },
           { label: `Crushing Iron`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
           { label: `Rampart`, blk: dmgMul(14), atk: dmgMul(8), desc: `${dmgMul(8)} DMG, +${dmgMul(14)} Blk` },
         ],
@@ -1151,7 +1154,7 @@
         moves: [
           { label: `Aegis Coil`, blk: dmgMul(16), desc: `Block ${dmgMul(16)}` },
           { label: `Arc Bolt`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
-          { label: `Tempest Guard`, blk: dmgMul(12), atk: dmgMul(8), desc: `${dmgMul(8)} DMG, +${dmgMul(12)} Blk` },
+          { label: `Tempest Guard`, blk: dmgMul(12), atk: dmgMul(8), cleanseEnemyErosion: 1, desc: `${dmgMul(8)} DMG, +${dmgMul(12)} Blk & -1 Erode` },
           { label: `Overcharge`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
           { label: `Thunderclap`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
         ],
@@ -1162,12 +1165,12 @@
         name: floorNum === 1 ? 'Verdant Elder' : `Elder Oak F${floorNum}`,
         hp: hpMul(64),
         trait: 'emeraldDrain',
-        traitDesc: 'EXTRA HARD // Sap Leech: Heals +6 HP whenever you play an Emerald!',
+        traitDesc: 'EXTRA HARD // Sap Leech: Heals +6 HP whenever you play a Ruby!',
         moves: [
           { label: `Canopy Guard`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
           { label: `Thorn Crush`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
           { label: `Heartwood`, healEnemy: dmgMul(16), desc: `Heal ${dmgMul(16)} HP` },
-          { label: `Nature Balm`, healEnemy: dmgMul(14), blk: dmgMul(8), desc: `Heal ${dmgMul(14)}, +${dmgMul(8)} Blk` },
+          { label: `Nature Balm`, healEnemy: dmgMul(14), blk: dmgMul(8), cleanseEnemyErosion: floorNum <= 2 ? 1 : 2, desc: `Heal ${dmgMul(14)}, +${dmgMul(8)} Blk & -${floorNum <= 2 ? 1 : 2} Erode` },
           { label: `Timber Slam`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
         ],
       },
@@ -1194,8 +1197,8 @@
         trait: 'doomReaper',
         traitDesc: 'EXTRA HARD // Doom Reaper: Attacks deal +1 bonus DMG for every Doom stack on you!',
         moves: [
-          { label: `Hooded Parries`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
-          { label: `Mark of Axe`, atk: dmgMul(8), doomPlayer: floorNum === 1 ? 2 : dmgMul(2), desc: `${dmgMul(8)} DMG & +${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
+          { label: `Hooded Parries`, blk: dmgMul(12), cleanseEnemyErosion: 1, desc: `Block ${dmgMul(12)} & -1 Erode` },
+          { label: `Mark of Axe`, atk: dmgMul(8), doomPlayer: floorNum === 1 ? 2 : dmgMul(2), erodePlayer: 1, desc: `${dmgMul(8)} DMG, +${floorNum === 1 ? 2 : dmgMul(2)} Doom & +1 Erode` },
           { label: `Cleaver`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
           { label: `Soul Harvest`, doomPlayer: floorNum === 1 ? 2 : dmgMul(2), blk: dmgMul(6), desc: `+${floorNum === 1 ? 2 : dmgMul(2)} Doom, +${dmgMul(6)} Blk` },
           { label: `Behead`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
@@ -1209,7 +1212,7 @@
         traitDesc: 'EXTRA HARD // Blood Ink: Heals +4 HP whenever its attack deals unblocked damage!',
         moves: [
           { label: `Parchment Ward`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
-          { label: `Seal of Debt`, atk: dmgMul(6), doomPlayer: floorNum === 1 ? 2 : dmgMul(2), desc: `${dmgMul(6)} DMG & +${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
+          { label: `Seal of Debt`, atk: dmgMul(6), doomPlayer: floorNum === 1 ? 2 : dmgMul(2), erodePlayer: 1, desc: `${dmgMul(6)} DMG, +${floorNum === 1 ? 2 : dmgMul(2)} Doom & +1 Erode` },
           { label: `Crimson Ink`, healEnemy: dmgMul(12), blk: dmgMul(8), desc: `Heal ${dmgMul(12)}, +${dmgMul(8)} Blk` },
           { label: `Sanguine Hex`, doomPlayer: floorNum === 1 ? 2 : dmgMul(2), healEnemy: dmgMul(8), desc: `Heal ${dmgMul(8)} & +${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
           { label: `Rupture`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
@@ -1244,7 +1247,7 @@
           { label: `Cinder Wing`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
           { label: `Ash Curse`, atk: dmgMul(10), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(10)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
           { label: `Meteor Dive`, atk: dmgMul(20), desc: `Deal ${dmgMul(20)} DMG` },
-          { label: `Hellfire Roar`, atk: dmgMul(14), doomPlayer: 1, desc: `${dmgMul(14)} DMG & +1 Doom` },
+          { label: `Hellfire Roar`, atk: dmgMul(14), doomPlayer: 1, erodePlayer: 1, desc: `${dmgMul(14)} DMG, +1 Doom & +1 Erode` },
         ],
       },
       // WATER (2)
@@ -1258,7 +1261,7 @@
         moves: [
           { label: `Ice Slab`, blk: dmgMul(18), desc: `Block ${dmgMul(18)}` },
           { label: `Glacier Fist`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
-          { label: `Frost Wall`, blk: dmgMul(16), healEnemy: dmgMul(8), desc: `Heal ${dmgMul(8)}, +${dmgMul(16)} Blk` },
+          { label: `Frost Wall`, blk: dmgMul(16), healEnemy: dmgMul(8), cleanseEnemyErosion: floorNum <= 2 ? 1 : 2, desc: `Heal ${dmgMul(8)}, +${dmgMul(16)} Blk & -${floorNum <= 2 ? 1 : 2} Erode` },
           { label: `Avalanche`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
           { label: `Tidal Guard`, atk: dmgMul(8), blk: dmgMul(12), desc: `${dmgMul(8)} DMG, +${dmgMul(12)} Blk` },
         ],
@@ -1272,8 +1275,8 @@
         moves: [
           { label: `Hourglass`, atk: dmgMul(10), blk: dmgMul(10), desc: `${dmgMul(10)} DMG, +${dmgMul(10)} Blk` },
           { label: `Temporal Ward`, blk: dmgMul(18), desc: `Block ${dmgMul(18)}` },
-          { label: `Time Rot`, doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `+${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
-          { label: `Rewind`, healEnemy: dmgMul(10), cleanseEnemyDoom: floorNum <= 2 ? 1 : 2, desc: `Heal ${dmgMul(10)} HP & -${floorNum <= 2 ? 1 : 2} Doom` },
+          { label: `Time Rot`, doomPlayer: floorNum === 1 ? 2 : dmgMul(3), erodePlayer: 1, desc: `+${floorNum === 1 ? 2 : dmgMul(3)} Doom & +1 Erode` },
+          { label: `Rewind`, healEnemy: dmgMul(10), cleanseEnemyDoom: floorNum <= 2 ? 1 : 2, cleanseEnemyErosion: 1, desc: `Heal ${dmgMul(10)}, -${floorNum <= 2 ? 1 : 2} Doom & -1 Erode` },
           { label: `Frostburst`, atk: dmgMul(14), blk: dmgMul(8), desc: `${dmgMul(14)} DMG, +${dmgMul(8)} Blk` },
         ],
       },
@@ -1287,7 +1290,7 @@
         moves: [
           { label: `Twin Bite`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
           { label: `Scale Wall`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
-          { label: `Deep Mend`, healEnemy: dmgMul(14), blk: dmgMul(8), desc: `Heal ${dmgMul(14)}, +${dmgMul(8)} Blk` },
+          { label: `Deep Mend`, healEnemy: dmgMul(14), blk: dmgMul(8), cleanseEnemyErosion: 2, desc: `Heal ${dmgMul(14)}, +${dmgMul(8)} Blk & -2 Erode` },
           { label: `Head Sprout`, healEnemy: dmgMul(16), desc: `Heal ${dmgMul(16)} HP` },
           { label: `Hydra Thrash`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
         ],
@@ -1298,12 +1301,12 @@
         hp: hpMul(78),
         startBlock: dmgMul(12),
         trait: 'emeraldDrain',
-        traitDesc: `Sanctuary Core: Starts with +${dmgMul(12)} Block & heals +6 HP whenever you play an Emerald!`,
+        traitDesc: `Sanctuary Core: Starts with +${dmgMul(12)} Block & heals +6 HP whenever you play a Ruby!`,
         moves: [
           { label: `Bark Citadel`, blk: dmgMul(16), desc: `Block ${dmgMul(16)}` },
           { label: `Root Slam`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
           { label: `Forest Bloom`, healEnemy: dmgMul(16), desc: `Heal ${dmgMul(16)} HP` },
-          { label: `Sap Renewal`, healEnemy: dmgMul(12), blk: dmgMul(10), desc: `Heal ${dmgMul(12)}, +${dmgMul(10)} Blk` },
+          { label: `Sap Renewal`, healEnemy: dmgMul(12), blk: dmgMul(10), cleanseEnemyErosion: 2, desc: `Heal ${dmgMul(12)}, +${dmgMul(10)} Blk & -2 Erode` },
           { label: `Tidal Bough`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
         ],
       },
@@ -1317,7 +1320,7 @@
         moves: [
           { label: `Cloak`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
           { label: `Blood Fang`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
-          { label: `Nightmare`, atk: dmgMul(8), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(8)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
+          { label: `Nightmare`, atk: dmgMul(8), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), erodePlayer: floorNum >= 2 ? 2 : 1, desc: `${dmgMul(8)} DMG, +${floorNum === 1 ? 2 : dmgMul(3)} Doom & +${floorNum >= 2 ? 2 : 1} Erode` },
           { label: `Feast`, atk: dmgMul(10), healEnemy: dmgMul(12), desc: `${dmgMul(10)} DMG & Heal ${dmgMul(12)}` },
           { label: `Crimson Dive`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
         ],
@@ -1330,8 +1333,8 @@
         traitDesc: 'Astral Matrix: Gains +6 Block & +2 ATK on every odd beat (1, 3, and 5)!',
         moves: [
           { label: `Starlight Prism`, atk: dmgMul(12), blk: dmgMul(8), desc: `${dmgMul(12)} DMG, +${dmgMul(8)} Blk` },
-          { label: `Nebula Ward`, blk: dmgMul(14), cleanseEnemyDoom: 1, desc: `Block ${dmgMul(14)} & -1 Doom` },
-          { label: `Cosmic Curse`, atk: dmgMul(8), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(8)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
+          { label: `Nebula Ward`, blk: dmgMul(14), cleanseEnemyDoom: 1, cleanseEnemyErosion: 1, desc: `Block ${dmgMul(14)}, -1 Doom & -1 Erode` },
+          { label: `Cosmic Curse`, atk: dmgMul(8), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), erodePlayer: floorNum >= 2 ? 2 : 1, desc: `${dmgMul(8)} DMG, +${floorNum === 1 ? 2 : dmgMul(3)} Doom & +${floorNum >= 2 ? 2 : 1} Erode` },
           { label: `Void Eclipse`, doomPlayer: floorNum === 1 ? 2 : dmgMul(3), healEnemy: dmgMul(8), desc: `+${floorNum === 1 ? 2 : dmgMul(3)} Doom & Heal ${dmgMul(8)}` },
           { label: `Supernova`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
         ],
@@ -1569,33 +1572,27 @@
 
     const runesEl = document.getElementById('hud-runes');
     const buffs = ensureSlotBuffs();
-    const baseChips = ['A', 'B', 'C', 'D']
-      .map((t) => {
-        const raw = state.runes[t];
-        const eff = raw ? CombatEngine.getEffectiveRune(raw, t, buffs) : null;
-        const sb = buffs[t] || {};
-        const meta = CombatEngine.getGemMeta(t);
-        const slotMult = CombatEngine.getSlotReplayMult(sb);
-        const slotNote = (sb.hone || slotMult > 1)
-          ? ` | Slot Buff: ${sb.hone ? `+${sb.hone} Hone` : ''}${sb.hone && slotMult > 1 ? ', ' : ''}${slotMult > 1 ? `⚡×${slotMult} Slot` : ''}`
-          : '';
-        const tipAttrs = eff
-          ? CombatEngine.runeTipAttrs(eff)
-          : `data-tip-title="${meta.gem} (Loaned)" data-tip-sub="Research in Progress" data-tip-desc="Win 1 fight so the Rune Researcher finishes studying this slot.${slotNote}" data-tip-color="${meta.color}"`;
-        const code = raw ? CombatEngine.getRarityCode(raw.rarityIdx) : '';
-        const slotTag = (sb.hone || slotMult > 1)
-          ? `<span class="rarity-code" style="color:#fbbf24">${sb.hone ? `+${sb.hone}H` : ''}${slotMult > 1 ? `⚡×${slotMult}` : ''}</span>`
-          : '';
-        return `
-          <div class="rune-chip ${!raw ? 'loaned' : ''}" data-open-lib="${t}" ${tipAttrs}>
-            ${eff ? CombatEngine.renderRuneGemImg(eff) : CombatEngine.renderGemImg(t)}
-            <span style="color:${meta.color}">${raw ? raw.name : 'Loaned'}</span>
-            ${code ? `<span class="rarity-code">${code}</span>` : ''}
-            ${slotTag}
-          </div>
-        `;
-      })
-      .join('');
+    const baseChips = CombatEngine.CORE_TYPES.map((t) => {
+      const raw = state.runes[t];
+      const eff = raw ? CombatEngine.getEffectiveRune(raw, t, buffs) : null;
+      const sb = buffs[t] || {};
+      const meta = CombatEngine.getGemMeta(t);
+      const slotMult = CombatEngine.getSlotReplayMult(sb);
+      const upgCount = raw && Array.isArray(raw.upgrades) ? raw.upgrades.length : 0;
+      const tipAttrs = eff ? CombatEngine.runeTipAttrs(eff) : '';
+      const upgTag = upgCount > 0 ? `<span class="rarity-code">+${upgCount}</span>` : '';
+      const slotTag = (sb.hone || slotMult > 1)
+        ? `<span class="rarity-code" style="color:#fbbf24">${sb.hone ? `+${sb.hone}H` : ''}${slotMult > 1 ? `⚡×${slotMult}` : ''}</span>`
+        : '';
+      return `
+        <div class="rune-chip" data-open-lib="${t}" ${tipAttrs}>
+          ${eff ? CombatEngine.renderRuneGemImg(eff) : CombatEngine.renderGemImg(t)}
+          <span style="color:${meta.color}">${meta.gem}</span>
+          ${upgTag}
+          ${slotTag}
+        </div>
+      `;
+    }).join('');
     const secretChips = CombatEngine.SECRET_KEYS
       .filter((k) => state.secretRunes && state.secretRunes[k])
       .map((k) => {
@@ -1664,9 +1661,8 @@
   function openLibraryModal(focusType = null, activeTab = 'stones') {
     syncHudSafeTop();
     libraryOpen = true;
-    const locked = typeof CombatEngine.isBattleRunning === 'function' && CombatEngine.isBattleRunning();
-    const validFocus = focusType && ['A', 'B', 'C', 'D'].includes(focusType);
-    const types = validFocus ? [focusType, ...['A', 'B', 'C', 'D'].filter((x) => x !== focusType)] : ['A', 'B', 'C', 'D'];
+    const validFocus = focusType && CombatEngine.CORE_TYPES.includes(focusType);
+    const types = validFocus ? [focusType, ...CombatEngine.CORE_TYPES.filter((x) => x !== focusType)] : [...CombatEngine.CORE_TYPES];
     const backdrop = document.getElementById('library-backdrop');
     const titleEl = document.getElementById('library-title');
     const bodyEl = document.getElementById('library-body');
@@ -1681,16 +1677,21 @@
     const boughtList = Array.isArray(state.boughtArtifacts) ? state.boughtArtifacts : [];
     const superTotal = superKeys.reduce((sum, k) => sum + CombatEngine.getRelicCopies(state.superRelics, k), 0);
     const artifactTotal = superTotal + boughtList.reduce((sum, a) => sum + (a.qty || 1), 0);
+    const ownedSecrets = CombatEngine.SECRET_KEYS.map((k) => state.secretRunes && state.secretRunes[k]).filter(Boolean);
+    const totalUpgrades = CombatEngine.CORE_TYPES.reduce((sum, t) => {
+      const r = state.runes[t];
+      return sum + (r && Array.isArray(r.upgrades) ? r.upgrades.length : 0);
+    }, 0);
 
     if (titleEl) {
-      titleEl.textContent = activeTab === 'artifacts' ? 'LIBRARY // ARTIFACTS' : 'STONE COLLECTION';
+      titleEl.textContent = activeTab === 'artifacts' ? 'LIBRARY // ARTIFACTS' : 'YOUR RUNES & UPGRADES';
     }
 
     const tabsHtml = `
       <div class="lab-toolbar" style="margin-bottom:2px">
         <div class="tutorial-tabs">
           <button class="pixel-btn small ${activeTab === 'stones' ? 'gold' : ''}" data-lib-tab="stones">
-            STONES (${state.library.length})
+            RUNES (${CombatEngine.CORE_TYPES.length + ownedSecrets.length} · +${totalUpgrades} Upg)
           </button>
           <button class="pixel-btn small ${activeTab === 'artifacts' ? 'gold' : ''}" data-lib-tab="artifacts">
             ARTIFACTS (${artifactTotal})
@@ -1751,18 +1752,15 @@
       `;
     } else {
       const buffs = ensureSlotBuffs();
-      const secretList = CombatEngine.SECRET_KEYS
-        .map((k) => state.secretRunes && state.secretRunes[k])
-        .filter(Boolean);
-      const secretRowHtml = secretList.length
+      const secretRowHtml = ownedSecrets.length
         ? `
           <div class="lib-stone-row">
             <div class="lib-stone-head">
-              ${CombatEngine.renderRuneGemImg(secretList[0], true)}
-              <span class="lib-stone-name" style="color:#fbbf24">Secrets (${secretList.length}/${CombatEngine.SECRET_KEYS.length})</span>
+              ${CombatEngine.renderRuneGemImg(ownedSecrets[0], true)}
+              <span class="lib-stone-name" style="color:#fbbf24">Secrets (${ownedSecrets.length}/${CombatEngine.SECRET_KEYS.length})</span>
             </div>
             <div class="lib-stone-scatter">
-              ${secretList
+              ${ownedSecrets
                 .map((sr) => {
                   const sk = sr.secretKey || sr.type;
                   const sm = CombatEngine.getGemMeta(sk);
@@ -1771,7 +1769,7 @@
                     <div class="stone-specimen equipped" ${CombatEngine.runeTipAttrs(eff)}>
                       ${CombatEngine.renderRuneGemImg(eff)}
                       <span class="stone-title" style="color:${sm.color}">${sr.name}</span>
-                      <span class="stone-rarity" style="color:#fbbf24">Secret (1/Fight)</span>
+                      <span class="stone-rarity" style="color:#fbbf24">Secret (Paradigm)</span>
                       <span class="stone-effect">${CombatEngine.renderPlayerRuneSymbols(eff)}</span>
                     </div>
                   `;
@@ -1789,6 +1787,8 @@
          ${types
            .map((t) => {
              const meta = CombatEngine.getGemMeta(t);
+             const raw = state.runes[t];
+             const disp = raw ? CombatEngine.getEffectiveRune(raw, t, buffs) : null;
              const sb = buffs[t] || {};
              const slotMult = CombatEngine.getSlotReplayMult(sb);
              const slotBadgeText = [
@@ -1797,45 +1797,27 @@
              ]
                .filter(Boolean)
                .join(' · ');
-             const equippedUid = state.runes[t] ? state.runes[t].uid : null;
-             // Sort: weakest -> rarest left-to-right, pickup order within same rarity, equipped pulled all the way to the right
-             const owned = state.library
-               .filter((r) => !r.isSecret && CombatEngine.getRuneTypes(r).includes(t))
-               .slice()
-               .sort((a, b) => {
-                 const aEq = a.uid === equippedUid ? 1 : 0;
-                 const bEq = b.uid === equippedUid ? 1 : 0;
-                 if (aEq !== bEq) return aEq - bEq;
-                 if ((a.rarityIdx || 0) !== (b.rarityIdx || 0)) return (a.rarityIdx || 0) - (b.rarityIdx || 0);
-                 return (a.acquiredSeq || 0) - (b.acquiredSeq || 0);
-               });
+             const upgs = (raw && Array.isArray(raw.upgrades)) ? raw.upgrades : [];
              return `
                <div class="lib-stone-row">
                  <div class="lib-stone-head">
                    ${CombatEngine.renderGemImg(t, true)}
-                   <span class="lib-stone-name" style="color:${meta.color}">${meta.gem}</span>
+                   <span class="lib-stone-name" style="color:${meta.color}">${meta.gem} (${upgs.length} Upgrade${upgs.length === 1 ? '' : 's'})</span>
                    ${slotBadgeText ? `<span style="font-size:10px;color:#fbbf24">${slotBadgeText}</span>` : ''}
                  </div>
-                 <div class="lib-stone-scatter">
-                   ${owned
-                     .map((r) => {
-                       const isEq = r.uid === equippedUid;
-                       const disp = isEq ? CombatEngine.getEffectiveRune(r, t, buffs) : r;
-                       const shade = CombatEngine.getRuneShadeFilter(r);
-                       const rarIdx = r.rarityIdx || 0;
-                       const rarName = CombatEngine.getRarityName(rarIdx);
-                       const rarColors = ['#9ca3af', '#e2e8f0', '#86efac', '#38bdf8', '#e879f9', '#facc15', '#fb7185'];
-                       const rarCol = rarColors[rarIdx] || '#fde68a';
-                       return `
-                         <button class="stone-specimen ${isEq ? 'equipped' : ''} ${r.loaned ? 'loaned' : ''}" data-equip-uid="${r.uid}" data-equip-slot="${t}" ${CombatEngine.runeTipAttrs(disp)} ${r.loaned || locked ? 'disabled' : ''}>
-                           ${CombatEngine.renderRuneGemImg(disp, false, shade)}
-                           <span class="stone-title" style="color:${meta.color}">${r.name}</span>
-                           <span class="stone-rarity" style="color:${rarCol}">${rarName}</span>
-                           <span class="stone-effect">${CombatEngine.renderPlayerRuneSymbols(disp)}</span>
-                         </button>
-                       `;
-                     })
-                     .join('')}
+                 <div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap">
+                   <div class="stone-specimen equipped" ${CombatEngine.runeTipAttrs(disp)}>
+                     ${CombatEngine.renderGemImg(t, true)}
+                     <span class="stone-title" style="color:${meta.color}">${meta.gem}</span>
+                     <span class="stone-effect">${CombatEngine.renderPlayerRuneSymbols(disp)}</span>
+                   </div>
+                   <div style="flex:1;min-width:190px;display:flex;flex-direction:column;gap:4px;font-size:11px">
+                     ${
+                       upgs.length === 0
+                         ? `<span style="color:var(--muted)">Base rune — defeat enemies or visit the Researcher / Gem Merchant to add upgrades!</span>`
+                         : upgs.map((u, idx) => `<div style="color:#e2e8f0"><span style="color:#facc15">${'★'.repeat(u.stars || 1)}</span> #${idx + 1}: ${u.text}</div>`).join('')
+                     }
+                   </div>
                  </div>
                </div>
              `;
@@ -1851,31 +1833,11 @@
         openLibraryModal(focusType, tabBtn.dataset.libTab);
       };
     });
-    bodyEl.querySelectorAll('[data-equip-uid]').forEach((btn) => {
-      btn.onclick = () => {
-        if (locked) return;
-        const found = state.library.find((r) => r.uid === btn.dataset.equipUid);
-        const targetSlot = btn.dataset.equipSlot || found.type;
-        if (found && !found.loaned) {
-          equipRuneToSlot(found, targetSlot);
-          GameAudio.blip();
-          updateHud();
-          if (typeof CombatEngine.refreshActiveBattleUI === 'function') {
-            CombatEngine.refreshActiveBattleUI();
-          }
-          openLibraryModal(focusType, 'stones');
-        }
-      };
-    });
   }
 
-  // Weighted random rune drop (27% A / 27% B / 27% C / 19% D)
+  // Weighted random core type (34% A / 33% B / 33% C)
   function rollWeightedType() {
-    const roll = Math.random() * 100;
-    if (roll < 27) return 'A';
-    if (roll < 54) return 'B';
-    if (roll < 81) return 'C';
-    return 'D';
+    return pickRandom(CombatEngine.CORE_TYPES);
   }
 
   function stopActiveScene() {
@@ -2153,12 +2115,6 @@
           fq.peakEnemyDoom = Math.max(fq.peakEnemyDoom || 0, res.maxEnemyDoom || 0);
           fq.peakBlock = Math.max(fq.peakBlock || 0, res.maxPlayerBlock || 0);
 
-          if (state.loanedType && !state.researchReady) {
-            state.researchFightsDone += 1;
-            if (state.researchFightsDone >= 1) {
-              state.researchReady = true;
-            }
-          }
           if (opts.onWin) opts.onWin();
           updateHud();
 
@@ -2456,10 +2412,10 @@
       }
       const gA = PixelSprites.getFrame('gem_ruby', 0);
       const gB = PixelSprites.getFrame('gem_sapphire', 0);
-      const gD = PixelSprites.getFrame('gem_emerald', 0);
+      const gC = PixelSprites.getFrame('gem_onyx', 0);
       if (gA) c.drawImage(gA, 204, 56, 14, 14);
       if (gB) c.drawImage(gB, 220, 56, 14, 14);
-      if (gD) c.drawImage(gD, 236, 56, 14, 14);
+      if (gC) c.drawImage(gC, 236, 56, 14, 14);
 
       // Wooden barrel foreground left
       c.fillStyle = '#5e3618';
@@ -2665,6 +2621,9 @@
     const f = state.floor || 1;
     const fScale = 1 + (f - 1) * 0.45;
 
+    const ownedSecretsCount = CombatEngine.SECRET_KEYS.filter((k) => Boolean(state.secretRunes && state.secretRunes[k])).length;
+    const hasUnownedSecret = ownedSecretsCount < CombatEngine.SECRET_KEYS.length;
+
     const scenarios = [
       {
         prompt: highStakes
@@ -2673,21 +2632,21 @@
         choices: [
           { label: 'Take Left Hand', pool: ['giftGoldHoard', 'doubleOrNothing', 'bloodForGold', 'stealGold', 'ambushHit'] },
           { label: 'Take Center Hand', pool: ['blessHealFull', 'giftVitality', 'bloodForVitality', 'heavySmite', 'ambushDuel'] },
-          { label: 'Take Right Hand', pool: ['giftRuneNext', 'blessHealSmall', 'polishRandom', 'replayCard', 'stealGold', 'curseZap'] },
+          { label: 'Take Right Hand', pool: ['giftRuneNext', 'blessHealSmall', 'polishRandom', 'replayCard', ...(hasUnownedSecret ? ['giftSecret'] : []), 'stealGold', 'curseZap'] },
         ],
       },
       {
         prompt: '"Each finger holds a different fate. Which palm do you grasp?"',
         choices: [
           { label: 'Pale Claw', pool: ['giftRuneNext', 'polishRandom', 'polishTwin', 'slotPolish', 'cursedUpgrade', 'ambushHit'] },
-          { label: 'Ash-Stained Palm', pool: ['giftRuneHigh', 'blessHealFull', 'giftVitalitySurge', 'goldAndHeal', 'relicSpark'] },
+          { label: 'Ash-Stained Palm', pool: ['giftRuneHigh', ...(hasUnownedSecret ? ['giftSecret'] : []), 'blessHealFull', 'giftVitalitySurge', 'goldAndHeal', 'relicSpark'] },
           { label: 'Hollow Grip', pool: ['stealGold', 'mugging', 'blessHealSmall', 'giftGoldModest', 'curseZap'] },
         ],
       },
       {
         prompt: '"You hear twigs snap behind you. Choose quickly before the woods close in..."',
         choices: [
-          { label: 'Power', pool: ['giftRuneHigh', 'polishTwin', 'slotPolish', 'slotReplay', 'halfHpMiracle', 'bloodForRune', 'ambushDuel'] },
+          { label: 'Power', pool: ['giftRuneHigh', ...(hasUnownedSecret ? ['giftSecret'] : []), 'polishTwin', 'slotPolish', 'slotReplay', 'halfHpMiracle', 'bloodForRune', 'ambushDuel'] },
           { label: 'Fortune', pool: ['giftGoldHoard', 'doubleOrNothing', 'stealGold', 'mugging'] },
           { label: 'Mercy', pool: ['blessHealFull', 'giftVitalitySurge', 'goldAndHeal', 'heavySmite'] },
         ],
@@ -2695,7 +2654,7 @@
       {
         prompt: '"Every floor sharpens both blessing and blade. Three offerings whisper..."',
         choices: [
-          { label: 'Shadow Palm', pool: ['bloodForRune', 'giftRuneHigh', 'replayCard', 'curseZap', 'heavySmite', 'vitalDrain'] },
+          { label: 'Shadow Palm', pool: ['bloodForRune', 'giftRuneHigh', ...(hasUnownedSecret ? ['giftSecret'] : []), 'replayCard', 'curseZap', 'heavySmite', 'vitalDrain'] },
           { label: 'Moonlit Palm', pool: ['blessHealSmall', 'goldAndHeal', 'giftVitality', 'polishRandom', 'stealGold'] },
           { label: 'Middle Palm', pool: ['polishTwin', 'slotPolish', 'slotReplay', 'doubleOrNothing', 'mugging', 'ambushDuel'] },
         ],
@@ -2705,13 +2664,13 @@
         choices: [
           { label: 'Left Offering', pool: ['giftRuneNext', 'researchFastForward', 'bloodForGold', 'ambushHit'] },
           { label: 'Middle Offering', pool: ['coinForHeal', 'blessHealSmall', 'giftGoldModest', 'stealGold'] },
-          { label: 'Right Offering', pool: ['relicSpark', 'slotPolish', 'giftVitalitySurge', 'heavySmite', 'vitalDrain'] },
+          { label: 'Right Offering', pool: ['relicSpark', ...(hasUnownedSecret ? ['giftSecret'] : []), 'slotPolish', 'giftVitalitySurge', 'heavySmite', 'vitalDrain'] },
         ],
       },
       {
         prompt: '"A third arm unfolds from beneath his ribs. Name what you lack most."',
         choices: [
-          { label: 'Strength', pool: ['polishRandom', 'replayCard', 'slotPolish', 'slotReplay', 'giftRuneHigh', 'cursedUpgrade', 'ambushHit'] },
+          { label: 'Strength', pool: ['polishRandom', 'replayCard', 'slotPolish', 'slotReplay', 'giftRuneHigh', ...(hasUnownedSecret ? ['giftSecret'] : []), 'cursedUpgrade', 'ambushHit'] },
           { label: 'Mending', pool: ['blessHealFull', 'coinForHeal', 'giftVitality', 'curseZap'] },
           { label: 'Coin', pool: ['giftGoldHoard', 'doubleOrNothing', 'researchFastForward', 'mugging'] },
         ],
@@ -2745,14 +2704,15 @@
       const rawCandidates = pool.filter((x) => x !== 'ambushDuel');
       const safeCandidates = rawCandidates.filter((x) => getArbiterDamageAmount(x) < state.hp);
       const candidates = safeCandidates.length > 0 ? safeCandidates : ['blessHealSmall', 'giftGoldModest', 'polishRandom'];
-      // Weighted selection so permanent Slot buffs are rarer than single-rune hones/replays
+      // Weighted selection so permanent Slot buffs & rare Secret Stones stay special
       const weights = {
         polishRandom: 1.25,
         polishTwin: 0.9,
         cursedUpgrade: 0.9,
-        replayCard: 0.55,
+        replayCard: 0.45,
         slotPolish: highStakes ? 0.34 : 0.2,
-        slotReplay: highStakes ? 0.16 : 0.08,
+        slotReplay: highStakes ? 0.14 : 0.07,
+        giftSecret: highStakes ? 0.32 : 0.14,
       };
       const totalW = candidates.reduce((s, k) => s + (weights[k] || 1), 0);
       let roll = Math.random() * totalW;
@@ -2770,14 +2730,17 @@
       return dmg;
     }
 
-    function pickGiftRune(tierBoost) {
-      const t = rollWeightedType();
-      const cur = state.runes[t];
-      const baseRar = cur ? cur.rarityIdx : 0;
-      const targetRar = Math.min(CombatEngine.MAX_STANDARD_RARITY, Math.max(tierBoost >= 2 ? 3 : 1, baseRar + tierBoost));
-      const gift = pickUnownedRune(t, targetRar) || CombatEngine.getRandomRuneAtRarity(t, targetRar);
-      addRuneToLibrary(gift, true);
-      return gift;
+    function pickGiftUpgrade(tierBoost) {
+      const targetStars = Math.min(5, Math.max(1, (tierBoost >= 2 ? 3 : 1) + Math.floor((f - 1) * 0.7) + (highStakes ? 1 : 0)));
+      return rollAndApplyRandomUpgrade(null, targetStars);
+    }
+
+    function pickGiftSecretStone() {
+      const ownedKeys = new Set(Object.keys(state.secretRunes || {}));
+      const picked = CombatEngine.getSecretStoneOptions(ownedKeys, 1)[0];
+      if (!picked) return null;
+      addRuneToLibrary(picked, true);
+      return picked;
     }
 
     function polishRandomEquipped() {
@@ -2926,11 +2889,23 @@
               state.gold += coins;
               GameAudio.heal();
               verdictBody = `"Rest and wealth in equal measure." <strong style="color:#4ade80">+${heal} HP</strong> & ${CombatEngine.renderCoinSpan(coins, '+')}`;
+            } else if (verdict === 'giftSecret') {
+              const sec = pickGiftSecretStone();
+              if (sec) {
+                const sm = CombatEngine.getGemMeta(sec.secretKey || sec.type);
+                GameAudio.victory();
+                verdictBody = `"From beneath his cloak he unveils an ancient Secret!" Unlocked <strong class="rune-tip-target" style="color:${sm.color}" ${CombatEngine.runeTipAttrs(sec)}>${sec.name}</strong>!`;
+              } else {
+                const { upg, rune: upgRune } = pickGiftUpgrade(3);
+                const gColor = CombatEngine.getGemMeta(upg.type).color;
+                GameAudio.victory();
+                verdictBody = `"An exalted blessing shapes your stone!" <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
+              }
             } else if (verdict === 'giftRuneNext' || verdict === 'giftRuneHigh') {
-              const gift = pickGiftRune(verdict === 'giftRuneHigh' || highStakes ? 2 : 1);
-              const gColor = CombatEngine.getGemMeta(gift.type).color;
+              const { upg, rune: upgRune } = pickGiftUpgrade(verdict === 'giftRuneHigh' || highStakes ? 2 : 1);
+              const gColor = CombatEngine.getGemMeta(upg.type).color;
               GameAudio.victory();
-              verdictBody = `"A fitting stone for your hand." Received <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(gift)}>${CombatEngine.getFullRuneName(gift)}</strong>!`;
+              verdictBody = `"A fitting blessing for your hand." Upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
             } else if (verdict === 'polishRandom') {
               const pRune = polishRandomEquipped();
               GameAudio.victory();
@@ -2964,7 +2939,7 @@
                 color: sm.color,
               });
               GameAudio.victory();
-              verdictBody = `"The Arbiter carves eternal runes into the socket itself!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> gains <strong>+1 Hone permanently</strong> for ANY stone inside it!`;
+              verdictBody = `"The Arbiter carves eternal runes into the socket itself!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> gains <strong>+1 Hone permanently</strong>!`;
             } else if (verdict === 'slotReplay') {
               const sKey = buffRandomSlot('replay', 1);
               const sm = CombatEngine.getGemMeta(sKey);
@@ -2973,14 +2948,22 @@
                 id: `slot_replay_${sKey}`,
                 name: `${sm.gem} Slot Replay (×2)`,
                 sub: 'Permanent Slot Buff',
-                desc: `Adds ×2 Replay to your ${sm.gem} Slot (currently ×${totalMult}; multiplies against stones inside).`,
+                desc: `Adds ×2 Replay to your ${sm.gem} Slot (currently ×${totalMult}; multiplies against non-Confounding stones).`,
                 sprite: 'item_lucky',
                 color: sm.color,
               });
               GameAudio.victory();
-              verdictBody = `"An impossible echo settles into your socket!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> is now <strong>×${totalMult} Replay (⚡)</strong> permanently (multiplies against stones inside)!`;
+              verdictBody = `"An impossible echo settles into your socket!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> is now <strong>×${totalMult} Replay (⚡)</strong> permanently!`;
             } else if (verdict === 'relicSpark') {
-              if (f >= 2 && Math.random() < (highStakes ? 0.35 : 0.2)) {
+              if (hasUnownedSecret && Math.random() < (highStakes ? 0.28 : 0.16)) {
+                const sec = pickGiftSecretStone();
+                if (sec) {
+                  const sm = CombatEngine.getGemMeta(sec.secretKey || sec.type);
+                  GameAudio.victory();
+                  verdictBody = `"He unlocks a sealed vault inside the pines!" Claimed Secret Stone <strong class="rune-tip-target" style="color:${sm.color}" ${CombatEngine.runeTipAttrs(sec)}>${sec.name}</strong>!`;
+                }
+              }
+              if (!verdictBody && f >= 2 && Math.random() < (highStakes ? 0.35 : 0.2)) {
                 const ench = enchantRandomEquipped(highStakes && f >= 3 && Math.random() < 0.45 ? 3 : 2);
                 if (ench) {
                   GameAudio.victory();
@@ -2994,23 +2977,16 @@
                 verdictBody = `"An ancient Super Rune awakens inside you!" Unlocked <strong style="color:${sm.color}">${sm.gem}${gained.copies > 1 ? ` ×${gained.copies}` : ''} (${sm.role})</strong>!`;
               }
               if (!verdictBody) {
-                const gift = pickGiftRune(2);
-                const gColor = CombatEngine.getGemMeta(gift.type).color;
+                const { upg, rune: upgRune } = pickGiftUpgrade(2);
+                const gColor = CombatEngine.getGemMeta(upg.type).color;
                 GameAudio.victory();
-                verdictBody = `"The Arbiter yields a vaulted relic." Received <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(gift)}>${CombatEngine.getFullRuneName(gift)}</strong>!`;
+                verdictBody = `"The Arbiter yields a vaulted blessing." Upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
               }
             } else if (verdict === 'researchFastForward') {
-              if (state.loanedType && !state.researchReady) {
-                state.researchFightsDone = 1;
-                state.researchReady = true;
-                GameAudio.victory();
-                verdictBody = `"I sped your Researcher's crucible." <strong style="color:#facc15">Research is READY to claim!</strong>`;
-              } else {
-                const coins = toll + 6 + f * 3;
-                state.gold += coins;
-                GameAudio.coin();
-                verdictBody = `"No crucible awaits—take these instead." ${CombatEngine.renderCoinSpan(coins, '+')}`;
-              }
+              const { upg, rune: upgRune } = pickGiftUpgrade(2);
+              const gColor = CombatEngine.getGemMeta(upg.type).color;
+              GameAudio.victory();
+              verdictBody = `"Why wait for the Lab?" Upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
             } else if (verdict === 'doubleOrNothing') {
               if (Math.random() < (highStakes ? 0.62 : 0.52)) {
                 const winAmt = toll + Math.round((highStakes ? 16 : 11) * fScale);
@@ -3036,10 +3012,10 @@
               verdictBody = `"Pain carves deeper endurance." <span style="color:#fca5a5">-${dmg} HP</span>, <strong style="color:#4ade80">+${gain} Max HP &amp; +${gain} HP.</strong>`;
             } else if (verdict === 'bloodForRune') {
               const dmg = hurtPlayer(Math.round((10 + f * 4) * (highStakes ? 1.25 : 1)));
-              const gift = pickGiftRune(2);
-              const gColor = CombatEngine.getGemMeta(gift.type).color;
+              const { upg, rune: upgRune } = pickGiftUpgrade(2);
+              const gColor = CombatEngine.getGemMeta(upg.type).color;
               GameAudio.victory();
-              verdictBody = `"Paid in crimson!" <span style="color:#fca5a5">-${dmg} HP</span>, received <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(gift)}>${CombatEngine.getFullRuneName(gift)}</strong>!`;
+              verdictBody = `"Paid in crimson!" <span style="color:#fca5a5">-${dmg} HP</span>, upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
             } else if (verdict === 'cursedUpgrade') {
               const dmg = hurtPlayer(8 + f * 4);
               const pRune = polishRandomEquipped();
@@ -3049,10 +3025,17 @@
             } else if (verdict === 'halfHpMiracle') {
               const cut = Math.max(6, Math.floor(state.hp * 0.35));
               const dmg = hurtPlayer(cut);
-              const gift = pickGiftRune(3);
-              const gColor = CombatEngine.getGemMeta(gift.type).color;
-              GameAudio.victory();
-              verdictBody = `"A staggering sacrifice!" <span style="color:#fca5a5">-${dmg} HP</span>, claimed <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(gift)}>${CombatEngine.getFullRuneName(gift)}</strong>!`;
+              if (hasUnownedSecret && Math.random() < 0.35) {
+                const sec = pickGiftSecretStone();
+                const sm = CombatEngine.getGemMeta(sec.secretKey || sec.type);
+                GameAudio.victory();
+                verdictBody = `"A staggering blood pact!" <span style="color:#fca5a5">-${dmg} HP</span>, claimed Secret Stone <strong class="rune-tip-target" style="color:${sm.color}" ${CombatEngine.runeTipAttrs(sec)}>${sec.name}</strong>!`;
+              } else {
+                const { upg, rune: upgRune } = pickGiftUpgrade(3);
+                const gColor = CombatEngine.getGemMeta(upg.type).color;
+                GameAudio.victory();
+                verdictBody = `"A staggering sacrifice!" <span style="color:#fca5a5">-${dmg} HP</span>, upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
+              }
             } else if (verdict === 'coinForHeal') {
               state.maxHp += 4;
               state.hp = state.maxHp;
@@ -3166,20 +3149,6 @@
     applyPolishToRuneObject(r, 1, type);
   }
 
-  function upgradeRandomEquippedTier() {
-    const candidates = ['A', 'B', 'C', 'D'].filter(
-      (t) => state.runes[t] && state.runes[t].rarityIdx < CombatEngine.MAX_STANDARD_RARITY
-    );
-    if (!candidates.length) return null;
-    const t = pickRandom(candidates);
-    const oldR = state.runes[t];
-    const upgraded = CombatEngine.getRandomRuneAtRarity(t, oldR.rarityIdx + 1, getOwnedRuneNames());
-    if (oldR.honedCount) applyPolishToRuneObject(upgraded, oldR.honedCount, t);
-    state.library = state.library.filter((r) => r.uid !== oldR.uid);
-    addRuneToLibrary(upgraded, true);
-    return upgraded;
-  }
-
   function openShopModal() {
     const stock = state.shopStock;
     const items = (stock && stock.items) || [];
@@ -3187,12 +3156,11 @@
     const refreshCost = Math.max(1, 5 + (state.shopRefreshCount || 0) * 2 - (state.shopRefreshDiscount || 0));
 
     function renderShopItemVisual(item) {
+      if (item.upgrade) {
+        return CombatEngine.renderGemImg(item.upgrade.type, true);
+      }
       if (item.rune) {
-        return `<img class="item-icon" src="${
-          CombatEngine.isRuneDual(item.rune)
-            ? PixelSprites.getMultiGemDataUrl(CombatEngine.getRuneTypes(item.rune))
-            : PixelSprites.getGemDataUrl(item.rune.type)
-        }" alt="${item.name}" />`;
+        return `<img class="item-icon" src="${PixelSprites.getGemDataUrl(item.rune.type)}" alt="${item.name}" />`;
       }
       if (item.slotType) {
         return `<div style="display:flex;align-items:center;justify-content:center;gap:2px">${CombatEngine.renderGemImg(item.slotType)}<img class="item-icon" style="width:22px;height:22px" src="${PixelSprites.getDataUrl(item.sprite || 'item_polish', 0)}" alt="${item.name}" /></div>`;
@@ -3224,8 +3192,7 @@
                  (item.id === 'twin_polish' ||
                    item.id === 'whetstone_box' ||
                    item.id === 'enchant_x2' ||
-                   item.id === 'enchant_x3' ||
-                   (item.id === 'crucible' && !(state.loanedType && !state.researchReady))) &&
+                   item.id === 'enchant_x3') &&
                  enhanceableSlots.length === 0;
                const vialFull = (item.id === 'vial' || item.id === 'bandage' || item.id === 'ration') && state.hp >= state.maxHp;
                const cantAfford = !item.isFree && state.gold < item.cost;
@@ -3277,8 +3244,7 @@
             (item.id === 'twin_polish' ||
               item.id === 'whetstone_box' ||
               item.id === 'enchant_x2' ||
-              item.id === 'enchant_x3' ||
-              (item.id === 'crucible' && !(state.loanedType && !state.researchReady))) &&
+              item.id === 'enchant_x3') &&
             enhanceableSlots.length === 0
           ) {
             return;
@@ -3325,8 +3291,8 @@
           } else if (item.id === 'slot_replay') {
             applySlotBuff(item.slotType, 'replay', 1);
             GameAudio.victory();
-          } else if (item.rune) {
-            addRuneToLibrary(item.rune, true);
+          } else if (item.upgrade) {
+            applyPlayerUpgradeChoice(item.upgrade);
             GameAudio.victory();
           } else if (item.id === 'charm') {
             state.maxHp += 4;
@@ -3347,28 +3313,23 @@
             const secOwned = CombatEngine.SECRET_KEYS.filter(
               (k) => state.secretRunes && state.secretRunes[k] && !CombatEngine.isConfoundingRune(state.secretRunes[k])
             );
-            ['A', 'B', 'C', 'D', ...secOwned].forEach((t) => applySlotBuff(t, 'hone', 1));
+            [...CombatEngine.CORE_TYPES, ...secOwned].forEach((t) => applySlotBuff(t, 'hone', 1));
             GameAudio.victory();
           } else if (item.id === 'chrono_hourglass') {
-            const noSlot = getActiveCombatSlotKeys().filter((t) => {
+            const noSlot = CombatEngine.CORE_TYPES.filter((t) => {
               const r = getCombatRuneByKey(t);
               return r && !r.extraSlot;
             });
             if (noSlot.length > 0) {
               const chosen = getCombatRuneByKey(pickRandom(noSlot));
               chosen.extraSlot = true;
-              chosen.desc = `${chosen.desc} + Sub-Slot`;
+              CombatEngine.buildRuneDesc(chosen);
             } else {
               buffRandomSlot('hone', 2);
             }
             GameAudio.victory();
           } else if (item.id === 'crucible') {
-            if (state.loanedType && !state.researchReady) {
-              state.researchFightsDone = 1;
-              state.researchReady = true;
-            } else {
-              if (enhanceableSlots.length) applyPolishToRune(pickRandom(enhanceableSlots));
-            }
+            rollAndApplyRandomUpgrade();
             GameAudio.victory();
           } else if (item.id === 'satchel') {
             state.bonusFightGold = (state.bonusFightGold || 0) + 1;
@@ -3381,20 +3342,13 @@
             state.campRestMaxHp = (state.campRestMaxHp || 0) + 6;
             GameAudio.heal();
           } else if (item.id === 'barter_seal') {
-            state.researchUsesThisFloor = 0;
-            state.hp = Math.min(state.maxHp, state.hp + 12);
-            GameAudio.heal();
+            rollAndApplyRandomUpgrade();
+            state.hp = Math.min(state.maxHp, state.hp + 14);
+            GameAudio.victory();
           } else if (item.id === 'heart_gold') {
             state.maxHp += 14;
             state.hp = state.maxHp;
             GameAudio.heal();
-          } else if (item.id === 'archmage') {
-            upgradeRandomEquippedTier();
-            GameAudio.victory();
-          } else if (item.id === 'prism_mirror') {
-            upgradeRandomEquippedTier();
-            upgradeRandomEquippedTier();
-            GameAudio.victory();
           } else if (item.id === 'secret_drop') {
             const ownedKeys = new Set(Object.keys(state.secretRunes || {}));
             const picked = CombatEngine.getSecretStoneOptions(ownedKeys, 1)[0];
@@ -3511,98 +3465,15 @@
     );
   }
 
-  function rollDropRarityByStars(stars, minRarity = 0, floorNum = (state && state.floor) || 1) {
-    const fb = Math.max(0, floorNum - 1);
-    const r = Math.random();
-    const clampMin = (rar) => Math.max(minRarity || 0, rar);
-    if (stars >= 5) {
-      if (r < 0.5) {
-        const rSubPct = Math.max(0.1, 0.3 - fb * 0.03);
-        return clampMin(r < rSubPct ? 3 : 4);
-      }
-      return 5;
-    }
-    if (stars === 4) {
-      const cPct = Math.max(0.15, 0.5 - fb * 0.06);
-      const uPct = Math.max(0.18, 0.3 - fb * 0.01);
-      const rPct = 0.15 + fb * 0.04;
-      let rolled = 1;
-      if (r < cPct) rolled = 1;
-      else if (r < cPct + uPct) rolled = 2;
-      else if (r < cPct + uPct + rPct) rolled = 3;
-      else {
-        const topRem = Math.max(0.0001, 1 - (cPct + uPct + rPct));
-        rolled = (r - (cPct + uPct + rPct)) / topRem < 0.7 ? 4 : 5;
-      }
-      return clampMin(rolled);
-    }
-    if (stars === 3) {
-      const cPct = Math.max(0.28, 0.8 - fb * 0.07);
-      const uPct = 0.15 + Math.min(0.25, fb * 0.03);
-      const rPct = 0.05 + fb * 0.03;
-      const urPct = fb * 0.01;
-      let rolled = 5;
-      if (r < cPct) rolled = 1;
-      else if (r < cPct + uPct) rolled = 2;
-      else if (r < cPct + uPct + rPct) rolled = 3;
-      else if (r < cPct + uPct + rPct + urPct) rolled = 4;
-      return clampMin(rolled);
-    }
-    if (stars === 2) {
-      const cPct = Math.max(0.38, 0.9 - fb * 0.07);
-      const uPct = 0.1 + Math.min(0.32, fb * 0.04);
-      const rPct = Math.min(0.22, fb * 0.025);
-      const urPct = fb * 0.005;
-      let rolled = 5;
-      if (r < cPct) rolled = 1;
-      else if (r < cPct + uPct) rolled = 2;
-      else if (r < cPct + uPct + rPct) rolled = 3;
-      else if (r < cPct + uPct + rPct + urPct) rolled = 4;
-      return clampMin(rolled);
-    }
-    // 1★: Floor 1 is 95% Common / 5% Uncommon; deeper floors shift gently upward
-    const cPct = Math.max(0.45, 0.95 - fb * 0.06);
-    const uPct = 0.05 + Math.min(0.35, fb * 0.045);
-    const rPct = fb * 0.015;
-    let rolled = 4;
-    if (r < cPct) rolled = 1;
-    else if (r < cPct + uPct) rolled = 2;
-    else if (r < cPct + uPct + rPct) rolled = 3;
-    return clampMin(rolled);
-  }
-
   function offerVictoryLoot(goldEarned = 0, includeDrops = true, lootOpts = {}) {
     const isBoss = Boolean(lootOpts.isBoss);
     const isElite = Boolean(lootOpts.isElite);
-    const stars = lootOpts.stars || (isBoss ? 5 : isElite ? 4 : 1);
-    const minRarity = lootOpts.minRarity || 0;
+    const stars = Math.max(1, Math.min(5, lootOpts.stars || (isBoss ? 5 : isElite ? 4 : 1)));
     const onDone = lootOpts.onDone || null;
-    // Exclude any slot currently being researched at the Researcher Lab AND any rune already owned
-    const blockedType = state.loanedType || null;
-    const allowedAll = ['A', 'B', 'C', 'D'].filter((t) => t !== blockedType);
 
-    const usedNames = new Set();
-    function pickDropForType(t, rarIdx) {
-      const cand = pickUnownedRune(t, rarIdx, usedNames, allowedAll);
-      if (cand) {
-        usedNames.add(getBaseRuneName(cand.name));
-        return cand;
-      }
-      return null;
-    }
-
-    let drops = [];
-    if (includeDrops && allowedAll.length > 0) {
-      let t1 = rollWeightedType();
-      if (!allowedAll.includes(t1)) t1 = pickRandom(allowedAll);
-      const rest = allowedAll.filter((x) => x !== t1);
-      const t2 = rest.length ? pickRandom(rest) : t1;
-      if (isBoss) {
-        drops = [t1, t2].map((t) => pickDropForType(t, rollDropRarityByStars(5, minRarity))).filter(Boolean);
-      } else {
-        drops = [t1, t2].map((t) => pickDropForType(t, rollDropRarityByStars(stars, minRarity))).filter(Boolean);
-      }
-    }
+    const drops = includeDrops
+      ? CombatEngine.rollUpgradeSetByStars(stars, state.floor || 1, state.runes)
+      : [];
 
     let goldClaimed = goldEarned <= 0;
     let runeResolved = drops.length === 0;
@@ -3623,7 +3494,7 @@
     }
 
     openSimpleModal(
-      'SPOILS OF VICTORY',
+      `SPOILS OF VICTORY // ${'★'.repeat(stars)} UPGRADES`,
       `<div class="loot-stage">
          ${
            goldEarned > 0
@@ -3638,21 +3509,23 @@
            drops.length > 0
              ? `<div class="loot-runes-row">
                   ${drops
-                    .map((drop, idx) => {
-                      const t = drop.type;
+                    .map((upg, idx) => {
+                      const t = upg.type;
                       const meta = CombatEngine.getGemMeta(t);
-                      const shade = CombatEngine.getRuneShadeFilter(drop);
+                      const curRune = state.runes[t];
+                      const preview = CombatEngine.previewRuneWithUpgrade(curRune, upg);
+                      const previewEff = preview ? CombatEngine.getEffectiveRune(preview, t, state.slotBuffs) : preview;
                       return `
-                        <button class="loot-rune-inspect" data-take-drop="${idx}" ${CombatEngine.runeTipAttrs(drop)}>
+                        <button class="loot-rune-inspect" data-take-drop="${idx}" ${CombatEngine.runeTipAttrs(previewEff)}>
                           <div class="loot-gem-halo">
-                            ${CombatEngine.renderRuneGemImg(drop, true, shade)}
+                            ${CombatEngine.renderGemImg(t, true)}
                           </div>
                           <div class="loot-rune-title-line">
-                            <strong style="color:${meta.color};font-size:16px">${drop.name}</strong>
-                            <span class="rarity-code">${CombatEngine.getRarityCode(drop.rarityIdx)}</span>
+                            <strong style="color:${meta.color};font-size:16px">${meta.gem}</strong>
+                            <span class="rarity-code" style="color:#facc15">${'★'.repeat(upg.stars)}</span>
                           </div>
-                          <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(drop)}</div>
-                          <span class="loot-rune-sub">${drop.desc}</span>
+                          <div style="font-size:12px;font-weight:700;color:#fde68a;margin:2px 0;text-align:center">${upg.summary}</div>
+                          <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(previewEff)}</div>
                         </button>
                       `;
                     })
@@ -3660,7 +3533,7 @@
                 </div>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%">
                   <button class="pixel-btn small" id="btn-skip-drop">PASS ${CombatEngine.renderCoinSpan(3, '+')}</button>
-                  <button class="pixel-btn gold" id="btn-confirm-drop" disabled>CONFIRM ➔</button>
+                  <button class="pixel-btn gold" id="btn-confirm-drop" disabled>UPGRADE ➔</button>
                 </div>`
              : ''
          }
@@ -3701,8 +3574,8 @@
           confirmBtn.onclick = () => {
             if (runeResolved || selectedDropIdx === null || !drops[selectedDropIdx]) return;
             runeResolved = true;
-            const drop = drops[selectedDropIdx];
-            addRuneToLibrary(drop, true);
+            const upg = drops[selectedDropIdx];
+            applyPlayerUpgradeChoice(upg);
             GameAudio.victory();
             dropCards.forEach((x, idx) => {
               x.disabled = true;
@@ -3741,468 +3614,96 @@
     return `<canvas id="lab-scene-canvas" class="scene-canvas" width="320" height="118"></canvas>`;
   }
 
-  function getSecretSacrificePools(slotType) {
-    const pools = [];
-    for (let rar = 0; rar <= CombatEngine.MAX_STANDARD_RARITY; rar++) {
-      const pool = state.library
-        .filter((r) => !r.loaned && !r.isSecret && (r.rarityIdx || 0) === rar && CombatEngine.getRuneTypes(r).includes(slotType))
-        .slice()
-        .sort((a, b) => {
-          const aEq = Object.values(state.runes || {}).some((eq) => eq && eq.uid === a.uid) ? 1 : 0;
-          const bEq = Object.values(state.runes || {}).some((eq) => eq && eq.uid === b.uid) ? 1 : 0;
-          if (aEq !== bEq) return aEq - bEq;
-          if ((a.repeatHits || 1) !== (b.repeatHits || 1)) return (a.repeatHits || 1) - (b.repeatHits || 1);
-          return (a.honedCount || 0) - (b.honedCount || 0);
-        });
-      if (!pool.length) return null;
-      pools.push(pool);
-    }
-    return pools;
-  }
-
-  function getSecretSacrificeSet(slotType) {
-    const pools = getSecretSacrificePools(slotType);
-    return pools ? pools.map((p) => p[0]) : null;
-  }
-
   function openResearcherModal() {
-    const SECRET_COST = 100;
     const MAX_RESEARCH_PER_FLOOR = 1;
     const uses = state.researchUsesThisFloor || 0;
-    const cost = 8;
-    const ownedSecretKeys = new Set(Object.keys(state.secretRunes || {}));
-    const remainingSecrets = CombatEngine.SECRET_KEYS.filter((k) => !ownedSecretKeys.has(k));
-    const secretEligible = remainingSecrets.length > 0 ? ['A', 'B', 'C', 'D'].filter((t) => getSecretSacrificePools(t) !== null) : [];
-
-    function renderSecretSectionHtml() {
-      if (!secretEligible.length) return '';
-      const canAffordSecret = state.gold >= SECRET_COST;
-      return `
-        <div class="seal-box" style="display:flex;flex-direction:column;gap:8px">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-            <strong>✦ SECRET STONE SYNTHESIS (${remainingSecrets.length} New Stone Types Remaining — Combines S→L · ${SECRET_COST} Coins)</strong>
-          </div>
-          ${!canAffordSecret ? `<div style="font-size:11px;color:#fca5a5">Need ${SECRET_COST} Coins to forge a Secret Stone (${state.gold} / ${SECRET_COST}).</div>` : ''}
-          <div style="display:flex;flex-wrap:wrap;gap:8px">
-            ${secretEligible
-              .map((t) => {
-                const meta = CombatEngine.getGemMeta(t);
-                return `
-                  <button class="pixel-btn gold small" data-forge-secret="${t}" ${!canAffordSecret ? 'disabled' : ''}>
-                    ${CombatEngine.renderGemImg(t)}
-                    <span>FORGE SECRET (${meta.gem.toUpperCase()} S→L)</span>
-                    ${CombatEngine.renderCoinSpan(SECRET_COST)}
-                  </button>
-                `;
-              })
-              .join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    function executeSecretSynthesis(sac) {
-      if (!sac || sac.length !== 6 || state.gold < SECRET_COST) return;
-      spendGold(SECRET_COST);
-      const sacUids = new Set(sac.map((r) => r.uid));
-      state.library = state.library.filter((r) => !sacUids.has(r.uid));
-      ['A', 'B', 'C', 'D'].forEach((s) => {
-        if (state.runes[s] && sacUids.has(state.runes[s].uid)) {
-          state.runes[s] = null;
-          autoEquipFallback(s);
-        }
-      });
-      const secretOpts = CombatEngine.getSecretStoneOptions(new Set(Object.keys(state.secretRunes || {})), 2);
-      state.researcherVisited = true;
-      GameAudio.victory();
-      updateHud();
-
-      openSimpleModal(
-        'RUNE RESEARCHER // CHOOSE YOUR SECRET STONE!',
-        `<div class="scientist-lab-shell">
-           ${renderScientistHeader()}
-           <p style="margin:0;color:#fde68a;font-size:13px">"BY THE STARS! Six rarities fused into brand-new Secret Stone types — choose one to unlock (+1 combat rune option, 1/fight):"</p>
-           <div class="loot-stage">
-             <div class="loot-runes-row">
-               ${secretOpts
-                 .map((secret, idx) => {
-                   const sm = CombatEngine.getGemMeta(secret.secretKey || secret.type);
-                   return `
-                     <button class="loot-rune-inspect" data-pick-secret="${idx}" ${CombatEngine.runeTipAttrs(secret)}>
-                       <div class="loot-gem-halo">
-                         ${CombatEngine.renderRuneGemImg(secret, true)}
-                       </div>
-                       <div class="loot-rune-title-line">
-                         <strong style="color:${sm.color};font-size:17px">${secret.name}</strong>
-                         <span class="rarity-code" style="color:#fbbf24">SEC</span>
-                       </div>
-                       <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(secret)}</div>
-                       <span class="loot-rune-sub">${secret.desc}</span>
-                     </button>
-                   `;
-                 })
-                 .join('')}
-             </div>
-           </div>
-         </div>`,
-        (b2) => {
-          mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
-          b2.querySelectorAll('[data-pick-secret]').forEach((cardBtn) => {
-            cardBtn.onclick = () => {
-              const chosen = secretOpts[Number(cardBtn.dataset.pickSecret)];
-              if (!chosen) return;
-              addRuneToLibrary(chosen, true);
-              GameAudio.victory();
-              updateHud();
-              closeModal();
-            };
-          });
-        },
-        { hideMap: true, hideClose: true }
-      );
-    }
-
-    function openSacrificeSelectModal(t) {
-      const pools = getSecretSacrificePools(t);
-      if (!pools || state.gold < SECRET_COST) return;
-      const meta = CombatEngine.getGemMeta(t);
-      const selectedUids = pools.map((p) => p[0].uid);
-
-      function renderSacrificeRows() {
-        return pools
-          .map((pool, rarIdx) => {
-            const rarName = CombatEngine.getRarityName(rarIdx);
-            const curUid = selectedUids[rarIdx];
-            return `
-              <div style="display:flex;flex-direction:column;gap:4px;padding:6px 8px;background:rgba(15,10,20,0.55);border:1px solid #3f2b22;border-radius:4px">
-                <div style="font-size:11px;font-weight:700;color:#cbd5e1">${rarName} (${pool.length} ${pool.length === 1 ? 'option' : 'options'})</div>
-                <div style="display:flex;flex-wrap:wrap;gap:6px">
-                  ${pool
-                    .map((r) => {
-                      const isSel = r.uid === curUid;
-                      const isEq = Object.values(state.runes || {}).some((eq) => eq && eq.uid === r.uid);
-                      return `
-                        <button class="researcher-toggle rune-tip-target ${isSel ? 'selected' : ''}" data-sac-rar="${rarIdx}" data-sac-uid="${r.uid}" ${CombatEngine.runeTipAttrs(r)}>
-                          ${CombatEngine.renderRuneGemImg(r)}
-                          <span style="color:${meta.color}">${r.name}</span>
-                          ${(r.repeatHits || 1) >= 2 ? `<span style="color:#facc15;font-size:10px">⚡×${r.repeatHits}</span>` : ''}
-                          ${isEq ? `<span style="color:#38bdf8;font-size:10px">[EQ]</span>` : ''}
-                        </button>
-                      `;
-                    })
-                    .join('')}
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-      }
-
-      openSimpleModal(
-        `SELECT ${meta.gem.toUpperCase()} SACRIFICE SET (S → L)`,
-        `<div class="scientist-lab-shell">
-           ${renderScientistHeader()}
-           <p style="margin:0;color:#fde68a;font-size:12px">Choose <strong>which stone from each rarity</strong> to sacrifice for Secret Synthesis (safe unequipped/lowest runes pre-selected):</p>
-           <div id="sac-list-mount" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto">
-             ${renderSacrificeRows()}
-           </div>
-           <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:4px">
-             <button class="pixel-btn small" id="btn-sac-back">← BACK TO LAB</button>
-             <button class="pixel-btn gold small" id="btn-sac-confirm" ${state.gold < SECRET_COST ? 'disabled' : ''}>
-               SACRIFICE 6 RUNES &amp; FORGE ${CombatEngine.renderCoinSpan(SECRET_COST)}
-             </button>
-           </div>
-         </div>`,
-        (bPick) => {
-          mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
-          const mount = bPick.querySelector('#sac-list-mount');
-          function bindPickRows() {
-            mount.querySelectorAll('[data-sac-uid]').forEach((btn) => {
-              btn.onclick = () => {
-                const rarIdx = Number(btn.dataset.sacRar);
-                selectedUids[rarIdx] = btn.dataset.sacUid;
-                mount.querySelectorAll(`[data-sac-rar="${rarIdx}"]`).forEach((x) => {
-                  x.classList.toggle('selected', x.dataset.sacUid === selectedUids[rarIdx]);
-                });
-                GameAudio.blip();
-              };
-            });
-          }
-          bindPickRows();
-          bPick.querySelector('#btn-sac-back').onclick = () => {
-            GameAudio.blip();
-            openResearcherModal();
-          };
-          bPick.querySelector('#btn-sac-confirm').onclick = () => {
-            const chosenSet = pools.map((p, idx) => p.find((r) => r.uid === selectedUids[idx])).filter(Boolean);
-            if (chosenSet.length !== 6 || state.gold < SECRET_COST) return;
-            executeSecretSynthesis(chosenSet);
-          };
-        },
-        { hideMap: true }
-      );
-    }
-
-    function bindSecretButtons(containerEl) {
-      containerEl.querySelectorAll('[data-forge-secret]').forEach((btn) => {
-        btn.onclick = () => {
-          if (btn.disabled) return;
-          const t = btn.dataset.forgeSecret;
-          if (!getSecretSacrificePools(t) || state.gold < SECRET_COST) return;
-          GameAudio.blip();
-          openSacrificeSelectModal(t);
-        };
-      });
-    }
-
-    // Case 1: Research is finished! Same rune-reward inspection interface + Reject option + carry honed bonus
-    if (state.loanedType && state.researchReady) {
-      state.researcherVisited = true;
-      const t = state.loanedType;
-      const oldRune = state.loanedRune;
-      const meta = CombatEngine.getGemMeta(t);
-      const options = CombatEngine.getNextRarityOptions(oldRune, oldRune.rarityIdx, 0, getOwnedRuneNames());
-      const honedSteps = oldRune.honedCount || (String(oldRune.name || '').endsWith('+') ? 1 : 0);
-      if (honedSteps > 0) {
-        options.forEach((opt) => applyPolishToRuneObject(opt, honedSteps, opt.type));
-      }
-      if ((oldRune.repeatHits || 1) > 1) {
-        options.forEach((opt) => {
-          if (!CombatEngine.isConfoundingRune(opt)) {
-            opt.repeatHits = CombatEngine.addReplayMultiplier(opt.repeatHits, oldRune.repeatHits);
-          }
-        });
-      }
-
-      openSimpleModal(
-        'RUNE RESEARCHER // BREAKTHROUGH!',
-        `<div class="scientist-lab-shell">
-           ${renderScientistHeader()}
-           <p style="margin:0;color:#e2e8f0;font-size:13px">"Crucible synthesis complete! Inspect your refined evolutions of <strong class="rune-tip-target" style="color:${meta.color}" ${CombatEngine.runeTipAttrs(oldRune)}>${oldRune.name}</strong>:"</p>
-           <div class="loot-stage">
-             <div class="loot-runes-row">
-               ${options
-                 .map((opt, idx) => {
-                   const om = CombatEngine.getGemMeta(opt.type);
-                   const shade = CombatEngine.getRuneShadeFilter(opt);
-                   return `
-                     <button class="loot-rune-inspect" data-pick-opt="${idx}" ${CombatEngine.runeTipAttrs(opt)}>
-                       <div class="loot-gem-halo">
-                         ${CombatEngine.renderRuneGemImg(opt, true, shade)}
-                       </div>
-                       <div class="loot-rune-title-line">
-                         <strong style="color:${om.color};font-size:16px">${opt.name}</strong>
-                         <span class="rarity-code">${CombatEngine.getRarityCode(opt.rarityIdx)}</span>
-                       </div>
-                       <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(opt)}</div>
-                       <span class="loot-rune-sub">${opt.desc}</span>
-                     </button>
-                   `;
-                 })
-                 .join('')}
-             </div>
-             <div style="display:flex;justify-content:center">
-               <button class="pixel-btn danger small" id="btn-reject-research">REJECT BOTH (TAKE ${oldRune.name.toUpperCase()} BACK)</button>
-             </div>
-           </div>
-           ${renderSecretSectionHtml()}
-         </div>`,
-        (b) => {
-          mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
-          bindSecretButtons(b);
-          b.querySelectorAll('[data-pick-opt]').forEach((btn) => {
-            btn.onclick = () => {
-              const chosen = options[Number(btn.dataset.pickOpt)];
-              state.library = state.library.filter((r) => r.uid !== oldRune.uid);
-              addRuneToLibrary(chosen, true);
-              state.loanedType = null;
-              state.loanedRune = null;
-              state.researchReady = false;
-              state.researchFightsDone = 0;
-              GameAudio.victory();
-              closeModal();
-            };
-          });
-          b.querySelector('#btn-reject-research').onclick = () => {
-            oldRune.loaned = false;
-            if (!state.runes[t] || (oldRune.rarityIdx || 0) > (state.runes[t].rarityIdx || 0)) {
-              state.runes[t] = oldRune;
-            }
-            state.loanedType = null;
-            state.loanedRune = null;
-            state.researchReady = false;
-            state.researchFightsDone = 0;
-            GameAudio.insult();
-            const line = INSULTS[Math.floor(Math.random() * INSULTS.length)];
-            openSimpleModal(
-              'RUNE RESEARCHER // FURIOUS',
-              `<div class="scientist-lab-shell">
-                 ${renderScientistHeader()}
-                 <div class="researcher-quote">${line}</div>
-                 <p style="font-size:12px;color:var(--muted)">You quietly pocket your old <strong class="rune-tip-target" ${CombatEngine.runeTipAttrs(oldRune)}>${oldRune.name}</strong> while he knocks over a beaker.</p>
-                 <button class="pixel-btn" id="btn-leave-insult">WALK AWAY SLOWLY</button>
-               </div>`,
-              (b2) => {
-                mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
-                b2.querySelector('#btn-leave-insult').onclick = closeModal;
-              },
-              { hideMap: true }
-            );
-          };
-        },
-        { hideMap: true }
-      );
-      return;
-    }
-
-    // Case 2: Currently researching
-    if (state.loanedType && !state.researchReady) {
-      state.researcherVisited = true;
-      openSimpleModal(
-        'RUNE RESEARCHER // IN PROGRESS',
-        `<div class="scientist-lab-shell">
-           ${renderScientistHeader()}
-           <div style="display:flex;align-items:center;gap:10px;padding:6px 0">
-             ${CombatEngine.renderRuneGemImg(state.loanedRune, true)}
-             <strong class="rune-tip-target" ${CombatEngine.runeTipAttrs(state.loanedRune)}>${state.loanedRune.name}</strong>
-             <span style="color:#94a3b8;font-size:12px">— Crucible heating: win 1 fight to finish</span>
-           </div>
-           ${renderSecretSectionHtml()}
-         </div>`,
-        (b) => {
-          mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
-          bindSecretButtons(b);
-        },
-        { hideMap: true }
-      );
-      return;
-    }
-
-    // Case 2b: Floor evolution limit reached (1 per floor), Lab remains open for Secret Synthesis!
-    if (uses >= MAX_RESEARCH_PER_FLOOR) {
-      state.researcherVisited = true;
-      openSimpleModal(
-        'RUNE RESEARCHER // SECRET BENCH OPEN',
-        `<div class="scientist-lab-shell">
-           ${renderScientistHeader()}
-           ${renderSecretSectionHtml()}
-           <div class="seal-box">
-             <strong>Floor evolution used (1 / 1 on Floor ${state.floor}).</strong><br/>
-             Standard crucible evolutions reset next floor — the Lab stays open for <strong>Secret Synthesis</strong> (${SECRET_COST} Coins + any S→L set)!
-           </div>
-         </div>`,
-        (b) => {
-          mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
-          bindSecretButtons(b);
-        },
-        { hideMap: true }
-      );
-      return;
-    }
-
-    // Case 3: Clean list of all unloaned standard runes inside Lab UI (flat 8 Coins, max 1/floor)
     state.researcherVisited = true;
-    const sortMode = state.researchSortMode === 'type' ? 'type' : 'rarity';
-    const typeRank = { A: 0, B: 1, C: 2, D: 3 };
-    const candidates = state.library
-      .filter((r) => !r.loaned && !r.isSecret)
-      .slice()
-      .sort((a, b) => {
-        if (sortMode === 'type') {
-          const ta = typeRank[a.type] ?? 9;
-          const tb = typeRank[b.type] ?? 9;
-          if (ta !== tb) return ta - tb;
-          if ((a.rarityIdx || 0) !== (b.rarityIdx || 0)) return (a.rarityIdx || 0) - (b.rarityIdx || 0);
-          return (a.acquiredSeq || 0) - (b.acquiredSeq || 0);
-        }
-        if ((a.rarityIdx || 0) !== (b.rarityIdx || 0)) return (a.rarityIdx || 0) - (b.rarityIdx || 0);
-        const ta = typeRank[a.type] ?? 9;
-        const tb = typeRank[b.type] ?? 9;
-        if (ta !== tb) return ta - tb;
-        return (a.acquiredSeq || 0) - (b.acquiredSeq || 0);
-      });
-    let selectedUid = (candidates.find((r) => (r.rarityIdx || 0) < CombatEngine.MAX_STANDARD_RARITY) || {}).uid || null;
+
+    if (uses >= MAX_RESEARCH_PER_FLOOR) {
+      openSimpleModal(
+        'RUNE RESEARCHER // BENCH RESTING',
+        `<div class="scientist-lab-shell">
+           ${renderScientistHeader()}
+           <div class="seal-box">
+             <strong>Today's free research complete (1 / 1 on Floor ${state.floor}).</strong><br/>
+             Visit me again on the next floor for another free random upgrade for Ruby, Sapphire, or Onyx!
+           </div>
+         </div>`,
+        () => {
+          mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+        },
+        { hideMap: true }
+      );
+      return;
+    }
 
     openSimpleModal(
-      'RUNE RESEARCHER // LAB BENCH',
+      `RUNE RESEARCHER // FREE FLOOR ${state.floor} UPGRADE`,
       `<div class="scientist-lab-shell">
          ${renderScientistHeader()}
-         ${renderSecretSectionHtml()}
-         <div class="lab-toolbar">
-           <span style="font-size:12px;color:var(--muted)">Choose a stone to evolve (1 fight):</span>
-           <button class="pixel-btn small" id="btn-lab-sort">
-             ${sortMode === 'rarity' ? 'SORT: BY RARITY' : 'SORT: BY TYPE'}
-           </button>
+         <p style="margin:0;color:#e2e8f0;font-size:13px">"My crucible burns hot and free once per floor! Choose which core rune receives a random breakthrough upgrade:"</p>
+         <div class="loot-runes-row">
+           ${CombatEngine.CORE_TYPES.map((t) => {
+             const meta = CombatEngine.getGemMeta(t);
+             const r = state.runes[t];
+             const eff = r ? CombatEngine.getEffectiveRune(r, t, state.slotBuffs) : null;
+             return `
+               <button class="loot-rune-inspect" data-research-type="${t}" ${CombatEngine.runeTipAttrs(eff)}>
+                 <div class="loot-gem-halo">${CombatEngine.renderGemImg(t, true)}</div>
+                 <div class="loot-rune-title-line">
+                   <strong style="color:${meta.color};font-size:16px">${meta.gem}</strong>
+                   <span class="rarity-code" style="color:#4ade80">FREE</span>
+                 </div>
+                 <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(eff)}</div>
+                 <span class="loot-rune-sub">Grant random ${meta.gem} upgrade</span>
+               </button>
+             `;
+           }).join('')}
          </div>
-         <div class="researcher-lab">
-           <div class="researcher-list">
-             ${candidates
-               .map((r) => {
-                 const meta = CombatEngine.getGemMeta(r.type);
-                 const maxTier = (r.rarityIdx || 0) >= CombatEngine.MAX_STANDARD_RARITY;
-                 const sel = r.uid === selectedUid;
-                 return `
-                   <button class="researcher-toggle rune-tip-target ${sel ? 'selected' : ''}" data-pick-uid="${r.uid}" ${
-                     maxTier ? 'disabled' : ''
-                   } ${CombatEngine.runeTipAttrs(r)}>
-                     ${CombatEngine.renderRuneGemImg(r)}
-                     <span style="color:${meta.color}">${r.name}</span>
-                     <span class="rarity-code">${CombatEngine.getRarityCode(r.rarityIdx)}</span>
-                   </button>
-                 `;
-               })
-               .join('')}
-           </div>
-           <button class="pixel-btn gold researcher-arrow-btn" id="btn-submit-research" ${
-             state.gold < cost || !selectedUid ? 'disabled' : ''
-           }>
-             &#10140; ${CombatEngine.renderCoinSpan(cost)}
-           </button>
-         </div>
-         <div style="font-size:11px;color:#94a3b8">1 crucible evolution per floor (${cost} Coins) · Secret Synthesis remains open anytime (${SECRET_COST} Coins + S→L set)</div>
        </div>`,
       (b) => {
         mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
-        bindSecretButtons(b);
-        const sortBtn = b.querySelector('#btn-lab-sort');
-        if (sortBtn) {
-          sortBtn.onclick = () => {
-            state.researchSortMode = state.researchSortMode === 'type' ? 'rarity' : 'type';
-            GameAudio.blip();
-            openResearcherModal();
-          };
-        }
-        const submitBtn = b.querySelector('#btn-submit-research');
-        const toggleBtns = b.querySelectorAll('[data-pick-uid]');
-        toggleBtns.forEach((btn) => {
+        b.querySelectorAll('[data-research-type]').forEach((btn) => {
           btn.onclick = () => {
-            if (btn.disabled) return;
-            selectedUid = btn.dataset.pickUid;
-            toggleBtns.forEach((x) => x.classList.toggle('selected', x.dataset.pickUid === selectedUid));
-            submitBtn.disabled = state.gold < cost || !selectedUid;
-            GameAudio.blip();
+            if ((state.researchUsesThisFloor || 0) >= MAX_RESEARCH_PER_FLOOR) return;
+            const t = btn.dataset.researchType;
+            const starPow = Math.min(5, Math.max(2, (state.floor || 1) + 1));
+            state.researchUsesThisFloor = (state.researchUsesThisFloor || 0) + 1;
+            const { upg, rune: updated } = rollAndApplyRandomUpgrade(t, starPow);
+            const meta = CombatEngine.getGemMeta(t);
+            const eff = CombatEngine.getEffectiveRune(updated, t, state.slotBuffs);
+            GameAudio.victory();
+            updateHud();
+            openSimpleModal(
+              'RUNE RESEARCHER // BREAKTHROUGH!',
+              `<div class="scientist-lab-shell">
+                 ${renderScientistHeader()}
+                 <p style="margin:0;color:#fde68a;font-size:13px">"Eureka! Your <strong style="color:${meta.color}">${meta.gem}</strong> unlocked <strong>${upg.summary}</strong>!"</p>
+                 <div class="loot-stage">
+                   <div class="loot-runes-row">
+                     <div class="loot-rune-inspect claimed" ${CombatEngine.runeTipAttrs(eff)}>
+                       <div class="loot-gem-halo">${CombatEngine.renderGemImg(t, true)}</div>
+                       <div class="loot-rune-title-line">
+                         <strong style="color:${meta.color};font-size:16px">${meta.gem}</strong>
+                         <span class="rarity-code" style="color:#facc15">${'★'.repeat(upg.stars)}</span>
+                       </div>
+                       <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(eff)}</div>
+                     </div>
+                   </div>
+                   <button class="pixel-btn gold" id="btn-research-done">DONE</button>
+                 </div>
+               </div>`,
+              (bDone) => {
+                mountLabSceneCanvas(document.getElementById('lab-scene-canvas'));
+                bDone.querySelector('#btn-research-done').onclick = () => {
+                  GameAudio.blip();
+                  closeModal();
+                };
+              },
+              { hideClose: true, hideMap: true }
+            );
           };
         });
-        submitBtn.onclick = () => {
-          const target = state.library.find((r) => r.uid === selectedUid && !r.loaned);
-          if (!target || state.gold < cost || (state.researchUsesThisFloor || 0) >= MAX_RESEARCH_PER_FLOOR) return;
-          spendGold(cost);
-          state.researchUsesThisFloor = (state.researchUsesThisFloor || 0) + 1;
-          target.loaned = true;
-          state.loanedType = target.type;
-          state.loanedRune = target;
-          state.researchFightsDone = 0;
-          state.researchReady = false;
-          state.researcherVisited = true;
-          ['A', 'B', 'C', 'D'].forEach((s) => {
-            if (state.runes[s] && state.runes[s].uid === target.uid) {
-              state.runes[s] = null;
-              autoEquipFallback(s);
-            }
-          });
-          GameAudio.blip();
-          closeModal();
-        };
       },
       { hideMap: true }
     );
@@ -5019,18 +4520,18 @@
         tab: '1. Combat',
         title: '5-BEAT TEMPO COMBAT',
         html: `
-          <p style="margin:0">Every battle plays out across <strong>5 Beats</strong> in order (1 → 2 → 3 → 4 → 5), then loops back to Beat 1 faster and faster until someone hits 0 HP.</p>
+          <p style="margin:0">Every battle plays out across <strong>5 Beats</strong> in order (1 → 2 → 3 → 4 → 5), then loops back to Beat 1 exponentially faster (up to Round 50) until someone hits 0 HP.</p>
           <div class="beat-row" style="padding:8px">
-            <div class="beat-slot player-slot gem-A" style="min-height:66px;margin-bottom:0"><span class="beat-num">1</span>${gemImg('A')}<span class="seq-stat" style="color:#ef4444">${actImg('act_atk')}6</span></div>
-            <div class="beat-slot player-slot gem-B" style="min-height:66px;margin-bottom:0"><span class="beat-num">2</span>${gemImg('B')}<span class="seq-stat" style="color:#38bdf8">${actImg('act_blk')}5</span></div>
-            <div class="beat-slot player-slot gem-C" style="min-height:66px;margin-bottom:0"><span class="beat-num">3</span>${gemImg('C')}<span class="seq-stat" style="color:#c084fc">${actImg('act_doom')}+2</span></div>
-            <div class="beat-slot player-slot gem-D" style="min-height:66px;margin-bottom:0"><span class="beat-num">4</span>${gemImg('D')}<span class="seq-stat" style="color:#4ade80">${actImg('act_heal')}+3</span></div>
-            <div class="beat-slot player-slot gem-A" style="min-height:66px;margin-bottom:0"><span class="beat-num">5</span>${gemImg('A')}<span class="seq-stat" style="color:#ef4444">${actImg('act_atk')}6</span></div>
+            <div class="beat-slot player-slot gem-A" style="min-height:66px;margin-bottom:0"><span class="beat-num">1</span>${gemImg('A')}<span class="seq-stat" style="color:#ef4444">${actImg('act_atk')}16</span></div>
+            <div class="beat-slot player-slot gem-B" style="min-height:66px;margin-bottom:0"><span class="beat-num">2</span>${gemImg('B')}<span class="seq-stat" style="color:#38bdf8">${actImg('act_blk')}10</span></div>
+            <div class="beat-slot player-slot gem-A" style="min-height:66px;margin-bottom:0"><span class="beat-num">3</span>${gemImg('A')}<span class="seq-stat" style="color:#ef4444">${actImg('act_atk')}16</span></div>
+            <div class="beat-slot player-slot gem-C" style="min-height:66px;margin-bottom:0"><span class="beat-num">4</span>${gemImg('C')}<span class="seq-stat" style="color:#c084fc">${actImg('act_doom')}+1</span></div>
+            <div class="beat-slot player-slot gem-B" style="min-height:66px;margin-bottom:0"><span class="beat-num">5</span>${gemImg('B')}<span class="seq-stat" style="color:#38bdf8">${actImg('act_blk')}10</span></div>
           </div>
           <div class="tutorial-mini-grid">
             <div class="tutorial-box">
-              <div class="tutorial-row-head">Ordering, 3-Copy Limit &amp; Sub-Slots</div>
-              <span>Click any slot in <strong>Your Order</strong>, then pick a stone (<strong>Space / Enter</strong> to fight!). Each individual rune can appear at most <strong>3 times in Your Order</strong> (slotted <strong style="color:#facc15">+SLOT</strong> runes don't count toward this limit). Stones with <strong style="color:#facc15">+SLOT</strong> act as the base card to hold <strong>1 nested companion rune</strong> (1 slot per differently-named <strong style="color:#facc15">+SLOT</strong> card; non-slot cards never hold sub-slots).</span>
+              <div class="tutorial-row-head">Unlimited Repeats &amp; Sub-Slots</div>
+              <span>Click any slot in <strong>Your Order</strong>, then pick Ruby, Sapphire, Onyx, or any unlocked Secret (<strong>Space / Enter</strong> to fight!). Core runes have <strong>no play limit per fight</strong> — repeat any combination freely! Stones upgraded with <strong style="color:#facc15">+SLOT</strong> hold <strong>1 nested companion rune</strong>.</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head">Heal After Damage Saves You</div>
@@ -5041,75 +4542,67 @@
       },
       {
         tab: '2. Runes',
-        title: 'THE FOUR GEMSTONES & MULTI-TYPES',
+        title: 'RUBY, SAPPHIRE, ONYX & SYNERGY',
         html: `
           <div class="tutorial-mini-grid">
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#ef4444">${gemImg('A')} Ruby — Attack</div>
-              <span>Deals direct damage. Watch for Pierce (<strong>🛡+X</strong> bonus vs Block), <strong>%HP</strong>, combo chips (<strong>after♦+X</strong>), and exponential late-game scaling (<strong>+X×⚔</strong> battles faced, <strong>↗+X⚔</strong> growth).</span>
+              <span>Direct damage core. Upgrades can add <strong>+ATK</strong>, <strong>Lifesteal</strong> (unblockable HP drain), <strong>Pierce</strong>, <strong>% Enemy HP</strong>, <strong>Enraged</strong>, or bonus <strong>Heal / Coins / Max HP</strong>!</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#38bdf8">${gemImg('B')} Sapphire — Block</div>
-              <span><strong>Block carries over</strong> between beats! Look out for <strong>~Temp Block</strong> (this beat only), Thorns reflection, and Shield Slam (<strong>🛡→⚔</strong>).</span>
+              <span><strong>Block carries over</strong> between beats! Upgrades can add <strong>Block</strong>, <strong>~Temp Block</strong>, <strong>Thorns</strong>, <strong>Shield Slam</strong> (Block→DMG), <strong>Calm</strong>, <strong>Heal / Cleanse</strong>, or rare <strong>Confounding Intangible</strong>!</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#c084fc">${gemImg('C')} Onyx — Inevitability</div>
-              <span>Applies <strong>Doom</strong>, cleanses Self-Doom (<strong>-☠</strong>), and weakens foe attacks (<strong>-X⚔</strong>). Built for melting tanky enemies over multiple beats!</span>
+              <span>Inflicts stacking <strong>Doom</strong> and permanent <strong>Erosion</strong>, weakens enemy ATK, cleanses Self-Doom/Erosion, or bursts when foes heal or have low Doom!</span>
             </div>
             <div class="tutorial-box">
-              <div class="tutorial-row-head" style="color:#4ade80">${gemImg('D')} Emerald — Boon</div>
-              <span>Heals HP and generates ${coinImg} Coins (only the <strong>Jade</strong> Secret stone raises <strong>▲MaxHP</strong>). <strong>Cap X means X triggers (uses) per fight</strong> — not X total HP or Coins. Only green Boon stats stop at cap; non-green stats on Dual stones still keep firing!</span>
+              <div class="tutorial-row-head" style="color:#fde68a">Order Combos: Synergy</div>
+              <span>Upgrades like <strong>Sapphire Synergy</strong> trigger when played immediately after that gem type in your beat order — shown compactly as <strong>[Rune][Symbol][#]</strong>!</span>
             </div>
-          </div>
-          <div class="tutorial-box">
-            <div class="tutorial-row-head">${multiImg(['A', 'D'])} Dual/Quad Stones &amp; ⚡×2 / ×3 Enchantments</div>
-            <span>Multi-color stones (Uncommon+) have split pixel boxes &amp; gems and can be equipped in <strong>either</strong> matching slot! Rare shop Enchantments (<strong>⚡×2</strong> / <strong>⚡×3</strong>) make a stone trigger 2 or 3 times every beat.</span>
           </div>
         `,
       },
       {
-        tab: '3. Doom',
-        title: 'HOW DOOM (☠) WORKS',
+        tab: '3. Doom & Erode',
+        title: 'HOW DOOM & EROSION WORK',
         html: `
-          <p style="margin:0"><strong>Doom</strong> deals damage on <strong>EVERY SINGLE BEAT</strong> after it is applied, and it <strong>stacks cleanly</strong> all battle long without decaying. Doom ticks hit <strong>Block first</strong> (both yours and the enemy's) before draining HP!</p>
-          <div class="tutorial-box">
-            <div class="tutorial-row-head" style="color:#c084fc">${actImg('act_doom')} Example: +2 Doom on Beat 1</div>
-            <span>• Beat 1: Apply <strong>+2 Doom</strong> → Hits Block/HP for <strong>2 DMG</strong><br/>
-                  • Beat 2–5: Enemy takes <strong>2 Doom DMG</strong> each beat (even while you Block or Heal!)<br/>
-                  • Play Onyx again on Cycle 2 → Now ticks <strong>4, then 6, then 8 DMG</strong> every beat!</span>
-          </div>
-          <div class="tutorial-box">
-            <div class="tutorial-row-head" style="color:#f472b6">Self-Doom (Self+☠) &amp; Enemy Curses</div>
-            <span>Certain high-power pact stones add <strong>Self-Doom</strong> to you, and some foes inflict Doom back onto you. Counter it with <strong>-☠ Cleanse</strong> stones or finish fights fast before ticks snowball!</span>
+          <p style="margin:0"><strong>Doom</strong> deals damage on <strong>EVERY SINGLE BEAT</strong> after being applied, stacking all battle without decaying and hitting <strong>Block first</strong>. <strong>Erosion</strong> permanently lowers all attack damage by <strong>-1 per stack</strong> for that fight!</p>
+          <div class="tutorial-mini-grid">
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#c084fc">${actImg('act_doom')} Doom Ticks Every Beat</div>
+              <span>Apply +2 Doom on Beat 1 → the target takes 2 DMG on Beats 1–5. Reapply next cycle and Doom snowballs every beat! Enemies may also cleanse Doom (<strong>-☠</strong>).</span>
+            </div>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#fb923c">${actImg('act_erode')} Erosion &amp; Enemy Minus-Erosion</div>
+              <span>Only <strong>4★+</strong> enemies can inflict Erosion onto you, while enemies of any star rating (more often high stars) can pair <strong>minus-Erosion</strong> (<strong>-X Erode</strong>) with their actions!</span>
+            </div>
           </div>
         `,
       },
       {
         tab: '4. Stars',
-        title: 'STAR RATINGS & LOOT DROPS',
+        title: 'STAR RATINGS & UPGRADE SCALING',
         html: `
-          <p style="margin:0">Every enemy shows a star rating (<span style="color:#facc15">★</span> to <span style="color:#facc15">★★★★★</span>). Higher stars mean tougher foes, unique combat traits, bigger gold payouts, and much rarer rune rewards!</p>
+          <p style="margin:0">After <strong>EVERY fight</strong>, you are guaranteed <strong>1 upgrade each for Ruby, Sapphire, and Onyx</strong> — zero wasted drops! Stronger enemies (<span style="color:#facc15">★</span> to <span style="color:#facc15">★★★★★</span>) drop higher-tier upgrades and deeper bonuses.</p>
           <div class="tutorial-mini-grid">
             <div class="tutorial-box">
-              <div class="tutorial-row-head"><span style="color:#facc15">★</span> 1-Star (${coinImg} 4)</div>
-              <span>Warmup fight. Floor 1 drops: <strong>95% Common / 5% Uncommon</strong>.</span>
+              <div class="tutorial-row-head"><span style="color:#facc15">★–★★</span> Early Fights (${coinImg} 4)</div>
+              <span>Tier 1–2 upgrades: reliable core stats, Synergies, Heal, Coins &amp; early Self-Cleanse.</span>
             </div>
             <div class="tutorial-box">
-              <div class="tutorial-row-head"><span style="color:#facc15">★★</span> 2-Star (${coinImg} 4)</div>
-              <span>Moderate fight. Floor 1 drops: <strong>90% Common / 10% Uncommon</strong>.</span>
-            </div>
-            <div class="tutorial-box">
-              <div class="tutorial-row-head"><span style="color:#facc15">★★★</span> 3-Star (${coinImg} 4)</div>
-              <span>Challenging fight. Floor 1 drops: <strong>80% C / 15% U / 5% R</strong>.</span>
+              <div class="tutorial-row-head"><span style="color:#facc15">★★★</span> Challenging (${coinImg} 4)</div>
+              <span>Tier 3 upgrades unlock scaling growth, <strong>Enraged</strong>, <strong>Calm</strong>, and rare <strong>+SLOT</strong> unlocks.</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#fb7185"><span style="color:#facc15">★★★★</span> Extra Hard (${coinImg} 9)</div>
-              <span>Dangerous elite! Floor 1 drops: <strong>50% C / 30% U / 15% R / 5% UR–L</strong>.</span>
+              <span>Tier 4 power spikes: high stats, <strong>Confounding Intangible</strong>, <strong>Erosion</strong> threats &amp; rare <strong>Replay (+1×)</strong>!</span>
             </div>
-          </div>
-          <div class="tutorial-box">
-            <div class="tutorial-row-head" style="color:#fca5a5">${sprImg('boss_warden')} <span style="color:#facc15">★★★★★</span> Floor Boss (${coinImg} 18)</div>
-            <span>Each floor rolls 1 of 8 Floor Bosses and offers <strong>50% Rare/UR / 50% Legendary</strong> drops! On <strong>Floor 2, 3, 4+</strong>, higher-rarity odds gradually rise across tiers — and already-owned runes won't repeat!</span>
+            <div class="tutorial-box">
+              <div class="tutorial-row-head" style="color:#fca5a5">${sprImg('boss_warden')} <span style="color:#facc15">★★★★★</span> Floor Boss (${coinImg} 18)</div>
+              <span>Tier 5 Boss upgrades: huge stat leaps, <strong>2× Enemy Doom</strong>, big Max HP &amp; top-tier combos!</span>
+            </div>
           </div>
         `,
       },
@@ -5120,19 +4613,19 @@
           <div class="tutorial-mini-grid">
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#fdba74">${sprImg('merchant')} Gem Merchant</div>
-              <span>Weighted stock with random <strong>-25% / -50%</strong> discounts, card <strong>Polish/Replay</strong> upgrades, and rarer, costlier permanent <strong>Slot Grindstones &amp; Echo Sigils</strong> that buff ANY rune placed in that slot!</span>
+              <span>Buy Rune Upgrade Tomes, Polish, Max HP elixirs, permanent <strong>Slot buffs</strong>, rare <strong>Replay (×Mult)</strong> scrolls, and rare <strong>Secret Stone Vaults</strong>!</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#5eead4">${sprImg('researcher')} Rune Researcher</div>
-              <span><strong>1 evolution per floor</strong> (<strong>flat ${coinImg} 8</strong>, resets next floor). Loan 1 rune and win <strong>1 fight</strong> to inspect 2 next-rarity evolutions. Secret Synthesis stays open even after your evolution!</span>
+              <span><strong>Free once per floor!</strong> Choose Ruby, Sapphire, or Onyx to immediately receive a random breakthrough upgrade (resets each floor).</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#e2e8f0">${sprImg('wanderer')} Hooded Arbiters</div>
-              <span>Two mysterious strangers in the woods (${coinImg} <strong>5</strong> vs riskier ${coinImg} <strong>7</strong>). Pick one of 3 eerie hands (can hone runes, replay cards, or rarely buff entire Slots!) or click <strong>RUN AWAY!!</strong>.</span>
+              <span>Two mysterious strangers (${coinImg} <strong>5</strong> vs riskier ${coinImg} <strong>7</strong>). Wager a hand for Coins, Upgrades, Slot buffs, or a rare <strong>Secret Stone</strong> — or click <strong>RUN AWAY!!</strong>.</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#4ade80">${sprImg('campfire')} Campfire &amp; Shrine</div>
-              <span>Rest at the Campfire once per floor for <strong>50% Max HP</strong>. On <strong>Floor 3+</strong>, roll <strong>2 same-floor trials</strong> per floor at the <strong>Quest Shrine</strong> to unlock from <strong>30 Super Relics</strong> (stacking copies once all 30 are owned)!</span>
+              <span>Rest once per floor for <strong>50% Max HP</strong>. On <strong>Floor 3+</strong>, clear <strong>Quest Shrine</strong> trials to awaken <strong>30 stackable Super Relics</strong>!</span>
             </div>
           </div>
         `,
@@ -5142,21 +4635,21 @@
         title: 'SECRETS (SEC) & KEYWORDS',
         html: `
           <div class="tutorial-box" style="border-color:#facc15">
-            <div class="tutorial-row-head" style="color:#fde68a">${sprImg('brand_rune')} 24 Secret Stone Types (SEC) &amp; Paradigm</div>
-            <span>Collect <strong>1 stone of EVERY standard rarity</strong> (<strong>S, C, U, R, UR, L</strong>) of the same rune type to unlock <strong>FORGE SECRET</strong> in the Lab for ${coinImg} <strong>100</strong> (strictly requires 100 Coins)! Each of the <strong>24 unique Secret Stones</strong> adds a new playable stone type in combat and carries the <strong>Paradigm</strong> keyword — meaning it can only be played <strong>once per fight</strong>.</span>
+            <div class="tutorial-row-head" style="color:#fde68a">${sprImg('brand_rune')} 24 Rare Secret Stones (SEC) &amp; Paradigm</div>
+            <span><strong>Secrets are only found in the Shop &amp; from Hooded Arbiters!</strong> Each of the <strong>24 unique Secret Stones</strong> unlocks a powerful standalone rune carrying <strong>Paradigm</strong> (playable <strong>once per fight</strong>).</span>
           </div>
           <div class="tutorial-box">
             <div class="tutorial-row-head" style="color:#bae6fd">Combat Keywords</div>
-            <span><strong>Intangible:</strong> Take no damage · <strong>Enraged:</strong> Deal 2× damage · <strong>Calm:</strong> Gain 2× block · <strong>Confounding:</strong> Cannot be honed, X-multiplied, or duplicated (except by Secrets) · <strong>Erosion:</strong> Permanently reduces all enemy ATK by -1 per stack · <strong>Lifesteal:</strong> Unblockable HP steal · <strong>Paradigm:</strong> Play at most once per fight.</span>
+            <span><strong>Intangible:</strong> Take no damage (always Confounding so fights stay fair) · <strong>Enraged:</strong> Deal 2× DMG · <strong>Calm:</strong> Gain 2× Block · <strong>Confounding:</strong> Cannot be Honed, ×Multiplied, or duplicated except by Secrets · <strong>Erosion:</strong> -1 ATK per stack · <strong>Lifesteal:</strong> Unblockable HP steal · <strong>Synergy:</strong> Bonus when following a specific rune type · <strong>Paradigm:</strong> Play once per fight.</span>
           </div>
           <div class="tutorial-mini-grid">
             <div class="tutorial-box">
               <div class="tutorial-row-head">Non-Destructive Peek</div>
-              <span>Click <strong>MAP</strong> (or press <strong>M</strong>) or open <strong>LIBRARY</strong> at any time — even in the middle of Victory Loot — without losing your rewards!</span>
+              <span>Click <strong>MAP</strong> (or press <strong>M</strong>) or open <strong>LIBRARY</strong> anytime — even during Victory Loot — to check your builds and upgrades!</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head">Smart Honing &amp; Passing</div>
-              <span>Polish/Hone adds <strong>+1</strong> to rune stats and carries through Research evolutions (unless Confounding). Don't need either loot drop? Hit <strong>PASS +3 Coins</strong>!</span>
+              <span>Polish/Hone adds <strong>+1</strong> to stats (unless Confounding). Want Coins instead of loot upgrades? Hit <strong>PASS +3 Coins</strong>!</span>
             </div>
           </div>
         `,
