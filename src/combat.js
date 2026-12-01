@@ -959,20 +959,22 @@ window.CombatEngine = (function () {
       vfx: [],
       floats: [],
       idleClock: 0,
+      speedScale: 1,
     };
 
     function spawnBurst(x, y, colors, count, speedScale = 1) {
+      const animRate = Math.min(3.5, Math.max(1, (anim.speedScale || 1) * 0.55));
       for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
-        const spd = (24 + Math.random() * 58) * speedScale;
+        const spd = (24 + Math.random() * 58) * speedScale * animRate;
         anim.vfx.push({
           kind: 'spark',
           x,
           y,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd - 12,
-          life: 0.3 + Math.random() * 0.25,
-          maxLife: 0.55,
+          life: (0.3 + Math.random() * 0.25) / animRate,
+          maxLife: 0.55 / animRate,
           size: Math.random() < 0.35 ? 3 : 2,
           color: colors[Math.floor(Math.random() * colors.length)],
         });
@@ -981,14 +983,15 @@ window.CombatEngine = (function () {
 
     function addFloat(side, text, color, offsetY = 0) {
       const base = side === 'hero' ? HERO_HOME : ENEMY_HOME;
+      const fRate = Math.min(4, Math.max(1, (anim.speedScale || 1) * 0.6));
       anim.floats.push({
         x: base.x + (Math.random() * 14 - 7),
         y: base.y - 26 + offsetY,
-        vy: -26,
+        vy: -26 * fRate,
         text,
         color,
-        life: 0.78,
-        maxLife: 0.78,
+        life: 0.78 / fRate,
+        maxLife: 0.78 / fRate,
       });
     }
 
@@ -1008,7 +1011,8 @@ window.CombatEngine = (function () {
     }) {
       const tier = rune ? rune.rarityIdx : 0;
       const fx = rune && rune.fx ? rune.fx : '';
-      const durScale = Math.max(0.42, Math.min(1, beatSec / 0.45));
+      const durScale = Math.max(0.06, Math.min(1, beatSec / 0.45));
+      anim.speedScale = Math.max(1, 0.45 / Math.max(0.02, beatSec));
 
       // Enemy attack lunge if enemy attacked this beat
       if (eAtk > 0) {
@@ -1144,23 +1148,24 @@ window.CombatEngine = (function () {
     function tick(dt) {
       anim.idleClock += dt * 1000;
 
-      // Spring-return hero & enemy cleanly
-      const spring = Math.min(1, dt * 11);
+      // Spring-return hero & enemy cleanly (accelerates exponentially with battle tempo)
+      const rateMul = Math.min(8, Math.max(1, anim.speedScale || 1));
+      const spring = Math.min(1, dt * 11 * rateMul);
       anim.hero.x += (0 - anim.hero.x) * spring;
       anim.hero.y += (0 - anim.hero.y) * spring;
       anim.hero.jump += (0 - anim.hero.jump) * spring;
-      anim.hero.rot += (0 - anim.hero.rot) * Math.min(1, dt * 13);
-      anim.hero.flash = Math.max(0, anim.hero.flash - dt);
-      anim.hero.auraT = Math.max(0, anim.hero.auraT - dt);
+      anim.hero.rot += (0 - anim.hero.rot) * Math.min(1, dt * 13 * rateMul);
+      anim.hero.flash = Math.max(0, anim.hero.flash - dt * rateMul);
+      anim.hero.auraT = Math.max(0, anim.hero.auraT - dt * rateMul);
 
       anim.enemy.x += (0 - anim.enemy.x) * spring;
       anim.enemy.y += (0 - anim.enemy.y) * spring;
       anim.enemy.jump += (0 - anim.enemy.jump) * spring;
-      anim.enemy.flash = Math.max(0, anim.enemy.flash - dt);
-      anim.enemy.auraT = Math.max(0, anim.enemy.auraT - dt);
+      anim.enemy.flash = Math.max(0, anim.enemy.flash - dt * rateMul);
+      anim.enemy.auraT = Math.max(0, anim.enemy.auraT - dt * rateMul);
 
-      anim.shake = Math.max(0, anim.shake - dt * 20);
-      anim.darkT = Math.max(0, anim.darkT - dt);
+      anim.shake = Math.max(0, anim.shake - dt * 20 * rateMul);
+      anim.darkT = Math.max(0, anim.darkT - dt * rateMul);
 
       for (let i = anim.hero.ghosts.length - 1; i >= 0; i--) {
         anim.hero.ghosts[i].life -= dt;
@@ -2346,27 +2351,22 @@ window.CombatEngine = (function () {
       const enemyHasElem = (list) =>
         Array.isArray(list) ? list.some((e) => enemyElems.includes(e)) : enemyElems.includes(list);
 
-      const maxCycles = 9;
+      const maxCycles = 50;
       const speedCfg =
         state.combatSpeed === 'slow'
-          ? { base: 700, min: 160 }
+          ? { base: 700, end: 0.7 }
           : state.combatSpeed === 'fast'
-          ? { base: 250, min: 65 }
-          : { base: 480, min: 105 };
+          ? { base: 250, end: 0.35 }
+          : { base: 480, end: 0.5 };
 
-      function runNextBeat() {
-        if (snap.pHp <= 0 || snap.eHp <= 0) {
-          finishBattle();
-          return;
-        }
-        if (snap.cycle > maxCycles) {
-          finishDraw();
-          return;
-        }
+      function getBeatTiming(cycleNum, beatIndex) {
+        const roundProgress = Math.min(maxCycles, Math.max(0, (cycleNum - 1) + beatIndex / Math.max(1, totalBeats)));
+        const beatMs = speedCfg.base * Math.pow(speedCfg.end / speedCfg.base, roundProgress / maxCycles);
+        const pitchMul = Math.min(2.2, 1 + roundProgress * 0.024);
+        return { beatMs, pitchMul };
+      }
 
-        // Balatro-style accelerating delay + rising pitch
-        const beatMs = Math.max(speedCfg.min, Math.round(speedCfg.base * Math.pow(0.9, snap.beatCount)));
-        const pitchMul = Math.min(1.65, 1 + snap.beatCount * 0.024);
+      function executeSingleBeat(beatMs, pitchMul, playMedia) {
 
         const i = snap.beatIdx;
         let activeType = sequence[i];
@@ -3133,26 +3133,27 @@ window.CombatEngine = (function () {
           snap.goldEarned += pGold;
         }
 
-        // Audio cues with Balatro pitch ramp!
-        if (rune && rune.rarityIdx >= 4 && activeType === 'A') GameAudio.special(pitchMul);
-        else if (dmgToEnemy > 0 || blockedByEnemy > 0) GameAudio.hit(pitchMul);
-        else if (pBlk > 0 || eAtk > 0) GameAudio.block(pitchMul);
+        // Audio & 2.5D VFX (sampled cleanly on the rendered frame during high-speed micro-batches)
+        if (playMedia) {
+          if (rune && rune.rarityIdx >= 4 && activeType === 'A') GameAudio.special(pitchMul);
+          else if (dmgToEnemy > 0 || blockedByEnemy > 0) GameAudio.hit(pitchMul);
+          else if (pBlk > 0 || eAtk > 0) GameAudio.block(pitchMul);
 
-        // Trigger 2.5D Pixel Arena VFX & Choreography
-        stage.triggerAction({
-          type: activeType,
-          rune,
-          dmgToEnemy,
-          dmgToPlayer,
-          pBlk: pBlk + pTempBlk,
-          eAtk,
-          eBlk,
-          eHeal: actualEHeal,
-          eDoomApplied,
-          pDoom,
-          pHeal,
-          beatSec: beatMs / 1000,
-        });
+          stage.triggerAction({
+            type: activeType,
+            rune,
+            dmgToEnemy,
+            dmgToPlayer,
+            pBlk: pBlk + pTempBlk,
+            eAtk,
+            eBlk,
+            eHeal: actualEHeal,
+            eDoomApplied,
+            pDoom,
+            pHeal,
+            beatSec: beatMs / 1000,
+          });
+        }
 
         const gemName = getGemMeta(sequence[i]).gem;
         const parts = [`C${snap.cycle} B${i + 1} [${gemName} vs ${eMove.label}]:`];
@@ -3174,20 +3175,45 @@ window.CombatEngine = (function () {
         });
 
         snap.prevRuneType = sequence[i];
-        syncUI(snap);
-
-        if (snap.pHp <= 0 || snap.eHp <= 0) {
-          stepTimer = setTimeout(finishBattle, Math.max(240, beatMs));
-          return;
-        }
-
         snap.beatCount += 1;
         snap.beatIdx += 1;
         if (snap.beatIdx >= totalBeats) {
           snap.beatIdx = 0;
           snap.cycle += 1;
         }
-        stepTimer = setTimeout(runNextBeat, beatMs);
+      }
+
+      function runNextBeat() {
+        if (snap.pHp <= 0 || snap.eHp <= 0) {
+          finishBattle();
+          return;
+        }
+        if (snap.cycle > maxCycles) {
+          finishDraw();
+          return;
+        }
+
+        const { beatMs } = getBeatTiming(snap.cycle, snap.beatIdx);
+        const batchCount = beatMs < 16 ? Math.min(32, Math.max(1, Math.round(16 / Math.max(0.3, beatMs)))) : 1;
+
+        for (let step = 0; step < batchCount; step++) {
+          if (snap.pHp <= 0 || snap.eHp <= 0 || snap.cycle > maxCycles) break;
+          const cur = getBeatTiming(snap.cycle, snap.beatIdx);
+          const isLastInBatch = step === batchCount - 1;
+          executeSingleBeat(cur.beatMs, cur.pitchMul, isLastInBatch);
+        }
+
+        syncUI(snap);
+
+        if (snap.pHp <= 0 || snap.eHp <= 0) {
+          stepTimer = setTimeout(finishBattle, Math.max(200, Math.round(beatMs)));
+          return;
+        }
+        if (snap.cycle > maxCycles) {
+          finishDraw();
+          return;
+        }
+        stepTimer = setTimeout(runNextBeat, beatMs < 16 ? 16 : Math.round(beatMs));
       }
 
       function finishBattle() {
