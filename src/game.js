@@ -243,8 +243,8 @@
     const prevAvatar = (acc && acc.lockedAvatar) || (state && state.avatarKey) || getSavedAvatarPref() || 'hero';
     state = {
       floor: 1,
-      hp: 44,
-      maxHp: 44,
+      hp: 80,
+      maxHp: 80,
       gold: 20,
       combatSpeed: prevSpeed,
       hideFightTooltips: prevHideTips,
@@ -396,16 +396,16 @@
       ready: (fq) => (fq.peakEnemyDoom || 0) >= 12,
     },
     {
-      id: 'block_30',
-      trial: 'Reach 30+ Block during a fight ON THIS FLOOR',
-      progress: (fq) => `Best: ${Math.min(30, fq.peakBlock || 0)} / 30 Block`,
-      ready: (fq) => (fq.peakBlock || 0) >= 30,
+      id: 'block_60',
+      trial: 'Reach 60+ Block during a fight ON THIS FLOOR',
+      progress: (fq) => `Best: ${Math.min(60, fq.peakBlock || 0)} / 60 Block`,
+      ready: (fq) => (fq.peakBlock || 0) >= 60,
     },
     {
-      id: 'burst_45',
-      trial: 'Deal 45+ DMG in a single beat ON THIS FLOOR',
-      progress: (fq) => `Best: ${Math.min(45, fq.peakBeatDmg || 0)} / 45 DMG`,
-      ready: (fq) => (fq.peakBeatDmg || 0) >= 45,
+      id: 'burst_90',
+      trial: 'Deal 90+ DMG in a single beat ON THIS FLOOR',
+      progress: (fq) => `Best: ${Math.min(90, fq.peakBeatDmg || 0)} / 90 DMG`,
+      ready: (fq) => (fq.peakBeatDmg || 0) >= 90,
     },
   ];
 
@@ -441,7 +441,9 @@
   }
 
   function buffRandomSlot(kind, amount = 1) {
-    const ownedSecrets = CombatEngine.SECRET_KEYS.filter((k) => Boolean(state && state.secretRunes && state.secretRunes[k]));
+    const ownedSecrets = CombatEngine.SECRET_KEYS.filter(
+      (k) => Boolean(state && state.secretRunes && state.secretRunes[k] && !CombatEngine.isConfoundingRune(state.secretRunes[k]))
+    );
     const t = pickRandom(['A', 'B', 'C', 'D', ...ownedSecrets]);
     applySlotBuff(t, kind, amount);
     return t;
@@ -542,10 +544,12 @@
   }
 
   function enchantRandomEquipped(mult = 2) {
-    const pool = getActiveCombatSlotKeys().map(getCombatRuneByKey).filter(Boolean);
+    const pool = getActiveCombatSlotKeys()
+      .map(getCombatRuneByKey)
+      .filter((r) => r && !CombatEngine.isConfoundingRune(r));
     if (!pool.length) return null;
     const chosen = pickRandom(pool);
-    chosen.repeatHits = (chosen.repeatHits || 1) * mult;
+    chosen.repeatHits = CombatEngine.addReplayMultiplier(chosen.repeatHits, mult);
     return chosen;
   }
 
@@ -599,16 +603,16 @@
 
     // Weighted pool: card upgrades apply to 1 rune; more expensive Slot upgrades apply permanently to whatever sits in that Slot!
     const catalog = [
-      { id: 'vial', weight: 19, name: 'Crimson Vial', color: '#86efac', sprite: 'item_vial', baseCost: 6, sub: 'Healing Potion', desc: 'Restores +12 HP immediately.' },
-      { id: 'bandage', weight: 15, name: 'Field Bandage', color: '#86efac', sprite: 'item_vial', baseCost: 4, sub: 'Quick Remedy', desc: 'Restores +8 HP immediately.' },
-      { id: 'ration', weight: 13, name: 'Tavern Ration', color: '#fde68a', sprite: 'item_bag', baseCost: 4, sub: 'Camp Supply', desc: 'Restores +7 HP immediately.' },
-      { id: 'iron_flask', weight: 11, name: 'Ironheart Flask', color: '#38bdf8', sprite: 'item_vial', baseCost: 11, sub: 'Vital Draught', desc: 'Full Heal + permanently gain +3 Max HP.' },
-      { id: 'blood_chalice', weight: 7, name: 'Crimson Chalice', color: '#fb7185', sprite: 'item_vial', baseCost: 8, sub: 'Blood Bargain', desc: 'Pay 10 HP (non-lethal) to permanently gain +12 Max HP & +8 Coins!' },
-      { id: 'golden_dice', weight: 7, name: 'Gilded Loaded Die', color: '#facc15', sprite: 'item_lucky', baseCost: 10, sub: 'Tavern Gamble', desc: '50% chance to win +25 Coins; otherwise permanently gain +5 Max HP!' },
+      { id: 'vial', weight: 19, name: 'Crimson Vial', color: '#86efac', sprite: 'item_vial', baseCost: 6, sub: 'Healing Potion', desc: 'Restores +24 HP immediately.' },
+      { id: 'bandage', weight: 15, name: 'Field Bandage', color: '#86efac', sprite: 'item_vial', baseCost: 4, sub: 'Quick Remedy', desc: 'Restores +16 HP immediately.' },
+      { id: 'ration', weight: 13, name: 'Tavern Ration', color: '#fde68a', sprite: 'item_bag', baseCost: 4, sub: 'Camp Supply', desc: 'Restores +14 HP immediately.' },
+      { id: 'iron_flask', weight: 11, name: 'Ironheart Flask', color: '#38bdf8', sprite: 'item_vial', baseCost: 11, sub: 'Vital Draught', desc: 'Full Heal + permanently gain +6 Max HP.' },
+      { id: 'blood_chalice', weight: 7, name: 'Crimson Chalice', color: '#fb7185', sprite: 'item_vial', baseCost: 8, sub: 'Blood Bargain', desc: 'Pay 20 HP (non-lethal) to permanently gain +24 Max HP & +8 Coins!' },
+      { id: 'golden_dice', weight: 7, name: 'Gilded Loaded Die', color: '#facc15', sprite: 'item_lucky', baseCost: 10, sub: 'Tavern Gamble', desc: '50% chance to win +25 Coins; otherwise permanently gain +10 Max HP!' },
       { id: 'polish', weight: 17, name: `${polishMeta.gem} Polish`, color: polishMeta.color, sprite: 'item_polish', baseCost: 11, polishType, sub: 'Rune Hone (1 Card)', desc: `Permanently hones ALL stats on your active ${polishMeta.gem} stone.` },
       { id: 'slot_polish', weight: 8 + fb * 0.8, name: `${slotMeta.gem} Slot Grindstone`, color: slotMeta.color, sprite: 'item_polish', baseCost: 22 + Math.round(fBonus * 0.5), slotType: slotBuffType, sub: 'Slot Hone (Permanent Slot)', desc: `Buffs your ${slotMeta.gem} SLOT (+1 Hone forever) — applies to ANY stone placed in ${slotMeta.gem}!` },
-      { id: 'charm', weight: 12, name: "Haggler's Charm", color: '#5eead4', sprite: 'item_tonic', baseCost: 8, sub: 'Tiny Relic', desc: 'Gain +2 Max HP & Heal +4 HP.' },
-      { id: 'tonic', weight: 10, name: 'Vitality Tonic', color: '#bbf7d0', sprite: 'item_tonic', baseCost: 14 + fBonus, sub: 'Boon Elixir', desc: 'Permanently gain +4 Max HP & Heal +4 HP.' },
+      { id: 'charm', weight: 12, name: "Haggler's Charm", color: '#5eead4', sprite: 'item_tonic', baseCost: 8, sub: 'Tiny Relic', desc: 'Gain +4 Max HP & Heal +8 HP.' },
+      { id: 'tonic', weight: 10, name: 'Vitality Tonic', color: '#bbf7d0', sprite: 'item_tonic', baseCost: 14 + fBonus, sub: 'Boon Elixir', desc: 'Permanently gain +8 Max HP & Heal +8 HP.' },
       { id: 'twin_polish', weight: 7, name: 'Twin Whetstone', color: '#facc15', sprite: 'item_polish', baseCost: 17, sub: 'Rune Hone (2 Cards)', desc: 'Permanently hones ALL stats on TWO random equipped runes.' },
       { id: 'whetstone_box', weight: 4.5 + fb * 0.5, name: 'Master Polish Kit', color: '#fbbf24', sprite: 'item_polish', baseCost: 24 + fBonus, sub: 'Guild Craft', desc: 'Permanently +1 Hones ALL of your equipped stones (including Secrets)!' },
       { id: 'slot_master', weight: 2.5 + fb * 0.4, name: 'Universal Socket Charm', color: '#facc15', sprite: 'item_polish', baseCost: 34 + fBonus, sub: 'Omni Slot Buff', desc: 'Permanently grants +1 Hone to ALL of your active Slots forever!' },
@@ -616,14 +620,14 @@
       { id: 'crucible', weight: 6, name: 'Pocket Crucible', color: '#c084fc', sprite: 'item_beaker', baseCost: 9, sub: 'Lab Catalyst', desc: 'Finishes active Researcher study, or hones a rune!' },
       { id: 'satchel', weight: 6, name: 'Gilded Satchel', color: '#fde047', sprite: 'item_bag', baseCost: 13, sub: 'Passive Income', desc: 'Earn +1 bonus Coin after every fight for the rest of the run!' },
       { id: 'merchant_vip', weight: 5, name: "Merchant's Charter", color: '#fde68a', sprite: 'item_scroll', baseCost: 15, sub: 'Trade Guild', desc: 'Lowers Shop Refresh cost by -2 Coins & grants +1 bonus Coin per fight!' },
-      { id: 'hearth_kettle', weight: 8, name: 'Hearth Kettle', color: '#4ade80', sprite: 'item_tonic', baseCost: 14 + fBonus, sub: 'Campfire Relic', desc: 'Whenever you Rest at a Campfire (even at full HP!), permanently gain +3 Max HP & +3 HP!' },
-      { id: 'barter_seal', weight: 6, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 9, sub: 'Merchant Seal', desc: 'Refreshes your floor Researcher upgrade & Heal +6 HP.' },
-      { id: 'heart_gold', weight: 4, name: 'Elixir of Titans', color: '#4ade80', sprite: 'item_tonic', baseCost: 19 + fBonus, sub: 'Rare Draught', desc: 'Gain +7 Max HP & Full Heal!' },
+      { id: 'hearth_kettle', weight: 8, name: 'Hearth Kettle', color: '#4ade80', sprite: 'item_tonic', baseCost: 14 + fBonus, sub: 'Campfire Relic', desc: 'Whenever you Rest at a Campfire (even at full HP!), permanently gain +6 Max HP & +6 HP!' },
+      { id: 'barter_seal', weight: 6, name: 'Barter Writ', color: '#e2e8f0', sprite: 'item_scroll', baseCost: 9, sub: 'Merchant Seal', desc: 'Refreshes your floor Researcher upgrade & Heal +12 HP.' },
+      { id: 'heart_gold', weight: 4, name: 'Elixir of Titans', color: '#4ade80', sprite: 'item_tonic', baseCost: 19 + fBonus, sub: 'Rare Draught', desc: 'Gain +14 Max HP & Full Heal!' },
       { id: 'archmage', weight: 4, name: 'Ascension Draught', color: '#c084fc', sprite: 'item_beaker', baseCost: 21, sub: 'Rare Alchemy', desc: 'Upgrades a random equipped rune to the NEXT rarity tier!' },
       { id: 'prism_mirror', weight: 3 + fb * 0.4, name: 'Prismatic Catalyst', color: '#e879f9', sprite: 'item_beaker', baseCost: 30 + fBonus, sub: 'Grand Alchemy', desc: 'Upgrades TWO random equipped runes to the NEXT rarity tier!' },
-      { id: 'enchant_x2', weight: 4 + fb * 1.1, name: 'Twin Seal Scroll', color: '#facc15', sprite: 'item_scroll', baseCost: 18 + fBonus, sub: 'Rune Replay (×2 Stack)', desc: 'Choose an equipped stone to multiply its triggers by ×2 (stacks: ×2 → ×4 → ×8)!' },
-      { id: 'enchant_x3', weight: 1.5 + fb * 0.5, name: 'Tri-Echo Sigil', color: '#c084fc', sprite: 'item_lucky', baseCost: 28 + fBonus, sub: 'Mythic Rune Replay (×3)', desc: 'Choose an equipped stone to multiply its triggers by ×3 (stacks with ×2 / ×3 / Slot buffs)!' },
-      { id: 'slot_replay', weight: 2.5 + fb * 0.8, name: `${slotReplayMeta.gem} Slot Echo Sigil`, color: slotReplayMeta.color, sprite: 'item_lucky', baseCost: 36 + fBonus, slotType: slotReplayType, sub: 'Slot Replay (×2 Stack)', desc: `Multiplies your ${slotReplayMeta.gem} SLOT triggers by ×2 forever (stacks ×2 → ×4 → ×8) for ANY stone inside it!` },
+      { id: 'enchant_x2', weight: 4 + fb * 1.1, name: 'Twin Seal Scroll', color: '#facc15', sprite: 'item_scroll', baseCost: 18 + fBonus, sub: 'Rune Replay (+×2)', desc: 'Choose an equipped stone to add ×2 Replay (stacks additively: ×2 → ×4 → ×6; multiplies with Slot)!' },
+      { id: 'enchant_x3', weight: 1.5 + fb * 0.5, name: 'Tri-Echo Sigil', color: '#c084fc', sprite: 'item_lucky', baseCost: 28 + fBonus, sub: 'Mythic Replay (+×3)', desc: 'Choose an equipped stone to add ×3 Replay (stacks additively on stone; multiplies with Slot buffs)!' },
+      { id: 'slot_replay', weight: 2.5 + fb * 0.8, name: `${slotReplayMeta.gem} Slot Echo Sigil`, color: slotReplayMeta.color, sprite: 'item_lucky', baseCost: 36 + fBonus, slotType: slotReplayType, sub: 'Slot Replay (+×2)', desc: `Grants ×2 Replay to your ${slotReplayMeta.gem} SLOT forever (stacks ×2 → ×4 → ×6; multiplies against stones inside)!` },
       { id: 'lucky_winner', weight: 2, name: 'Lucky Winner!', color: '#facc15', sprite: 'item_lucky', baseCost: 0, isFree: true, sub: 'Ultra-Rare Ticket', desc: 'Claim +25 Gold for FREE!!' },
       { id: 'relic_frag', weight: 2, name: 'Super Rune Shard', color: '#2dd4bf', sprite: 'item_lucky', baseCost: 24, sub: 'Mythic Relic', desc: 'Awakens a random Super Rune passive relic (or stacks a copy if all 30 are owned)!' },
       ...(hasUnownedSecret
@@ -724,395 +728,652 @@
     pendingInteractId = null;
     buildFloorTileMap();
 
-    const linearFloor = Math.min(floorNum, 15);
-    const over15 = Math.max(0, floorNum - 15);
-    const scale = (1 + (linearFloor - 1) * 0.45) * Math.pow(1.16, over15);
+    const linearFloor = Math.min(floorNum, 5);
+    const over5 = Math.max(0, floorNum - 5);
+    const scale = (1 + (linearFloor - 1) * 0.45) * Math.pow(1.22, over5);
     const hpMul = (n) => Math.round(n * scale);
-    const dmgScale = (1 + (linearFloor - 1) * 0.3) * Math.pow(1.12, over15);
+    const dmgScale = (1 + (linearFloor - 1) * 0.3) * Math.pow(1.16, over5);
     const dmgMul = (n) => Math.round(n * dmgScale);
     const doomLow = floorNum === 1 ? 1 : dmgMul(2);
 
     const slot1Pool = [
-      {
-        sprite: 'slime',
-        name: floorNum === 1 ? 'Iron Slime' : `Iron Slime Lv.${floorNum}`,
-        hp: hpMul(20),
-        startBlock: dmgMul(4),
-        trait: 'slimeSplit',
-        traitDesc: `Gelatinous Armor: Starts battle with +${dmgMul(4)} Block.`,
-        moves: [
-          { label: `Harden`, blk: dmgMul(4), desc: `Block ${dmgMul(4)}` },
-          { label: `Bash`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          floorNum === 1 ? { label: `Jiggle`, desc: `Blank turn (no action)` } : { label: `Ooze Mend`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
-          { label: `Curse Ooze`, atk: dmgMul(2), doomPlayer: doomLow, desc: `${dmgMul(2)} DMG & +${doomLow} Doom` },
-          { label: `Heavy Slam`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
-        ],
-      },
+      // FIRE (2) — Attack-heavy
       {
         sprite: 'mite',
-        name: floorNum === 1 ? 'Rust Mite' : `Rust Mite Lv.${floorNum}`,
-        hp: hpMul(19),
+        elements: ['fire'],
+        name: floorNum === 1 ? 'Ember Mite' : `Ember Mite Lv.${floorNum}`,
+        hp: hpMul(36),
         trait: 'rubyThorns',
-        traitDesc: 'Jagged Carapace: Deals 3 DMG back (hits Block first) whenever you play a Ruby.',
+        traitDesc: 'Jagged Carapace: Deals 6 DMG back (hits Block first) whenever you play a Ruby.',
         moves: [
-          { label: `Shell Curl`, blk: dmgMul(4), desc: `Block ${dmgMul(4)}` },
-          { label: `Pincer`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          floorNum === 1 ? { label: `Chitter`, desc: `Blank turn (no action)` } : { label: `Shed Husk`, blk: dmgMul(3), healEnemy: dmgMul(2), desc: `Block ${dmgMul(3)}, Heal ${dmgMul(2)}` },
-          { label: `Spore Spit`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
-          { label: `Acid Bite`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
-        ],
-      },
-      {
-        sprite: 'rat',
-        name: floorNum === 1 ? 'Hollow Rat' : `Hollow Rat Lv.${floorNum}`,
-        hp: hpMul(19),
-        trait: 'secondTriggerBlock',
-        traitDesc: 'Tunnel Reflex: Gains +2 Block the 2nd time each stone triggers in battle.',
-        moves: [
-          { label: `Scurry`, atk: dmgMul(4), desc: `Deal ${dmgMul(4)} DMG` },
-          { label: `Burrow`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
-          floorNum === 1 ? { label: `Sniff`, desc: `Blank turn (no action)` } : { label: `Gnaw`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          { label: `Plague Nip`, atk: dmgMul(2), doomPlayer: doomLow, desc: `${dmgMul(2)} DMG & +${doomLow} Doom` },
-          { label: `Frenzy`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+          { label: `Pincer`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          { label: `Cinder Bite`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          floorNum === 1 ? { label: `Hiss`, desc: `Blank turn (no action)` } : { label: `Spark Flare`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Heat Shell`, blk: dmgMul(6), atk: dmgMul(6), desc: `${dmgMul(6)} DMG, +${dmgMul(6)} Blk` },
+          { label: `Flame Slam`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
         ],
       },
       {
         sprite: 'bat',
-        name: floorNum === 1 ? 'Cave Bat' : `Dusk Bat Lv.${floorNum}`,
-        hp: hpMul(18),
+        elements: ['fire'],
+        name: floorNum === 1 ? 'Cinder Bat' : `Blaze Bat Lv.${floorNum}`,
+        hp: hpMul(34),
         trait: 'batSwoop',
-        traitDesc: 'Echo Wing: Gains +2 Block whenever it uses an attack beat!',
+        traitDesc: 'Echo Wing: Gains +4 Block whenever it uses an attack beat!',
         moves: [
-          { label: `Swoop`, atk: dmgMul(4), desc: `Deal ${dmgMul(4)} DMG` },
-          { label: `Wing Fold`, blk: dmgMul(4), desc: `Block ${dmgMul(4)}` },
-          floorNum === 1 ? { label: `Screech`, desc: `Blank turn (no action)` } : { label: `Leech`, atk: dmgMul(3), healEnemy: dmgMul(3), desc: `${dmgMul(3)} DMG & Heal ${dmgMul(3)}` },
-          { label: `Guano Hex`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
-          { label: `Dive Bite`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+          { label: `Swoop`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Ember Fang`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          floorNum === 1 ? { label: `Screech`, desc: `Blank turn (no action)` } : { label: `Ash Dive`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Wing Fold`, blk: dmgMul(6), atk: dmgMul(4), desc: `${dmgMul(4)} DMG, +${dmgMul(6)} Blk` },
+          { label: `Dive Strike`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+        ],
+      },
+      // WATER (2) — Block-heavy
+      {
+        sprite: 'slime',
+        elements: ['water'],
+        name: floorNum === 1 ? 'Tide Slime' : `Tide Slime Lv.${floorNum}`,
+        hp: hpMul(40),
+        startBlock: dmgMul(10),
+        trait: 'slimeSplit',
+        traitDesc: `Gelatinous Armor: Starts battle with +${dmgMul(10)} Block.`,
+        moves: [
+          { label: `Harden`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Splash Bash`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          floorNum === 1 ? { label: `Ripple`, desc: `Blank turn (no action)` } : { label: `Foam Guard`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
+          { label: `Brine Wall`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Wave Slam`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+        ],
+      },
+      {
+        sprite: 'crab',
+        elements: ['water'],
+        name: floorNum === 1 ? 'Tide Crab' : `Reef Crab Lv.${floorNum}`,
+        hp: hpMul(38),
+        trait: 'secondTriggerBlock',
+        traitDesc: 'Shell Reflex: Gains +4 Block the 2nd time each stone triggers in battle.',
+        moves: [
+          { label: `Carapace`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Pinch`, atk: dmgMul(8), blk: dmgMul(6), desc: `${dmgMul(8)} DMG, +${dmgMul(6)} Blk` },
+          floorNum === 1 ? { label: `Bubbles`, desc: `Blank turn (no action)` } : { label: `Bubble Ward`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
+          { label: `Shell Curl`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Claw Slam`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+        ],
+      },
+      // EARTH (2) — Heal-heavy
+      {
+        sprite: 'sprout',
+        elements: ['earth'],
+        name: floorNum === 1 ? 'Moss Sprout' : `Moss Sprout Lv.${floorNum}`,
+        hp: hpMul(40),
+        trait: 'emeraldDrain',
+        traitDesc: 'Sap Leech: Heals +6 HP whenever you play an Emerald.',
+        moves: [
+          { label: `Root Ward`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
+          { label: `Leaf Lash`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Photosynth`, healEnemy: dmgMul(8), desc: `Heal ${dmgMul(8)} HP` },
+          { label: `Dew Sip`, healEnemy: dmgMul(8), blk: dmgMul(4), desc: `Heal ${dmgMul(8)}, +${dmgMul(4)} Blk` },
+          { label: `Vine Strike`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+        ],
+      },
+      {
+        sprite: 'toad',
+        elements: ['earth'],
+        name: floorNum === 1 ? 'Bog Toad' : `Mire Toad Lv.${floorNum}`,
+        hp: hpMul(42),
+        trait: 'thornAura',
+        traitDesc: 'Briar Coat: Reflects 4 DMG back (hits Block first) whenever taking unblocked DMG!',
+        moves: [
+          { label: `Mud Coat`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Tongue Lash`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Bog Mend`, healEnemy: dmgMul(10), desc: `Heal ${dmgMul(10)} HP` },
+          { label: `Lily Balm`, healEnemy: dmgMul(8), atk: dmgMul(4), desc: `${dmgMul(4)} DMG & Heal ${dmgMul(8)}` },
+          { label: `Belly Flop`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+        ],
+      },
+      // DARK (2) — Doom-heavy
+      {
+        sprite: 'rat',
+        elements: ['dark'],
+        name: floorNum === 1 ? 'Crypt Rat' : `Plague Rat Lv.${floorNum}`,
+        hp: hpMul(36),
+        trait: 'onyxFeed',
+        traitDesc: 'Dark Echo: Inflicts +1 Doom on you whenever you play an Onyx.',
+        moves: [
+          { label: `Plague Nip`, atk: dmgMul(4), doomPlayer: doomLow, desc: `${dmgMul(4)} DMG & +${doomLow} Doom` },
+          { label: `Burrow`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          floorNum === 1 ? { label: `Chitter`, doomPlayer: 1, desc: `+1 Doom` } : { label: `Pestilence`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
+          { label: `Blight Scratch`, atk: dmgMul(6), doomPlayer: 1, desc: `${dmgMul(6)} DMG & +1 Doom` },
+          { label: `Rot Frenzy`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+        ],
+      },
+      {
+        sprite: 'wraith',
+        elements: ['dark'],
+        name: floorNum === 1 ? 'Dusk Shade' : `Gloom Shade Lv.${floorNum}`,
+        hp: hpMul(36),
+        trait: 'doomResist',
+        traitDesc: 'Spectral Shroud: Halves all incoming Doom applied per trigger (min 1).',
+        moves: [
+          { label: `Shadow Fade`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Hex Whisper`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
+          { label: `Chill Touch`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Night Curse`, atk: dmgMul(4), doomPlayer: doomLow, desc: `${dmgMul(4)} DMG & +${doomLow} Doom` },
+          { label: `Soul Chill`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
         ],
       },
     ];
 
     const slot2Pool = [
-      {
-        sprite: 'skeleton',
-        name: floorNum === 1 ? 'Bone Sentinel' : `Bone Knight Lv.${floorNum}`,
-        hp: hpMul(22),
-        trait: 'sapphireTax',
-        traitDesc: 'Shatter Shield: Gains +3 Block whenever you play a Sapphire.',
-        moves: [
-          { label: `Bone Wall`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
-          { label: `Rust Blade`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          floorNum === 1 ? { label: `Rattle`, desc: `Blank turn (no action)` } : { label: `Shield Bash`, atk: dmgMul(4), blk: dmgMul(4), desc: `${dmgMul(4)} DMG, +${dmgMul(4)} Blk` },
-          { label: `Marrow Drink`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
-          { label: `Skull Split`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
-        ],
-      },
+      // FIRE (2)
       {
         sprite: 'hound',
-        name: floorNum === 1 ? 'Grave Hound' : `Dread Hound Lv.${floorNum}`,
-        hp: hpMul(21),
+        elements: ['fire'],
+        name: floorNum === 1 ? 'Ember Hound' : `Hell Hound Lv.${floorNum}`,
+        hp: hpMul(42),
         trait: 'oddBeatFury',
-        traitDesc: 'Blood Scent: Deals +2 bonus DMG on its odd beats (1, 3, and 5).',
+        traitDesc: 'Flame Scent: Deals +4 bonus DMG on its odd beats (1, 3, and 5).',
         moves: [
-          { label: `Lunge`, atk: dmgMul(4), desc: `Deal ${dmgMul(4)} DMG` },
-          { label: `Brace`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
-          floorNum === 1 ? { label: `Growl`, desc: `Blank turn (no action)` } : { label: `Tear`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          { label: `Lick Wounds`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
-          { label: `Savage Jaw`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
+          { label: `Lunge`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Brace`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Flame Tear`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          { label: `Blaze Fang`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          { label: `Savage Jaw`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
         ],
       },
       {
-        sprite: 'golem',
-        name: floorNum === 1 ? 'Moss Golem' : `Stone Golem Lv.${floorNum}`,
-        hp: hpMul(23),
-        trait: 'emeraldDrain',
-        traitDesc: 'Sap Leech: Heals +3 HP whenever you play an Emerald.',
+        sprite: 'imp',
+        elements: ['fire'],
+        name: floorNum === 1 ? 'Cinder Imp' : `Hell Imp Lv.${floorNum}`,
+        hp: hpMul(40),
+        trait: 'beat3Spite',
+        traitDesc: 'Cinder Trap: Deals 4 extra fire DMG directly at Beat 3 every cycle.',
         moves: [
-          { label: `Granite`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
-          { label: `Boulder`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          floorNum === 1 ? { label: `Creak`, desc: `Blank turn (no action)` } : { label: `Quake`, atk: dmgMul(4), blk: dmgMul(3), desc: `${dmgMul(4)} DMG, +${dmgMul(3)} Blk` },
-          { label: `Regrowth`, healEnemy: dmgMul(3), blk: dmgMul(3), desc: `Heal ${dmgMul(3)}, +${dmgMul(3)} Blk` },
-          { label: `Crush`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+          { label: `Spark Ward`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
+          { label: `Flame Claw`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          { label: `Pyre Strike`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          { label: `Ashen Snap`, atk: dmgMul(10), blk: dmgMul(4), desc: `${dmgMul(10)} DMG, +${dmgMul(4)} Blk` },
+          { label: `Inferno Dive`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+        ],
+      },
+      // WATER (2)
+      {
+        sprite: 'skeleton',
+        elements: ['water'],
+        name: floorNum === 1 ? 'Frost Sentinel' : `Frost Knight Lv.${floorNum}`,
+        hp: hpMul(44),
+        trait: 'sapphireTax',
+        traitDesc: 'Shatter Shield: Gains +6 Block whenever you play a Sapphire.',
+        moves: [
+          { label: `Ice Wall`, blk: dmgMul(14), desc: `Block ${dmgMul(14)}` },
+          { label: `Chill Blade`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Shield Bash`, atk: dmgMul(8), blk: dmgMul(8), desc: `${dmgMul(8)} DMG, +${dmgMul(8)} Blk` },
+          { label: `Glacier Guard`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Frost Split`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+        ],
+      },
+      {
+        sprite: 'serpent',
+        elements: ['water'],
+        name: floorNum === 1 ? 'Sea Serpent' : `Tide Serpent Lv.${floorNum}`,
+        hp: hpMul(44),
+        startBlock: dmgMul(8),
+        trait: 'slimeSplit',
+        traitDesc: `Scale Mist: Starts battle with +${dmgMul(8)} Block.`,
+        moves: [
+          { label: `Scale Coils`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Aqua Fang`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Tidal Shell`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Mist Guard`, blk: dmgMul(10), atk: dmgMul(4), desc: `${dmgMul(4)} DMG, +${dmgMul(10)} Blk` },
+          { label: `Crush Tide`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+        ],
+      },
+      // EARTH (2)
+      {
+        sprite: 'golem',
+        elements: ['earth'],
+        name: floorNum === 1 ? 'Moss Golem' : `Stone Golem Lv.${floorNum}`,
+        hp: hpMul(46),
+        trait: 'emeraldDrain',
+        traitDesc: 'Sap Leech: Heals +6 HP whenever you play an Emerald.',
+        moves: [
+          { label: `Granite`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
+          { label: `Boulder`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Living Moss`, healEnemy: dmgMul(10), desc: `Heal ${dmgMul(10)} HP` },
+          { label: `Regrowth`, healEnemy: dmgMul(8), blk: dmgMul(6), desc: `Heal ${dmgMul(8)}, +${dmgMul(6)} Blk` },
+          { label: `Crush`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
         ],
       },
       {
         sprite: 'treant',
+        elements: ['earth'],
         name: floorNum === 1 ? 'Bramble Sprite' : `Thornbark Lv.${floorNum}`,
-        hp: hpMul(22),
+        hp: hpMul(44),
         trait: 'thornAura',
-        traitDesc: 'Briar Coat: Reflects 2 DMG back (hits Block first) whenever taking unblocked DMG!',
+        traitDesc: 'Briar Coat: Reflects 4 DMG back (hits Block first) whenever taking unblocked DMG!',
         moves: [
-          { label: `Bark Skin`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
-          { label: `Thorn Whip`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          floorNum === 1 ? { label: `Rustle`, desc: `Blank turn (no action)` } : { label: `Deep Root`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
-          { label: `Spore Cloud`, atk: dmgMul(3), doomPlayer: doomLow, desc: `${dmgMul(3)} DMG & +${doomLow} Doom` },
-          { label: `Timber Smash`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+          { label: `Bark Skin`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Thorn Whip`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Deep Root`, healEnemy: dmgMul(12), desc: `Heal ${dmgMul(12)} HP` },
+          { label: `Sap Mend`, healEnemy: dmgMul(8), atk: dmgMul(6), desc: `${dmgMul(6)} DMG & Heal ${dmgMul(8)}` },
+          { label: `Timber Smash`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+        ],
+      },
+      // DARK (2)
+      {
+        sprite: 'cultist',
+        elements: ['dark'],
+        name: floorNum === 1 ? 'Void Acolyte' : `Abyss Cultist Lv.${floorNum}`,
+        hp: hpMul(44),
+        trait: 'onyxFeed',
+        traitDesc: 'Dark Echo: Inflicts +1 Doom on you whenever you play an Onyx.',
+        moves: [
+          { label: `Shadow Veil`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Ruin Chant`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
+          { label: `Dark Bolt`, atk: dmgMul(8), doomPlayer: 1, desc: `${dmgMul(8)} DMG & +1 Doom` },
+          { label: `Dark Mend`, healEnemy: dmgMul(6), desc: `Heal ${dmgMul(6)} HP` },
+          { label: `Soul Lash`, atk: dmgMul(10), doomPlayer: 1, desc: `${dmgMul(10)} DMG & +1 Doom` },
+        ],
+      },
+      {
+        sprite: 'skeleton',
+        elements: ['dark'],
+        name: floorNum === 1 ? 'Umbral Ghoul' : `Dread Ghoul Lv.${floorNum}`,
+        hp: hpMul(42),
+        trait: 'doomArmor',
+        traitDesc: 'Pact Ward: Gains +6 Block each beat while you suffer from Doom.',
+        moves: [
+          { label: `Crypt Shroud`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Blight Claw`, atk: dmgMul(8), doomPlayer: 1, desc: `${dmgMul(8)} DMG & +1 Doom` },
+          { label: `Dread Howl`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
+          { label: `Rot Bite`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Gloom Rend`, atk: dmgMul(10), doomPlayer: 1, desc: `${dmgMul(10)} DMG & +1 Doom` },
         ],
       },
     ];
 
     const slot3Pool = [
+      // FIRE (2)
       {
         sprite: 'goblin',
+        elements: ['fire'],
         name: floorNum === 1 ? 'Goblin Bruiser' : `Goblin Raider Lv.${floorNum}`,
-        hp: hpMul(24),
-        trait: 'antiRepeat',
-        traitDesc: 'Anti-Spam: Gains +3 Block whenever you repeat the same gemstone back-to-back!',
-        moves: [
-          { label: `Guard`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
-          { label: `SMASH`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
-          { label: `Shield Jab`, atk: dmgMul(4), blk: dmgMul(3), desc: `${dmgMul(4)} DMG, +${dmgMul(3)} Blk` },
-          { label: `Hex Spit`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
-          { label: `Bandage`, healEnemy: dmgMul(4), blk: dmgMul(2), desc: `Heal ${dmgMul(4)}, +${dmgMul(2)} Blk` },
-        ],
-      },
-      {
-        sprite: 'goblin',
-        name: floorNum === 1 ? 'Goblin Slinger' : `Goblin Stalker Lv.${floorNum}`,
-        hp: hpMul(22),
+        hp: hpMul(48),
         trait: 'cycleHaste',
-        traitDesc: 'Skirmisher: Attacks deal +2 bonus DMG from Cycle 2 onward.',
+        traitDesc: 'Skirmisher: Attacks deal +4 bonus DMG from Cycle 2 onward.',
         moves: [
-          { label: `Duck`, blk: dmgMul(4), desc: `Block ${dmgMul(4)}` },
-          { label: `Pebble Shot`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          { label: `Quick Shiv`, atk: dmgMul(4), blk: dmgMul(2), desc: `${dmgMul(4)} DMG, +${dmgMul(2)} Blk` },
-          { label: `Stink Vial`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
-          { label: `Volley`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
-        ],
-      },
-      {
-        sprite: 'imp',
-        name: floorNum === 1 ? 'Cinder Imp' : `Hell Imp Lv.${floorNum}`,
-        hp: hpMul(21),
-        trait: 'beat3Spite',
-        traitDesc: 'Cinder Trap: Deals 2 extra fire DMG directly at Beat 3 every cycle.',
-        moves: [
-          { label: `Spark Ward`, blk: dmgMul(4), desc: `Block ${dmgMul(4)}` },
-          { label: `Flame Claw`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          { label: `Cackle`, healEnemy: dmgMul(3), blk: dmgMul(3), desc: `Heal ${dmgMul(3)}, +${dmgMul(3)} Blk` },
-          { label: `Ashen Curse`, atk: dmgMul(3), doomPlayer: doomLow, desc: `${dmgMul(3)} DMG & +${doomLow} Doom` },
-          { label: `Pyre Dive`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
-        ],
-      },
-      {
-        sprite: 'mimic',
-        name: floorNum === 1 ? 'Mimic Chest' : `Gilded Mimic Lv.${floorNum}`,
-        hp: hpMul(23),
-        trait: 'greedyTax',
-        traitDesc: 'Goldsnap: Steals +2 of your Block whenever you play an Emerald!',
-        moves: [
-          { label: `Lid Slam`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
-          { label: `Snap Bite`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
-          { label: `Tongue Lash`, atk: dmgMul(4), blk: dmgMul(3), desc: `${dmgMul(4)} DMG, +${dmgMul(3)} Blk` },
-          { label: `Swallow Gold`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
-          { label: `Chomp`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
-        ],
-      },
-    ];
-
-    const slot4Pool = [
-      {
-        sprite: 'cultist',
-        name: floorNum === 1 ? 'Void Acolyte' : `Abyss Cultist Lv.${floorNum}`,
-        hp: hpMul(23),
-        trait: 'onyxFeed',
-        traitDesc: 'Dark Echo: Inflicts +1 Doom on you whenever you play an Onyx.',
-        moves: [
-          { label: `Shadow Veil`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
-          { label: `Dark Bolt`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          { label: `Dark Mend`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
-          { label: `Ruin Chant`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
-          { label: `Soul Lash`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
-        ],
-      },
-      {
-        sprite: 'cultist',
-        name: floorNum === 1 ? 'Plague Cantor' : `Blight Cantor Lv.${floorNum}`,
-        hp: hpMul(24),
-        trait: 'doomArmor',
-        traitDesc: 'Pact Ward: Gains +3 Block each beat while you suffer from Doom.',
-        moves: [
-          { label: `Ash Hymnal`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
-          { label: `Plague Bell`, atk: dmgMul(3), doomPlayer: doomLow, desc: `${dmgMul(3)} DMG & +${doomLow} Doom` },
-          { label: `Cenotaph`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          { label: `Dark Balm`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
-          { label: `Bell Toll`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
+          { label: `Guard`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `SMASH`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+          { label: `Shield Jab`, atk: dmgMul(10), blk: dmgMul(6), desc: `${dmgMul(10)} DMG, +${dmgMul(6)} Blk` },
+          { label: `Fierce Swing`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          { label: `Pyre Club`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
         ],
       },
       {
         sprite: 'mage',
-        name: floorNum === 1 ? 'Blood Scribe' : `Crimson Scribe Lv.${floorNum}`,
-        hp: hpMul(23),
-        trait: 'leechStrike',
-        traitDesc: 'Blood Ink: Heals +2 HP whenever its attack deals unblocked damage.',
+        elements: ['fire'],
+        name: floorNum === 1 ? 'Flame Warlock' : `Pyre Warlock Lv.${floorNum}`,
+        hp: hpMul(44),
+        trait: 'beat3Spite',
+        traitDesc: 'Cinder Trap: Deals 4 extra fire DMG directly at Beat 3 every cycle.',
         moves: [
-          { label: `Parchment Ward`, blk: dmgMul(5), desc: `Block ${dmgMul(5)}` },
-          { label: `Sanguine Quill`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          { label: `Crimson Ink`, healEnemy: dmgMul(3), blk: dmgMul(3), desc: `Heal ${dmgMul(3)}, +${dmgMul(3)} Blk` },
-          { label: `Seal of Debt`, doomPlayer: doomLow, desc: `+${doomLow} Doom` },
-          { label: `Rupture`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+          { label: `Spark Ward`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Firebolt`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+          { label: `Blaze Surge`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          { label: `Cinder Storm`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          { label: `Solar Flare`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
+        ],
+      },
+      // WATER (2)
+      {
+        sprite: 'mimic',
+        elements: ['water'],
+        name: floorNum === 1 ? 'Gilded Mimic' : `Vault Mimic Lv.${floorNum}`,
+        hp: hpMul(48),
+        startBlock: dmgMul(10),
+        trait: 'greedyTax',
+        traitDesc: `Goldsnap: Starts with +${dmgMul(10)} Block & steals +4 Block whenever you play an Emerald!`,
+        moves: [
+          { label: `Lid Slam`, blk: dmgMul(14), desc: `Block ${dmgMul(14)}` },
+          { label: `Snap Bite`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Iron Coffer`, blk: dmgMul(14), desc: `Block ${dmgMul(14)}` },
+          { label: `Swallow Balm`, healEnemy: dmgMul(6), blk: dmgMul(8), desc: `Heal ${dmgMul(6)}, +${dmgMul(8)} Blk` },
+          { label: `Vault Chomp`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+        ],
+      },
+      {
+        sprite: 'sentinel',
+        elements: ['water'],
+        name: floorNum === 1 ? 'Tide Warden' : `Abyss Guardian Lv.${floorNum}`,
+        hp: hpMul(50),
+        trait: 'sapphireTax',
+        traitDesc: 'Shatter Shield: Gains +6 Block whenever you play a Sapphire.',
+        moves: [
+          { label: `Tidal Shield`, blk: dmgMul(16), desc: `Block ${dmgMul(16)}` },
+          { label: `Trident Thrust`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          { label: `Seafoam Guard`, atk: dmgMul(6), blk: dmgMul(12), desc: `${dmgMul(6)} DMG, +${dmgMul(12)} Blk` },
+          { label: `Brine Ward`, blk: dmgMul(14), desc: `Block ${dmgMul(14)}` },
+          { label: `Riptide`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+        ],
+      },
+      // EARTH (2)
+      {
+        sprite: 'treant',
+        elements: ['earth'],
+        name: floorNum === 1 ? 'Grove Dryad' : `Elder Dryad Lv.${floorNum}`,
+        hp: hpMul(48),
+        trait: 'emeraldDrain',
+        traitDesc: 'Sap Leech: Heals +6 HP whenever you play an Emerald.',
+        moves: [
+          { label: `Bark Ward`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
+          { label: `Briar Lash`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Bloom`, healEnemy: dmgMul(14), desc: `Heal ${dmgMul(14)} HP` },
+          { label: `Verdant Mend`, healEnemy: dmgMul(10), blk: dmgMul(8), desc: `Heal ${dmgMul(10)}, +${dmgMul(8)} Blk` },
+          { label: `Root Strike`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+        ],
+      },
+      {
+        sprite: 'goblin',
+        elements: ['earth'],
+        name: floorNum === 1 ? 'Goblin Shaman' : `Bramble Shaman Lv.${floorNum}`,
+        hp: hpMul(48),
+        trait: 'antiRepeat',
+        traitDesc: 'Anti-Spam: Gains +6 Block whenever you repeat the same gemstone back-to-back!',
+        moves: [
+          { label: `Totem Guard`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Club Smash`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Herb Brew`, healEnemy: dmgMul(14), desc: `Heal ${dmgMul(14)} HP` },
+          { label: `Bandage Chant`, healEnemy: dmgMul(10), blk: dmgMul(6), desc: `Heal ${dmgMul(10)}, +${dmgMul(6)} Blk` },
+          { label: `Earthquake`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+        ],
+      },
+      // DARK (2)
+      {
+        sprite: 'cultist',
+        elements: ['dark'],
+        name: floorNum === 1 ? 'Plague Cantor' : `Blight Cantor Lv.${floorNum}`,
+        hp: hpMul(48),
+        trait: 'doomArmor',
+        traitDesc: 'Pact Ward: Gains +6 Block each beat while you suffer from Doom.',
+        moves: [
+          { label: `Ash Hymnal`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
+          { label: `Plague Bell`, atk: dmgMul(6), doomPlayer: doomLow, desc: `${dmgMul(6)} DMG & +${doomLow} Doom` },
+          { label: `Cenotaph`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Ruin Chorus`, doomPlayer: floorNum === 1 ? 2 : dmgMul(2), desc: `+${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
+          { label: `Bell Toll`, atk: dmgMul(12), doomPlayer: 1, desc: `${dmgMul(12)} DMG & +1 Doom` },
         ],
       },
       {
         sprite: 'wraith',
+        elements: ['dark'],
         name: floorNum === 1 ? 'Shadow Wraith' : `Specter Wraith Lv.${floorNum}`,
-        hp: hpMul(23),
+        hp: hpMul(46),
         trait: 'doomResist',
         traitDesc: 'Spectral Shroud: Halves all incoming Doom applied per trigger (min 1).',
         moves: [
-          { label: `Mist Fade`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
-          { label: `Chill Touch`, atk: dmgMul(5), desc: `Deal ${dmgMul(5)} DMG` },
-          { label: `Wail`, atk: dmgMul(3), doomPlayer: doomLow, desc: `${dmgMul(3)} DMG & +${doomLow} Doom` },
-          { label: `SpiritMend`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
-          { label: `Phase Strike`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+          { label: `Mist Fade`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
+          { label: `Chill Touch`, atk: dmgMul(10), desc: `Deal ${dmgMul(10)} DMG` },
+          { label: `Wail`, atk: dmgMul(6), doomPlayer: doomLow, desc: `${dmgMul(6)} DMG & +${doomLow} Doom` },
+          { label: `Abyssal Hex`, doomPlayer: floorNum === 1 ? 2 : dmgMul(2), desc: `+${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
+          { label: `Phase Strike`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
         ],
       },
     ];
 
     const slotHardPool = [
+      // FIRE (2: 1 Pure Fire + 1 Fire/Dark mix)
       {
         sprite: 'elite',
+        elements: ['fire'],
         name: floorNum === 1 ? 'Fury Berserker' : `Infernal Brute F${floorNum}`,
-        hp: hpMul(31),
+        hp: hpMul(62),
         trait: 'antiRepeatRage',
-        traitDesc: 'EXTRA HARD // Berserker Rage: +3 Block on repeated gems & +2 ATK per cycle!',
+        traitDesc: 'EXTRA HARD // Berserker Rage: +6 Block on repeated gems & +4 ATK per cycle!',
         moves: [
-          { label: `Iron Guard`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
-          { label: `REND`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
-          { label: `Dread Roar`, atk: dmgMul(4), doomPlayer: doomLow, desc: `${dmgMul(4)} DMG & +${doomLow} Doom` },
-          { label: `Fury Mend`, healEnemy: dmgMul(4), blk: dmgMul(3), desc: `Heal ${dmgMul(4)}, +${dmgMul(3)} Blk` },
-          { label: `Brutalize`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Iron Guard`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
+          { label: `REND`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
+          { label: `Fury Cleave`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+          { label: `Fury Mend`, healEnemy: dmgMul(6), atk: dmgMul(8), desc: `${dmgMul(8)} DMG & Heal ${dmgMul(6)}` },
+          { label: `Brutalize`, atk: dmgMul(18), desc: `Deal ${dmgMul(18)} DMG` },
         ],
       },
+      {
+        sprite: 'mage',
+        elements: ['fire', 'dark'],
+        name: floorNum === 1 ? 'Infernal Pyrelord' : `Ashen Pyrelord F${floorNum}`,
+        hp: hpMul(58),
+        trait: 'beat3Spite',
+        traitDesc: 'EXTRA HARD // Cinder Seal: Deals 4 extra fire DMG directly at Beat 3 every cycle!',
+        moves: [
+          { label: `Ashen Ward`, blk: dmgMul(10), desc: `Block ${dmgMul(10)}` },
+          { label: `Hellflare`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
+          { label: `Dread Ember`, atk: dmgMul(8), doomPlayer: floorNum === 1 ? 2 : dmgMul(2), desc: `${dmgMul(8)} DMG & +${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
+          { label: `Scorch Hex`, atk: dmgMul(12), doomPlayer: 1, desc: `${dmgMul(12)} DMG & +1 Doom` },
+          { label: `Meteor Burst`, atk: dmgMul(18), desc: `Deal ${dmgMul(18)} DMG` },
+        ],
+      },
+      // WATER (2: 1 Pure Water + 1 Water/Fire mix)
       {
         sprite: 'juggernaut',
+        elements: ['water'],
         name: floorNum === 1 ? 'Ironclad Juggernaut' : `Steel Colossus F${floorNum}`,
-        hp: hpMul(30),
-        startBlock: dmgMul(8),
+        hp: hpMul(62),
+        startBlock: dmgMul(18),
         trait: 'bastionThorns',
-        traitDesc: `EXTRA HARD // Bastion Plate: Starts with +${dmgMul(8)} Block & reflects 2 DMG when struck with Block!`,
+        traitDesc: `EXTRA HARD // Bastion Plate: Starts with +${dmgMul(18)} Block & reflects 4 DMG when struck with Block!`,
         moves: [
-          { label: `Tower Shield`, blk: dmgMul(7), desc: `Block ${dmgMul(7)}` },
-          { label: `Shield Slam`, atk: dmgMul(7), blk: dmgMul(3), desc: `${dmgMul(7)} DMG, +${dmgMul(3)} Blk` },
-          { label: `Repair Weld`, healEnemy: dmgMul(4), desc: `Heal ${dmgMul(4)} HP` },
-          { label: `Crushing Iron`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
-          { label: `Rampart`, blk: dmgMul(6), atk: dmgMul(4), desc: `${dmgMul(4)} DMG, +${dmgMul(6)} Blk` },
-        ],
-      },
-      {
-        sprite: 'executioner',
-        name: floorNum === 1 ? 'Blight Executioner' : `Dread Headsman F${floorNum}`,
-        hp: hpMul(29),
-        trait: 'doomReaper',
-        traitDesc: 'EXTRA HARD // Doom Reaper: Attacks deal +1 bonus DMG for every Doom stack on you!',
-        moves: [
-          { label: `Hooded Parries`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
-          { label: `Mark of Axe`, atk: dmgMul(4), doomPlayer: doomLow, desc: `${dmgMul(4)} DMG & +${doomLow} Doom` },
-          { label: `Cleaver`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
-          { label: `Draft of Ash`, healEnemy: dmgMul(5), desc: `Heal ${dmgMul(5)} HP` },
-          { label: `Behead`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Tower Shield`, blk: dmgMul(18), desc: `Block ${dmgMul(18)}` },
+          { label: `Shield Slam`, atk: dmgMul(12), blk: dmgMul(10), desc: `${dmgMul(12)} DMG, +${dmgMul(10)} Blk` },
+          { label: `Glacier Shell`, blk: dmgMul(16), desc: `Block ${dmgMul(16)}` },
+          { label: `Crushing Iron`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+          { label: `Rampart`, blk: dmgMul(14), atk: dmgMul(8), desc: `${dmgMul(8)} DMG, +${dmgMul(14)} Blk` },
         ],
       },
       {
         sprite: 'sentinel',
+        elements: ['water', 'fire'],
         name: floorNum === 1 ? 'Storm Sentinel' : `Arcane Sentinel F${floorNum}`,
-        hp: hpMul(30),
+        hp: hpMul(60),
         trait: 'thunderPulse',
-        traitDesc: 'EXTRA HARD // Storm Core: Deals 3 lightning DMG directly at Beats 2 & 4 every cycle!',
+        traitDesc: 'EXTRA HARD // Storm Core: Deals 6 lightning DMG directly at Beats 2 & 4 every cycle!',
         moves: [
-          { label: `Aegis Coil`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
-          { label: `Arc Bolt`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
-          { label: `Static Charge`, atk: dmgMul(4), doomPlayer: doomLow, desc: `${dmgMul(4)} DMG & +${doomLow} Doom` },
-          { label: `Core Recharge`, healEnemy: dmgMul(5), desc: `Heal ${dmgMul(5)} HP` },
-          { label: `Thunderclap`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Aegis Coil`, blk: dmgMul(16), desc: `Block ${dmgMul(16)}` },
+          { label: `Arc Bolt`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
+          { label: `Tempest Guard`, blk: dmgMul(12), atk: dmgMul(8), desc: `${dmgMul(8)} DMG, +${dmgMul(12)} Blk` },
+          { label: `Overcharge`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+          { label: `Thunderclap`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
+        ],
+      },
+      // EARTH (2: 1 Pure Earth + 1 Earth/Water mix)
+      {
+        sprite: 'treant',
+        elements: ['earth'],
+        name: floorNum === 1 ? 'Verdant Elder' : `Elder Oak F${floorNum}`,
+        hp: hpMul(64),
+        trait: 'emeraldDrain',
+        traitDesc: 'EXTRA HARD // Sap Leech: Heals +6 HP whenever you play an Emerald!',
+        moves: [
+          { label: `Canopy Guard`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Thorn Crush`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+          { label: `Heartwood`, healEnemy: dmgMul(16), desc: `Heal ${dmgMul(16)} HP` },
+          { label: `Nature Balm`, healEnemy: dmgMul(14), blk: dmgMul(8), desc: `Heal ${dmgMul(14)}, +${dmgMul(8)} Blk` },
+          { label: `Timber Slam`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
+        ],
+      },
+      {
+        sprite: 'golem',
+        elements: ['earth', 'water'],
+        name: floorNum === 1 ? 'Tidal Swampbeast' : `Mire Behemoth F${floorNum}`,
+        hp: hpMul(64),
+        startBlock: dmgMul(12),
+        trait: 'thornAura',
+        traitDesc: `EXTRA HARD // Bog Armor: Starts with +${dmgMul(12)} Block & reflects 4 DMG when taking unblocked DMG!`,
+        moves: [
+          { label: `Silt Shell`, blk: dmgMul(16), desc: `Block ${dmgMul(16)}` },
+          { label: `Mire Crush`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          { label: `Swamp Mend`, healEnemy: dmgMul(14), blk: dmgMul(10), desc: `Heal ${dmgMul(14)}, +${dmgMul(10)} Blk` },
+          { label: `Algae Renew`, healEnemy: dmgMul(12), desc: `Heal ${dmgMul(12)} HP` },
+          { label: `Tidal Slam`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+        ],
+      },
+      // DARK (2: 1 Pure Dark + 1 Dark/Earth mix)
+      {
+        sprite: 'executioner',
+        elements: ['dark'],
+        name: floorNum === 1 ? 'Blight Executioner' : `Dread Headsman F${floorNum}`,
+        hp: hpMul(58),
+        trait: 'doomReaper',
+        traitDesc: 'EXTRA HARD // Doom Reaper: Attacks deal +1 bonus DMG for every Doom stack on you!',
+        moves: [
+          { label: `Hooded Parries`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Mark of Axe`, atk: dmgMul(8), doomPlayer: floorNum === 1 ? 2 : dmgMul(2), desc: `${dmgMul(8)} DMG & +${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
+          { label: `Cleaver`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
+          { label: `Soul Harvest`, doomPlayer: floorNum === 1 ? 2 : dmgMul(2), blk: dmgMul(6), desc: `+${floorNum === 1 ? 2 : dmgMul(2)} Doom, +${dmgMul(6)} Blk` },
+          { label: `Behead`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
+        ],
+      },
+      {
+        sprite: 'cultist',
+        elements: ['dark', 'earth'],
+        name: floorNum === 1 ? 'Blood Scribe' : `Crimson Scribe F${floorNum}`,
+        hp: hpMul(60),
+        trait: 'leechStrike',
+        traitDesc: 'EXTRA HARD // Blood Ink: Heals +4 HP whenever its attack deals unblocked damage!',
+        moves: [
+          { label: `Parchment Ward`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Seal of Debt`, atk: dmgMul(6), doomPlayer: floorNum === 1 ? 2 : dmgMul(2), desc: `${dmgMul(6)} DMG & +${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
+          { label: `Crimson Ink`, healEnemy: dmgMul(12), blk: dmgMul(8), desc: `Heal ${dmgMul(12)}, +${dmgMul(8)} Blk` },
+          { label: `Sanguine Hex`, doomPlayer: floorNum === 1 ? 2 : dmgMul(2), healEnemy: dmgMul(8), desc: `Heal ${dmgMul(8)} & +${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
+          { label: `Rupture`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
         ],
       },
     ];
 
     const bossPool = [
+      // FIRE (2)
       {
         sprite: 'boss',
+        elements: ['fire'],
         name: floorNum === 1 ? 'Dungeon Warden' : `Abyss Warden F${floorNum}`,
-        hp: hpMul(38),
+        hp: hpMul(76),
         trait: 'thornsA',
-        traitDesc: 'Spiked Plate: Deals 2 DMG back every time you trigger a Ruby Strike!',
+        traitDesc: 'Spiked Plate: Deals 4 DMG back every time you trigger a Ruby Strike!',
         moves: [
-          { label: `Bastion`, blk: dmgMul(7), desc: `Block ${dmgMul(7)}` },
-          { label: `Halberd`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
-          { label: `Soul Mark`, atk: dmgMul(3), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(3)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
-          { label: `CLEAVE`, atk: dmgMul(9), desc: `Deal ${dmgMul(9)} DMG` },
-          { label: `Dark Mend`, atk: dmgMul(4), healEnemy: dmgMul(5), desc: `${dmgMul(4)} DMG & Heal ${dmgMul(5)}` },
+          { label: `Bastion`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Halberd`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
+          { label: `Solar Slash`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+          { label: `CLEAVE`, atk: dmgMul(20), desc: `Deal ${dmgMul(20)} DMG` },
+          { label: `War Cry`, atk: dmgMul(10), blk: dmgMul(8), desc: `${dmgMul(10)} DMG, +${dmgMul(8)} Blk` },
+        ],
+      },
+      {
+        sprite: 'boss_drake',
+        elements: ['fire', 'dark'],
+        name: floorNum === 1 ? 'Infernal Drake' : `Cinder Wyrm F${floorNum}`,
+        hp: hpMul(74),
+        trait: 'oddBeatFury',
+        traitDesc: 'Dragonfire: Deals +4 bonus DMG on its odd beats (1, 3, and 5)!',
+        moves: [
+          { label: `Dragon Breath`, atk: dmgMul(18), desc: `Deal ${dmgMul(18)} DMG` },
+          { label: `Cinder Wing`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Ash Curse`, atk: dmgMul(10), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(10)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
+          { label: `Meteor Dive`, atk: dmgMul(20), desc: `Deal ${dmgMul(20)} DMG` },
+          { label: `Hellfire Roar`, atk: dmgMul(14), doomPlayer: 1, desc: `${dmgMul(14)} DMG & +1 Doom` },
+        ],
+      },
+      // WATER (2)
+      {
+        sprite: 'boss_colossus',
+        elements: ['water'],
+        name: floorNum === 1 ? 'Glacier Colossus' : `Monolith Titan F${floorNum}`,
+        hp: hpMul(72),
+        startBlock: dmgMul(26),
+        trait: 'startBastion',
+        traitDesc: `Living Fortress: Starts with +${dmgMul(26)} Block & gains +4 Block whenever it takes unblocked damage.`,
+        moves: [
+          { label: `Ice Slab`, blk: dmgMul(18), desc: `Block ${dmgMul(18)}` },
+          { label: `Glacier Fist`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+          { label: `Frost Wall`, blk: dmgMul(16), healEnemy: dmgMul(8), desc: `Heal ${dmgMul(8)}, +${dmgMul(16)} Blk` },
+          { label: `Avalanche`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
+          { label: `Tidal Guard`, atk: dmgMul(8), blk: dmgMul(12), desc: `${dmgMul(8)} DMG, +${dmgMul(12)} Blk` },
         ],
       },
       {
         sprite: 'boss_lich',
+        elements: ['water', 'dark'],
         name: floorNum === 1 ? 'Chrono Lich' : `Chrono Archlich F${floorNum}`,
-        hp: hpMul(36),
+        hp: hpMul(72),
         trait: 'mirrorBeat5',
         traitDesc: 'Time Echo: On Beat 5, echoes its Beat 1 action at 50% power!',
         moves: [
-          { label: `Hourglass`, atk: dmgMul(5), blk: dmgMul(4), desc: `${dmgMul(5)} DMG, +${dmgMul(4)} Blk` },
-          { label: `Temporal Ward`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
+          { label: `Hourglass`, atk: dmgMul(10), blk: dmgMul(10), desc: `${dmgMul(10)} DMG, +${dmgMul(10)} Blk` },
+          { label: `Temporal Ward`, blk: dmgMul(18), desc: `Block ${dmgMul(18)}` },
           { label: `Time Rot`, doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `+${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
-          { label: `Rewind`, healEnemy: dmgMul(6), cleanseEnemyDoom: floorNum <= 2 ? 1 : 2, desc: `Heal ${dmgMul(6)} HP & -${floorNum <= 2 ? 1 : 2} Doom` },
-          { label: `Starburst`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
+          { label: `Rewind`, healEnemy: dmgMul(10), cleanseEnemyDoom: floorNum <= 2 ? 1 : 2, desc: `Heal ${dmgMul(10)} HP & -${floorNum <= 2 ? 1 : 2} Doom` },
+          { label: `Frostburst`, atk: dmgMul(14), blk: dmgMul(8), desc: `${dmgMul(14)} DMG, +${dmgMul(8)} Blk` },
         ],
       },
-      {
-        sprite: 'boss_colossus',
-        name: floorNum === 1 ? 'Obsidian Colossus' : `Monolith Titan F${floorNum}`,
-        hp: hpMul(35),
-        startBlock: dmgMul(12),
-        trait: 'startBastion',
-        traitDesc: `Living Fortress: Starts with +${dmgMul(12)} Block & gains +2 Block whenever it takes unblocked damage.`,
-        moves: [
-          { label: `Slab Guard`, blk: dmgMul(8), desc: `Block ${dmgMul(8)}` },
-          { label: `Stone Fist`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
-          { label: `Core Mend`, healEnemy: dmgMul(5), blk: dmgMul(3), cleanseEnemyDoom: floorNum <= 2 ? 1 : 2, desc: `Heal ${dmgMul(5)}, +${dmgMul(3)} Blk, -${floorNum <= 2 ? 1 : 2} Doom` },
-          { label: `Earthquake`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
-          { label: `Crag Curse`, atk: dmgMul(4), doomPlayer: floorNum === 1 ? 1 : dmgMul(2), desc: `${dmgMul(4)} DMG & +${floorNum === 1 ? 1 : dmgMul(2)} Doom` },
-        ],
-      },
-      {
-        sprite: 'boss_vampire',
-        name: floorNum === 1 ? 'Crimson Sovereign' : `Blood Monarch F${floorNum}`,
-        hp: hpMul(37),
-        trait: 'bloodTribute',
-        traitDesc: 'Sanguine Tithe: Heals +3 HP on every unblocked hit & gains +1 ATK each cycle.',
-        moves: [
-          { label: `Cloak`, blk: dmgMul(6), desc: `Block ${dmgMul(6)}` },
-          { label: `Blood Fang`, atk: dmgMul(7), desc: `Deal ${dmgMul(7)} DMG` },
-          { label: `Nightmare`, atk: dmgMul(4), doomPlayer: floorNum === 1 ? 2 : dmgMul(2), desc: `${dmgMul(4)} DMG & +${floorNum === 1 ? 2 : dmgMul(2)} Doom` },
-          { label: `Feast`, atk: dmgMul(5), healEnemy: dmgMul(4), desc: `${dmgMul(5)} DMG & Heal ${dmgMul(4)}` },
-          { label: `Crimson Dive`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
-        ],
-      },
+      // EARTH (2)
       {
         sprite: 'boss_hydra',
-        name: floorNum === 1 ? 'Abyssal Hydra' : `Elder Hydra F${floorNum}`,
-        hp: hpMul(40),
+        elements: ['earth'],
+        name: floorNum === 1 ? 'Verdant Hydra' : `Elder Hydra F${floorNum}`,
+        hp: hpMul(80),
         trait: 'hydraRegen',
-        traitDesc: 'Hydra Scales: Heals +3 HP at start of Cycle 2+ & snaps for 2 DMG on Beat 1/5 Ruby hits.',
+        traitDesc: 'Hydra Scales: Heals +6 HP at start of Cycle 2+ & snaps for 4 DMG on Beat 1/5 Ruby hits.',
         moves: [
-          { label: `Twin Bite`, atk: dmgMul(6), desc: `Deal ${dmgMul(6)} DMG` },
-          { label: `Scale Wall`, blk: dmgMul(7), desc: `Block ${dmgMul(7)}` },
-          { label: `Venom Spit`, atk: dmgMul(3), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(3)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
-          { label: `Head Sprout`, healEnemy: dmgMul(6), desc: `Heal ${dmgMul(6)} HP` },
-          { label: `Hydra Thrash`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Twin Bite`, atk: dmgMul(12), desc: `Deal ${dmgMul(12)} DMG` },
+          { label: `Scale Wall`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Deep Mend`, healEnemy: dmgMul(14), blk: dmgMul(8), desc: `Heal ${dmgMul(14)}, +${dmgMul(8)} Blk` },
+          { label: `Head Sprout`, healEnemy: dmgMul(16), desc: `Heal ${dmgMul(16)} HP` },
+          { label: `Hydra Thrash`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
+        ],
+      },
+      {
+        sprite: 'boss_treant',
+        elements: ['earth', 'water'],
+        name: floorNum === 1 ? 'Worldroot Titan' : `Ancient Worldroot F${floorNum}`,
+        hp: hpMul(78),
+        startBlock: dmgMul(12),
+        trait: 'emeraldDrain',
+        traitDesc: `Sanctuary Core: Starts with +${dmgMul(12)} Block & heals +6 HP whenever you play an Emerald!`,
+        moves: [
+          { label: `Bark Citadel`, blk: dmgMul(16), desc: `Block ${dmgMul(16)}` },
+          { label: `Root Slam`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+          { label: `Forest Bloom`, healEnemy: dmgMul(16), desc: `Heal ${dmgMul(16)} HP` },
+          { label: `Sap Renewal`, healEnemy: dmgMul(12), blk: dmgMul(10), desc: `Heal ${dmgMul(12)}, +${dmgMul(10)} Blk` },
+          { label: `Tidal Bough`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+        ],
+      },
+      // DARK (2)
+      {
+        sprite: 'boss_vampire',
+        elements: ['dark', 'earth'],
+        name: floorNum === 1 ? 'Crimson Sovereign' : `Blood Monarch F${floorNum}`,
+        hp: hpMul(74),
+        trait: 'bloodTribute',
+        traitDesc: 'Sanguine Tithe: Heals +6 HP on every unblocked hit & gains +2 ATK each cycle.',
+        moves: [
+          { label: `Cloak`, blk: dmgMul(12), desc: `Block ${dmgMul(12)}` },
+          { label: `Blood Fang`, atk: dmgMul(14), desc: `Deal ${dmgMul(14)} DMG` },
+          { label: `Nightmare`, atk: dmgMul(8), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(8)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
+          { label: `Feast`, atk: dmgMul(10), healEnemy: dmgMul(12), desc: `${dmgMul(10)} DMG & Heal ${dmgMul(12)}` },
+          { label: `Crimson Dive`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
         ],
       },
       {
         sprite: 'boss_astral',
+        elements: ['dark'],
         name: floorNum === 1 ? 'Astral Architect' : `Star Sovereign F${floorNum}`,
-        hp: hpMul(38),
+        hp: hpMul(76),
         trait: 'prismShift',
-        traitDesc: 'Astral Matrix: Gains +3 Block & +1 ATK on every odd beat (1, 3, and 5)!',
+        traitDesc: 'Astral Matrix: Gains +6 Block & +2 ATK on every odd beat (1, 3, and 5)!',
         moves: [
-          { label: `Starlight Prism`, atk: dmgMul(6), blk: dmgMul(4), desc: `${dmgMul(6)} DMG, +${dmgMul(4)} Blk` },
-          { label: `Nebula Ward`, blk: dmgMul(8), cleanseEnemyDoom: 1, desc: `Block ${dmgMul(8)} & -1 Doom` },
-          { label: `Cosmic Curse`, atk: dmgMul(4), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(4)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
-          { label: `Eclipse Mend`, healEnemy: dmgMul(6), cleanseEnemyDoom: floorNum <= 2 ? 1 : 2, desc: `Heal ${dmgMul(6)} HP & -${floorNum <= 2 ? 1 : 2} Doom` },
-          { label: `Supernova`, atk: dmgMul(8), desc: `Deal ${dmgMul(8)} DMG` },
+          { label: `Starlight Prism`, atk: dmgMul(12), blk: dmgMul(8), desc: `${dmgMul(12)} DMG, +${dmgMul(8)} Blk` },
+          { label: `Nebula Ward`, blk: dmgMul(14), cleanseEnemyDoom: 1, desc: `Block ${dmgMul(14)} & -1 Doom` },
+          { label: `Cosmic Curse`, atk: dmgMul(8), doomPlayer: floorNum === 1 ? 2 : dmgMul(3), desc: `${dmgMul(8)} DMG & +${floorNum === 1 ? 2 : dmgMul(3)} Doom` },
+          { label: `Void Eclipse`, doomPlayer: floorNum === 1 ? 2 : dmgMul(3), healEnemy: dmgMul(8), desc: `+${floorNum === 1 ? 2 : dmgMul(3)} Doom & Heal ${dmgMul(8)}` },
+          { label: `Supernova`, atk: dmgMul(16), desc: `Deal ${dmgMul(16)} DMG` },
         ],
       },
     ];
@@ -1134,7 +1395,6 @@
     const e1List = pickDistinctCount(slot1Pool, star1Count);
     const e2List = pickDistinctCount(slot2Pool, star2Count);
     const e3List = pickDistinctCount(slot3Pool, star3Count);
-    const e4List = pickDistinctCount(slot4Pool, star4Count);
     const eHardList = pickDistinctCount(slotHardPool, star4Count);
     const boss = pickRandom(bossPool);
 
@@ -1258,9 +1518,7 @@
     let seed = 0;
     e1List.forEach((tmpl) => placeArenaEnemy(tmpl, 1, seed++, 194, 260));
     e2List.forEach((tmpl) => placeArenaEnemy(tmpl, 2, seed++, 205, 290));
-    // Mix 3★ pool from slot3 + slot4 so 3★ enemies stay diverse too
-    const star3Combined = [...slot3Pool, ...slot4Pool].sort(() => Math.random() - 0.5);
-    star3Combined.slice(0, star3Count).forEach((tmpl) => placeArenaEnemy(tmpl, 3, seed++, 268, 344));
+    e3List.forEach((tmpl) => placeArenaEnemy(tmpl, 3, seed++, 268, 344));
     eHardList.forEach((tmpl) => placeArenaEnemy(tmpl, 4, seed++, 286, 354));
 
     state.entities = [...npcAndShrineEntities, ...arenaEnemies];
@@ -1357,15 +1615,16 @@
         const eff = raw ? CombatEngine.getEffectiveRune(raw, t, buffs) : null;
         const sb = buffs[t] || {};
         const meta = CombatEngine.getGemMeta(t);
-        const slotNote = (sb.hone || sb.replay)
-          ? ` | Slot Buff: ${sb.hone ? `+${sb.hone} Hone` : ''}${sb.hone && sb.replay ? ', ' : ''}${sb.replay ? `⚡×${Math.pow(2, sb.replay)} Slot` : ''}`
+        const slotMult = CombatEngine.getSlotReplayMult(sb);
+        const slotNote = (sb.hone || slotMult > 1)
+          ? ` | Slot Buff: ${sb.hone ? `+${sb.hone} Hone` : ''}${sb.hone && slotMult > 1 ? ', ' : ''}${slotMult > 1 ? `⚡×${slotMult} Slot` : ''}`
           : '';
         const tipAttrs = eff
           ? CombatEngine.runeTipAttrs(eff)
           : `data-tip-title="${meta.gem} (Loaned)" data-tip-sub="Research in Progress" data-tip-desc="Win 1 fight so the Rune Researcher finishes studying this slot.${slotNote}" data-tip-color="${meta.color}"`;
         const code = raw ? CombatEngine.getRarityCode(raw.rarityIdx) : '';
-        const slotTag = (sb.hone || sb.replay)
-          ? `<span class="rarity-code" style="color:#fbbf24">${sb.hone ? `+${sb.hone}H` : ''}${sb.replay ? `⚡×${Math.pow(2, sb.replay)}` : ''}</span>`
+        const slotTag = (sb.hone || slotMult > 1)
+          ? `<span class="rarity-code" style="color:#fbbf24">${sb.hone ? `+${sb.hone}H` : ''}${slotMult > 1 ? `⚡×${slotMult}` : ''}</span>`
           : '';
         return `
           <div class="rune-chip ${!raw ? 'loaned' : ''}" data-open-lib="${t}" ${tipAttrs}>
@@ -1385,8 +1644,9 @@
         const sb = buffs[k] || {};
         const meta = CombatEngine.getGemMeta(k);
         const cardMult = (sr.repeatHits || 1) > 1 ? `×${sr.repeatHits}` : '';
-        const slotTag = (sb.hone || sb.replay)
-          ? `${sb.hone ? `+${sb.hone}H` : ''}${sb.replay ? `⚡×${Math.pow(2, sb.replay)}` : ''}`
+        const secSlotMult = CombatEngine.getSlotReplayMult(sb);
+        const slotTag = (sb.hone || secSlotMult > 1)
+          ? `${sb.hone ? `+${sb.hone}H` : ''}${secSlotMult > 1 ? `⚡×${secSlotMult}` : ''}`
           : '';
         const extraTag = [cardMult, slotTag].filter(Boolean).join('');
         return `
@@ -1570,9 +1830,10 @@
            .map((t) => {
              const meta = CombatEngine.getGemMeta(t);
              const sb = buffs[t] || {};
+             const slotMult = CombatEngine.getSlotReplayMult(sb);
              const slotBadgeText = [
                sb.hone ? `+${sb.hone} Slot Hone` : '',
-               sb.replay ? `⚡×${Math.pow(2, sb.replay)} Slot` : '',
+               slotMult > 1 ? `⚡×${slotMult} Slot` : '',
              ]
                .filter(Boolean)
                .join(' · ');
@@ -2503,11 +2764,27 @@
     const sc = scenarios[entity.scenarioIdx];
     const canAfford = state.gold >= toll;
 
+    function getArbiterDamageAmount(v) {
+      if (v === 'bloodForGold') return Math.round((8 + f * 4) * (highStakes ? 1.2 : 1));
+      if (v === 'bloodForVitality') return 10 + f * 4;
+      if (v === 'bloodForRune') return Math.round((10 + f * 4) * (highStakes ? 1.25 : 1));
+      if (v === 'cursedUpgrade') return 8 + f * 4;
+      if (v === 'halfHpMiracle') return Math.max(6, Math.floor(state.hp * 0.35));
+      if (v === 'ambushHit') return (highStakes ? 14 : 10) + f * 4;
+      if (v === 'heavySmite') return (highStakes ? 18 : 14) + f * 6;
+      if (v === 'mugging') return 8 + f * 4;
+      if (v === 'vitalDrain') return state.maxHp > 52 ? 0 : 12 + f * 4;
+      if (v === 'curseZap') return (highStakes ? 14 : 10) + f * 4;
+      return 0;
+    }
+
     function pickVerdict(pool) {
       if (pool.includes('ambushDuel') && Math.random() < (highStakes ? 0.08 : 0.05)) {
         return 'ambushDuel';
       }
-      const candidates = pool.filter((x) => x !== 'ambushDuel');
+      const rawCandidates = pool.filter((x) => x !== 'ambushDuel');
+      const safeCandidates = rawCandidates.filter((x) => getArbiterDamageAmount(x) < state.hp);
+      const candidates = safeCandidates.length > 0 ? safeCandidates : ['blessHealSmall', 'giftGoldModest', 'polishRandom'];
       // Weighted selection so permanent Slot buffs are rarer than single-rune hones/replays
       const weights = {
         polishRandom: 1.25,
@@ -2544,7 +2821,10 @@
     }
 
     function polishRandomEquipped() {
-      const active = getActiveCombatSlotKeys();
+      const active = getActiveCombatSlotKeys().filter((k) => {
+        const r = getCombatRuneByKey(k);
+        return r && !CombatEngine.isConfoundingRune(r);
+      });
       if (!active.length) return null;
       const t = pickRandom(active);
       applyPolishToRune(t);
@@ -2603,27 +2883,28 @@
             updateHud();
 
             if (verdict === 'ambushDuel') {
-              const linearF = Math.min(f, 15);
-              const over15F = Math.max(0, f - 15);
-              const s = (1 + (linearF - 1) * 0.4) * Math.pow(1.16, over15F);
-              const d = (1 + (linearF - 1) * 0.28) * Math.pow(1.12, over15F);
+              const linearF = Math.min(f, 5);
+              const over5F = Math.max(0, f - 5);
+              const s = (1 + (linearF - 1) * 0.4) * Math.pow(1.22, over5F);
+              const d = (1 + (linearF - 1) * 0.28) * Math.pow(1.16, over5F);
               const arbiterFoe = {
                 id: 'arbiter_duel',
                 kind: 'enemy',
                 stars: 4,
                 sprite: 'wanderer',
+                elements: ['dark', 'fire'],
                 name: 'Masked Arbiter',
-                hp: Math.round((highStakes ? 30 : 27) * s),
-                maxHp: Math.round((highStakes ? 30 : 27) * s),
+                hp: Math.round((highStakes ? 60 : 54) * s),
+                maxHp: Math.round((highStakes ? 60 : 54) * s),
                 rewardGold: highStakes ? 15 : 12,
                 trait: 'none',
                 traitDesc: 'RARE ARBITER TRIAL: Defeat him for massive gold & a guaranteed Rare+ rune!',
                 moves: [
-                  { label: `Gilded Guard`, blk: Math.round(6 * d), desc: `Block ${Math.round(6 * d)}` },
-                  { label: `Judgment Cut`, atk: Math.round(6 * d), desc: `Deal ${Math.round(6 * d)} DMG` },
-                  { label: `Mask Hex`, atk: Math.round(3 * d), doomPlayer: f === 1 ? 1 : Math.round(2 * d), desc: `${Math.round(3 * d)} DMG & +${f === 1 ? 1 : Math.round(2 * d)} Doom` },
-                  { label: `Venom Vial`, healEnemy: Math.round(5 * d), desc: `Heal ${Math.round(5 * d)} HP` },
-                  { label: `Sentence`, atk: Math.round(8 * d), desc: `Deal ${Math.round(8 * d)} DMG` },
+                  { label: `Gilded Guard`, blk: Math.round(12 * d), desc: `Block ${Math.round(12 * d)}` },
+                  { label: `Judgment Cut`, atk: Math.round(12 * d), desc: `Deal ${Math.round(12 * d)} DMG` },
+                  { label: `Mask Hex`, atk: Math.round(6 * d), doomPlayer: f === 1 ? 1 : Math.round(2 * d), desc: `${Math.round(6 * d)} DMG & +${f === 1 ? 1 : Math.round(2 * d)} Doom` },
+                  { label: `Venom Vial`, healEnemy: Math.round(10 * d), desc: `Heal ${Math.round(10 * d)} HP` },
+                  { label: `Sentence`, atk: Math.round(16 * d), desc: `Deal ${Math.round(16 * d)} DMG` },
                 ],
                 bannedOrders: [],
                 defeated: false,
@@ -2666,13 +2947,13 @@
               GameAudio.coin();
               verdictBody = `"Take the treasury's forgotten tithe!" ${CombatEngine.renderCoinSpan(amt, '+')}`;
             } else if (verdict === 'giftVitality') {
-              const gain = (highStakes ? 5 : 3) + Math.floor(f * 0.8);
+              const gain = ((highStakes ? 5 : 3) + Math.floor(f * 0.8)) * 2;
               state.maxHp += gain;
               state.hp = Math.min(state.maxHp, state.hp + gain);
               GameAudio.heal();
               verdictBody = `"Your heart hardens against the dark." <strong style="color:#4ade80">+${gain} Max HP & +${gain} HP.</strong>`;
             } else if (verdict === 'giftVitalitySurge') {
-              const gain = (highStakes ? 7 : 5) + f;
+              const gain = ((highStakes ? 7 : 5) + f) * 2;
               const coins = toll + 3 + f * 2;
               state.maxHp += gain;
               state.hp = Math.min(state.maxHp, state.hp + gain);
@@ -2701,7 +2982,11 @@
               const p1 = polishRandomEquipped();
               const p2 = polishRandomEquipped();
               GameAudio.victory();
-              verdictBody = `"Twin sparks dance off his whetstone!" Honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p1.type).color}" ${CombatEngine.runeTipAttrs(p1)}>${p1.name}</strong> & <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p2.type).color}" ${CombatEngine.runeTipAttrs(p2)}>${p2.name}</strong>!`;
+              verdictBody = p1 && p2
+                ? `"Twin sparks dance off his whetstone!" Honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p1.type).color}" ${CombatEngine.runeTipAttrs(p1)}>${p1.name}</strong> & <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p2.type).color}" ${CombatEngine.runeTipAttrs(p2)}>${p2.name}</strong>!`
+                : p1
+                ? `"A spark leaps off his whetstone!" Honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p1.type).color}" ${CombatEngine.runeTipAttrs(p1)}>${p1.name}</strong>!`
+                : `"Your Confounding stones resist his whetstone..."`;
             } else if (verdict === 'replayCard') {
               const ench = enchantRandomEquipped(highStakes && Math.random() < 0.35 ? 3 : 2);
               GameAudio.victory();
@@ -2724,17 +3009,17 @@
             } else if (verdict === 'slotReplay') {
               const sKey = buffRandomSlot('replay', 1);
               const sm = CombatEngine.getGemMeta(sKey);
-              const totalMult = Math.pow(2, (ensureSlotBuffs()[sKey] && ensureSlotBuffs()[sKey].replay) || 1);
+              const totalMult = CombatEngine.getSlotReplayMult(ensureSlotBuffs()[sKey]);
               recordBoughtArtifact({
                 id: `slot_replay_${sKey}`,
                 name: `${sm.gem} Slot Replay (×2)`,
                 sub: 'Permanent Slot Buff',
-                desc: `Multiplies triggers of any stone in your ${sm.gem} Slot by ×2 (currently ×${totalMult}).`,
+                desc: `Adds ×2 Replay to your ${sm.gem} Slot (currently ×${totalMult}; multiplies against stones inside).`,
                 sprite: 'item_lucky',
                 color: sm.color,
               });
               GameAudio.victory();
-              verdictBody = `"An impossible echo settles into your socket!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> is now <strong>×${totalMult} Replay (⚡)</strong> permanently for ANY stone inside it!`;
+              verdictBody = `"An impossible echo settles into your socket!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> is now <strong>×${totalMult} Replay (⚡)</strong> permanently (multiplies against stones inside)!`;
             } else if (verdict === 'relicSpark') {
               if (f >= 2 && Math.random() < (highStakes ? 0.35 : 0.2)) {
                 const ench = enchantRandomEquipped(highStakes && f >= 3 && Math.random() < 0.45 ? 3 : 2);
@@ -2778,66 +3063,66 @@
                 verdictBody = `"Snake eyes in the dark..." Your ${toll} Coin wager is lost.`;
               }
             } else if (verdict === 'bloodForGold') {
-              const dmg = hurtPlayer(Math.round((4 + f * 2) * (highStakes ? 1.2 : 1)));
+              const dmg = hurtPlayer(Math.round((8 + f * 4) * (highStakes ? 1.2 : 1)));
               const gain = toll + Math.round((9 + f * 5) * (highStakes ? 1.25 : 1));
               state.gold += gain;
               GameAudio.coin();
               verdictBody = `"Your blood buys gilded coin." <span style="color:#fca5a5">-${dmg} HP</span>, ${CombatEngine.renderCoinSpan(gain, '+')}`;
             } else if (verdict === 'bloodForVitality') {
-              const dmg = hurtPlayer(5 + f * 2);
-              const gain = 5 + f * 2;
+              const dmg = hurtPlayer(10 + f * 4);
+              const gain = 10 + f * 4;
               state.maxHp += gain;
               state.hp = Math.min(state.maxHp, state.hp + gain);
               GameAudio.heal();
               verdictBody = `"Pain carves deeper endurance." <span style="color:#fca5a5">-${dmg} HP</span>, <strong style="color:#4ade80">+${gain} Max HP &amp; +${gain} HP.</strong>`;
             } else if (verdict === 'bloodForRune') {
-              const dmg = hurtPlayer(Math.round((5 + f * 2) * (highStakes ? 1.25 : 1)));
+              const dmg = hurtPlayer(Math.round((10 + f * 4) * (highStakes ? 1.25 : 1)));
               const gift = pickGiftRune(2);
               const gColor = CombatEngine.getGemMeta(gift.type).color;
               GameAudio.victory();
               verdictBody = `"Paid in crimson!" <span style="color:#fca5a5">-${dmg} HP</span>, received <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(gift)}>${CombatEngine.getFullRuneName(gift)}</strong>!`;
             } else if (verdict === 'cursedUpgrade') {
-              const dmg = hurtPlayer(4 + f * 2);
+              const dmg = hurtPlayer(8 + f * 4);
               const pRune = polishRandomEquipped();
               verdictBody = pRune
                 ? `"Hot iron sears both hand and stone!" <span style="color:#fca5a5">-${dmg} HP</span>, honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(pRune.type).color}" ${CombatEngine.runeTipAttrs(pRune)}>${CombatEngine.getFullRuneName(pRune)}</strong>!`
                 : `"He strikes your ribs." <span style="color:#fca5a5">-${dmg} HP.</span>`;
             } else if (verdict === 'halfHpMiracle') {
-              const cut = Math.max(3, Math.floor(state.hp * 0.35));
+              const cut = Math.max(6, Math.floor(state.hp * 0.35));
               const dmg = hurtPlayer(cut);
               const gift = pickGiftRune(3);
               const gColor = CombatEngine.getGemMeta(gift.type).color;
               GameAudio.victory();
               verdictBody = `"A staggering sacrifice!" <span style="color:#fca5a5">-${dmg} HP</span>, claimed <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(gift)}>${CombatEngine.getFullRuneName(gift)}</strong>!`;
             } else if (verdict === 'coinForHeal') {
-              state.maxHp += 2;
+              state.maxHp += 4;
               state.hp = state.maxHp;
               GameAudio.heal();
-              verdictBody = `"Your ${toll} Coins melt into pure warmth." <strong style="color:#4ade80">+2 Max HP &amp; Full Heal!</strong>`;
+              verdictBody = `"Your ${toll} Coins melt into pure warmth." <strong style="color:#4ade80">+4 Max HP &amp; Full Heal!</strong>`;
             } else if (verdict === 'ambushHit') {
-              const dmg = hurtPlayer((highStakes ? 7 : 5) + f * 2);
+              const dmg = hurtPlayer((highStakes ? 14 : 10) + f * 4);
               verdictBody = `"A hidden dagger flashes beneath his cloak!" <span style="color:#fca5a5">-${dmg} HP.</span>`;
             } else if (verdict === 'heavySmite') {
-              const dmg = hurtPlayer((highStakes ? 9 : 7) + f * 3);
+              const dmg = hurtPlayer((highStakes ? 18 : 14) + f * 6);
               verdictBody = `"His iron staff crashes down without mercy!" <span style="color:#fca5a5">-${dmg} HP.</span>`;
             } else if (verdict === 'mugging') {
-              const dmg = hurtPlayer(4 + f * 2);
+              const dmg = hurtPlayer(8 + f * 4);
               verdictBody = `"A quick blow from the shadows!" <span style="color:#fca5a5">-${dmg} HP.</span>`;
             } else if (verdict === 'vitalDrain') {
-              if (state.maxHp > 26) {
-                state.maxHp -= 2;
+              if (state.maxHp > 52) {
+                state.maxHp -= 4;
                 state.hp = Math.min(state.hp, state.maxHp);
                 GameAudio.hurt();
-                verdictBody = `"Chill fingers siphon your vigor." <span style="color:#fca5a5">-2 Max HP.</span>`;
+                verdictBody = `"Chill fingers siphon your vigor." <span style="color:#fca5a5">-4 Max HP.</span>`;
               } else {
-                const dmg = hurtPlayer(6 + f * 2);
+                const dmg = hurtPlayer(12 + f * 4);
                 verdictBody = `"A cold curse bites your chest." <span style="color:#fca5a5">-${dmg} HP.</span>`;
               }
             } else if (verdict === 'stealGold') {
               GameAudio.hurt();
               verdictBody = `"Empty palm! He pockets your ${toll} Coins and slips into the mist."`;
             } else {
-              const dmg = hurtPlayer((highStakes ? 7 : 5) + f * 2);
+              const dmg = hurtPlayer((highStakes ? 14 : 10) + f * 4);
               verdictBody = `"A bitter omen marks your ribs." <span style="color:#fca5a5">-${dmg} HP.</span>`;
             }
             updateHud();
@@ -2918,7 +3203,7 @@
 
   function applyPolishToRune(type) {
     const r = getCombatRuneByKey(type);
-    if (!r) return;
+    if (!r || CombatEngine.isConfoundingRune(r)) return;
     applyPolishToRuneObject(r, 1, type);
   }
 
@@ -2940,7 +3225,7 @@
     const stock = state.shopStock;
     const items = (stock && stock.items) || [];
     const coinHtml = CombatEngine.renderCoinImg();
-    const refreshCost = Math.max(1, 5 + (state.shopRefreshCount || 0) - (state.shopRefreshDiscount || 0));
+    const refreshCost = Math.max(1, 5 + (state.shopRefreshCount || 0) * 2 - (state.shopRefreshDiscount || 0));
 
     function renderShopItemVisual(item) {
       if (item.rune) {
@@ -2961,6 +3246,11 @@
       return `data-tip-title="${item.name}" data-tip-sub="${item.sub || 'Store Item'}" data-tip-desc="${item.desc}" data-tip-color="${item.color}"`;
     }
 
+    const enhanceableSlots = getActiveCombatSlotKeys().filter((k) => {
+      const r = getCombatRuneByKey(k);
+      return r && !CombatEngine.isConfoundingRune(r);
+    });
+
     openSimpleModal(
       `GEM MERCHANT // FLOOR ${state.floor} BAZAAR`,
       `<div class="shop-store-shell">
@@ -2968,14 +3258,25 @@
          <div class="shop-counter">
            ${items
              .map((item, idx) => {
-               const polishUnavailable = item.id === 'polish' && !getCombatRuneByKey(item.polishType);
+               const polishRune = item.id === 'polish' ? getCombatRuneByKey(item.polishType) : null;
+               const polishConfounding = Boolean(polishRune && CombatEngine.isConfoundingRune(polishRune));
+               const polishUnavailable = item.id === 'polish' && (!polishRune || polishConfounding);
+               const needsEnhanceable =
+                 (item.id === 'twin_polish' ||
+                   item.id === 'whetstone_box' ||
+                   item.id === 'enchant_x2' ||
+                   item.id === 'enchant_x3' ||
+                   (item.id === 'crucible' && !(state.loanedType && !state.researchReady))) &&
+                 enhanceableSlots.length === 0;
                const vialFull = (item.id === 'vial' || item.id === 'bandage' || item.id === 'ration') && state.hp >= state.maxHp;
                const cantAfford = !item.isFree && state.gold < item.cost;
-               const disabled = item.sold || polishUnavailable || vialFull || cantAfford;
+               const disabled = item.sold || polishUnavailable || needsEnhanceable || vialFull || cantAfford;
                const tagText = item.sold
                  ? 'SOLD'
                  : vialFull
                  ? 'FULL HP'
+                 : polishConfounding || needsEnhanceable
+                 ? 'CONFOUND'
                  : polishUnavailable
                  ? 'NONE'
                  : item.isFree
@@ -3009,29 +3310,42 @@
           if (!item || item.sold) return;
           if (!item.isFree && state.gold < item.cost) return;
           if ((item.id === 'vial' || item.id === 'bandage' || item.id === 'ration') && state.hp >= state.maxHp) return;
-          if (item.id === 'polish' && !getCombatRuneByKey(item.polishType)) return;
+          if (item.id === 'polish') {
+            const pr = getCombatRuneByKey(item.polishType);
+            if (!pr || CombatEngine.isConfoundingRune(pr)) return;
+          }
+          if (
+            (item.id === 'twin_polish' ||
+              item.id === 'whetstone_box' ||
+              item.id === 'enchant_x2' ||
+              item.id === 'enchant_x3' ||
+              (item.id === 'crucible' && !(state.loanedType && !state.researchReady))) &&
+            enhanceableSlots.length === 0
+          ) {
+            return;
+          }
 
           if (!item.isFree) spendGold(item.cost);
           item.sold = true;
           recordBoughtArtifact(item);
 
           if (item.id === 'vial') {
-            state.hp = Math.min(state.maxHp, state.hp + 12);
+            state.hp = Math.min(state.maxHp, state.hp + 24);
             GameAudio.heal();
           } else if (item.id === 'bandage') {
-            state.hp = Math.min(state.maxHp, state.hp + 8);
+            state.hp = Math.min(state.maxHp, state.hp + 16);
             GameAudio.heal();
           } else if (item.id === 'ration') {
-            state.hp = Math.min(state.maxHp, state.hp + 7);
+            state.hp = Math.min(state.maxHp, state.hp + 14);
             GameAudio.heal();
           } else if (item.id === 'iron_flask') {
-            state.maxHp += 3;
+            state.maxHp += 6;
             state.hp = state.maxHp;
             GameAudio.heal();
           } else if (item.id === 'blood_chalice') {
-            const hpCost = Math.min(Math.max(0, state.hp - 1), 10);
+            const hpCost = Math.min(Math.max(0, state.hp - 1), 20);
             state.hp = Math.max(1, state.hp - hpCost);
-            state.maxHp += 12;
+            state.maxHp += 24;
             state.gold += 8;
             GameAudio.victory();
           } else if (item.id === 'golden_dice') {
@@ -3039,8 +3353,8 @@
               state.gold += 25;
               GameAudio.coin();
             } else {
-              state.maxHp += 5;
-              state.hp = Math.min(state.maxHp, state.hp + 5);
+              state.maxHp += 10;
+              state.hp = Math.min(state.maxHp, state.hp + 10);
               GameAudio.heal();
             }
           } else if (item.id === 'polish') {
@@ -3056,23 +3370,24 @@
             addRuneToLibrary(item.rune, true);
             GameAudio.victory();
           } else if (item.id === 'charm') {
-            state.maxHp += 2;
-            state.hp = Math.min(state.maxHp, state.hp + 4);
+            state.maxHp += 4;
+            state.hp = Math.min(state.maxHp, state.hp + 8);
             GameAudio.heal();
           } else if (item.id === 'tonic') {
-            state.maxHp += 4;
-            state.hp = Math.min(state.maxHp, state.hp + 4);
+            state.maxHp += 8;
+            state.hp = Math.min(state.maxHp, state.hp + 8);
             GameAudio.heal();
           } else if (item.id === 'twin_polish') {
-            const active = getActiveCombatSlotKeys();
-            if (active.length) applyPolishToRune(pickRandom(active));
-            if (active.length) applyPolishToRune(pickRandom(active));
+            if (enhanceableSlots.length) applyPolishToRune(pickRandom(enhanceableSlots));
+            if (enhanceableSlots.length) applyPolishToRune(pickRandom(enhanceableSlots));
             GameAudio.victory();
           } else if (item.id === 'whetstone_box') {
-            getActiveCombatSlotKeys().forEach((t) => applyPolishToRune(t));
+            enhanceableSlots.forEach((t) => applyPolishToRune(t));
             GameAudio.victory();
           } else if (item.id === 'slot_master') {
-            const secOwned = CombatEngine.SECRET_KEYS.filter((k) => state.secretRunes && state.secretRunes[k]);
+            const secOwned = CombatEngine.SECRET_KEYS.filter(
+              (k) => state.secretRunes && state.secretRunes[k] && !CombatEngine.isConfoundingRune(state.secretRunes[k])
+            );
             ['A', 'B', 'C', 'D', ...secOwned].forEach((t) => applySlotBuff(t, 'hone', 1));
             GameAudio.victory();
           } else if (item.id === 'chrono_hourglass') {
@@ -3093,8 +3408,7 @@
               state.researchFightsDone = 1;
               state.researchReady = true;
             } else {
-              const active = getActiveCombatSlotKeys();
-              if (active.length) applyPolishToRune(pickRandom(active));
+              if (enhanceableSlots.length) applyPolishToRune(pickRandom(enhanceableSlots));
             }
             GameAudio.victory();
           } else if (item.id === 'satchel') {
@@ -3105,14 +3419,14 @@
             state.bonusFightGold = (state.bonusFightGold || 0) + 1;
             GameAudio.coin();
           } else if (item.id === 'hearth_kettle') {
-            state.campRestMaxHp = (state.campRestMaxHp || 0) + 3;
+            state.campRestMaxHp = (state.campRestMaxHp || 0) + 6;
             GameAudio.heal();
           } else if (item.id === 'barter_seal') {
             state.researchUsesThisFloor = 0;
-            state.hp = Math.min(state.maxHp, state.hp + 6);
+            state.hp = Math.min(state.maxHp, state.hp + 12);
             GameAudio.heal();
           } else if (item.id === 'heart_gold') {
-            state.maxHp += 7;
+            state.maxHp += 14;
             state.hp = state.maxHp;
             GameAudio.heal();
           } else if (item.id === 'archmage') {
@@ -3162,21 +3476,22 @@
               GameAudio.victory();
               updateHud();
               openSimpleModal(
-                `CHOOSE RUNE TO MULTIPLY (×${mult})`,
-                `<p style="margin:0 0 8px;font-size:13px;color:#fde68a">Select which equipped stone receives <strong>×${mult} Replay</strong> (stacks with existing ×2 / ×3 and Slot buffs!):</p>
+                `CHOOSE RUNE TO ADD REPLAY (+×${mult})`,
+                `<p style="margin:0 0 8px;font-size:13px;color:#fde68a">Select which equipped stone gains <strong>×${mult} Replay</strong> (additive on stone, e.g. ×10 + ×2 = ×12; multiplies against Slot buffs! Confounding stones cannot be enhanced):</p>
                  <div class="loot-runes-row">
                    ${equippedSlots
                      .map((t) => {
                        const r = getCombatRuneByKey(t);
                        const meta = CombatEngine.getGemMeta(t);
+                       const isConf = CombatEngine.isConfoundingRune(r);
                        const curHits = r.repeatHits || 1;
-                       const nextHits = curHits * mult;
+                       const nextHits = CombatEngine.addReplayMultiplier(curHits, mult);
                        return `
-                         <button class="loot-rune-inspect" data-enchant-slot="${t}" ${CombatEngine.runeTipAttrs(r)}>
+                         <button class="loot-rune-inspect" data-enchant-slot="${t}" ${isConf ? 'disabled style="opacity:0.45;cursor:not-allowed"' : ''} ${CombatEngine.runeTipAttrs(r)}>
                            <div class="loot-gem-halo">${CombatEngine.renderRuneGemImg(r, true)}</div>
                            <div class="loot-rune-title-line">
                              <strong style="color:${meta.color}">${r.name}</strong>
-                             <span class="rarity-code" style="color:#facc15">⚡×${curHits}→×${nextHits}</span>
+                             <span class="rarity-code" style="color:${isConf ? '#cbd5e1' : '#facc15'}">${isConf ? 'CONFOUNDING' : `⚡×${curHits}→×${nextHits}`}</span>
                            </div>
                            <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(r)}</div>
                          </button>
@@ -3188,8 +3503,8 @@
                   bPick.querySelectorAll('[data-enchant-slot]').forEach((btn) => {
                     btn.onclick = () => {
                       const chosen = getCombatRuneByKey(btn.dataset.enchantSlot);
-                      if (chosen) {
-                        chosen.repeatHits = (chosen.repeatHits || 1) * mult;
+                      if (chosen && !CombatEngine.isConfoundingRune(chosen)) {
+                        chosen.repeatHits = CombatEngine.addReplayMultiplier(chosen.repeatHits, mult);
                         GameAudio.victory();
                         updateHud();
                       }
@@ -3240,44 +3555,61 @@
   function rollDropRarityByStars(stars, minRarity = 0, floorNum = (state && state.floor) || 1) {
     const fb = Math.max(0, floorNum - 1);
     const r = Math.random();
-    if (stars >= 5) return 5;
-    if (stars === 4 || minRarity >= 3) {
-      const rPct = Math.max(0.15, 0.6 - fb * 0.1);
-      const urPct = 0.3 + fb * 0.04;
-      if (r < rPct) return 3;
-      if (r < rPct + urPct) return 4;
+    const clampMin = (rar) => Math.max(minRarity || 0, rar);
+    if (stars >= 5) {
+      if (r < 0.5) {
+        const rSubPct = Math.max(0.1, 0.3 - fb * 0.03);
+        return clampMin(r < rSubPct ? 3 : 4);
+      }
       return 5;
+    }
+    if (stars === 4) {
+      const cPct = Math.max(0.15, 0.5 - fb * 0.06);
+      const uPct = Math.max(0.18, 0.3 - fb * 0.01);
+      const rPct = 0.15 + fb * 0.04;
+      let rolled = 1;
+      if (r < cPct) rolled = 1;
+      else if (r < cPct + uPct) rolled = 2;
+      else if (r < cPct + uPct + rPct) rolled = 3;
+      else {
+        const topRem = Math.max(0.0001, 1 - (cPct + uPct + rPct));
+        rolled = (r - (cPct + uPct + rPct)) / topRem < 0.7 ? 4 : 5;
+      }
+      return clampMin(rolled);
     }
     if (stars === 3) {
-      const cPct = Math.max(0.12, 0.7 - fb * 0.14);
-      const uPct = 0.15 + Math.min(0.12, fb * 0.02);
-      const rPct = 0.1 + fb * 0.07;
-      const urPct = 0.04 + fb * 0.035;
-      if (r < cPct) return 1;
-      if (r < cPct + uPct) return 2;
-      if (r < cPct + uPct + rPct) return 3;
-      if (r < cPct + uPct + rPct + urPct) return 4;
-      return 5;
+      const cPct = Math.max(0.28, 0.8 - fb * 0.07);
+      const uPct = 0.15 + Math.min(0.25, fb * 0.03);
+      const rPct = 0.05 + fb * 0.03;
+      const urPct = fb * 0.01;
+      let rolled = 5;
+      if (r < cPct) rolled = 1;
+      else if (r < cPct + uPct) rolled = 2;
+      else if (r < cPct + uPct + rPct) rolled = 3;
+      else if (r < cPct + uPct + rPct + urPct) rolled = 4;
+      return clampMin(rolled);
     }
     if (stars === 2) {
-      const cPct = Math.max(0.18, 0.8 - fb * 0.14);
-      const uPct = 0.15 + Math.min(0.16, fb * 0.05);
-      const rPct = 0.05 + fb * 0.06;
-      const urPct = fb * 0.025;
-      if (r < cPct) return 1;
-      if (r < cPct + uPct) return 2;
-      if (r < cPct + uPct + rPct) return 3;
-      if (r < cPct + uPct + rPct + urPct) return 4;
-      return 5;
+      const cPct = Math.max(0.38, 0.9 - fb * 0.07);
+      const uPct = 0.1 + Math.min(0.32, fb * 0.04);
+      const rPct = Math.min(0.22, fb * 0.025);
+      const urPct = fb * 0.005;
+      let rolled = 5;
+      if (r < cPct) rolled = 1;
+      else if (r < cPct + uPct) rolled = 2;
+      else if (r < cPct + uPct + rPct) rolled = 3;
+      else if (r < cPct + uPct + rPct + urPct) rolled = 4;
+      return clampMin(rolled);
     }
-    // 1★: Floor 1 is 90% Common / 10% Uncommon; deeper floors shift upward into U/R/UR
-    const cPct = Math.max(0.25, 0.9 - fb * 0.14);
-    const uPct = 0.1 + fb * 0.08;
-    const rPct = fb * 0.045;
-    if (r < cPct) return 1;
-    if (r < cPct + uPct) return 2;
-    if (r < cPct + uPct + rPct) return 3;
-    return 4;
+    // 1★: Floor 1 is 95% Common / 5% Uncommon; deeper floors shift gently upward
+    const cPct = Math.max(0.45, 0.95 - fb * 0.06);
+    const uPct = 0.05 + Math.min(0.35, fb * 0.045);
+    const rPct = fb * 0.015;
+    let rolled = 4;
+    if (r < cPct) rolled = 1;
+    else if (r < cPct + uPct) rolled = 2;
+    else if (r < cPct + uPct + rPct) rolled = 3;
+    return clampMin(rolled);
   }
 
   function offerVictoryLoot(goldEarned = 0, includeDrops = true, lootOpts = {}) {
@@ -3307,7 +3639,7 @@
       const rest = allowedAll.filter((x) => x !== t1);
       const t2 = rest.length ? pickRandom(rest) : t1;
       if (isBoss) {
-        drops = [pickDropForType(t1, 5), pickDropForType(t2, 5)].filter(Boolean);
+        drops = [t1, t2].map((t) => pickDropForType(t, rollDropRarityByStars(5, minRarity))).filter(Boolean);
       } else {
         drops = [t1, t2].map((t) => pickDropForType(t, rollDropRarityByStars(stars, minRarity))).filter(Boolean);
       }
@@ -3475,7 +3807,7 @@
   }
 
   function openResearcherModal() {
-    const SECRET_COST = 50;
+    const SECRET_COST = 100;
     const MAX_RESEARCH_PER_FLOOR = 1;
     const uses = state.researchUsesThisFloor || 0;
     const cost = 8;
@@ -3677,7 +4009,9 @@
       }
       if ((oldRune.repeatHits || 1) > 1) {
         options.forEach((opt) => {
-          opt.repeatHits = (opt.repeatHits || 1) * oldRune.repeatHits;
+          if (!CombatEngine.isConfoundingRune(opt)) {
+            opt.repeatHits = CombatEngine.addReplayMultiplier(opt.repeatHits, oldRune.repeatHits);
+          }
         });
       }
 
@@ -4587,23 +4921,27 @@
       if (isEnemy || ent.id === hoverEntityId || ent.kind === 'shop' || ent.kind === 'quest' || ent.kind === 'researcher' || ent.kind === 'gold_drop' || (ent.kind === 'wanderer' && !ent.resolved)) {
         const starStr = isEnemy && ent.stars ? '★'.repeat(ent.stars) : '';
         const showFullName = ent.isBoss || !isEnemy || (ent.id === hoverEntityId && ent.stars !== 4 && !ent.isElite);
+        const elemIcons = isEnemy ? CombatEngine.renderElementIcons(ent) : '';
+        const primaryElem = isEnemy ? CombatEngine.getEnemyElements(ent)[0] : null;
+        const elemCol = primaryElem && CombatEngine.ELEMENT_META[primaryElem] ? CombatEngine.ELEMENT_META[primaryElem].color : '';
         const arbiterCost = ent.kind === 'wanderer' && ent.costGold ? ` ${CombatEngine.renderCoinSpan(ent.costGold)}` : '';
         const label = ent.kind === 'gold_drop'
           ? `${CombatEngine.renderCoinSpan(ent.goldAmount, '+')}`
           : showFullName
-          ? `${ent.name}${arbiterCost}${starStr ? ` <span class="map-stars">${starStr}</span>` : ''}`
-          : `<span class="map-stars">${starStr}</span>`;
+          ? `${ent.name}${arbiterCost}${starStr ? ` <span class="map-stars">${starStr}</span>` : ''}${elemIcons ? ` ${elemIcons}` : ''}`
+          : `<span class="map-stars">${starStr}</span>${elemIcons ? ` ${elemIcons}` : ''}`;
         const cls = ent.isBoss ? 'boss' : ent.isElite ? 'elite' : ent.kind === 'shop' || ent.kind === 'gold_drop' ? 'shop' : ent.kind === 'quest' ? 'quest' : isEnemy ? 'enemy-stars' : 'hover';
         const left = Math.round(m.offsetLeft + ent.x * m.scaleX);
         const top = Math.round(m.offsetTop + (ent.y - 13) * m.scaleY);
-        items.push({ label, cls, left, top });
+        const colorStyle = isEnemy && elemCol && !ent.isBoss && !ent.isElite ? `color:${elemCol};` : '';
+        items.push({ label, cls, left, top, colorStyle });
       }
     }
     const sig = items.map((x) => `${x.cls}:${x.label}:${x.left},${x.top}`).join('|');
     if (sig === lastLabelSig) return;
     lastLabelSig = sig;
     container.innerHTML = items
-      .map((x) => `<div class="map-label ${x.cls}" style="left:${x.left}px;top:${x.top}px">${x.label}</div>`)
+      .map((x) => `<div class="map-label ${x.cls}" style="left:${x.left}px;top:${x.top}px;${x.colorStyle}">${x.label}</div>`)
       .join('');
   }
 
@@ -4799,24 +5137,24 @@
           <div class="tutorial-mini-grid">
             <div class="tutorial-box">
               <div class="tutorial-row-head"><span style="color:#facc15">★</span> 1-Star (${coinImg} 4)</div>
-              <span>Warmup fight. Floor 1 drops: <strong>90% Common / 10% Uncommon</strong>.</span>
+              <span>Warmup fight. Floor 1 drops: <strong>95% Common / 5% Uncommon</strong>.</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head"><span style="color:#facc15">★★</span> 2-Star (${coinImg} 4)</div>
-              <span>Moderate fight. Floor 1 drops: <strong>80% C / 15% U / 5% R</strong>.</span>
+              <span>Moderate fight. Floor 1 drops: <strong>90% Common / 10% Uncommon</strong>.</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head"><span style="color:#facc15">★★★</span> 3-Star (${coinImg} 4)</div>
-              <span>Challenging fight. Floor 1 drops: <strong>70% C / 15% U / 10% R / 5% UR+</strong>.</span>
+              <span>Challenging fight. Floor 1 drops: <strong>80% C / 15% U / 5% R</strong>.</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#fb7185"><span style="color:#facc15">★★★★</span> Extra Hard (${coinImg} 9)</div>
-              <span>Dangerous elite! Always offers <strong>60% Rare / 30% Ultra Rare / 10% Legendary</strong>.</span>
+              <span>Dangerous elite! Floor 1 drops: <strong>50% C / 30% U / 15% R / 5% UR–L</strong>.</span>
             </div>
           </div>
           <div class="tutorial-box">
             <div class="tutorial-row-head" style="color:#fca5a5">${sprImg('boss_warden')} <span style="color:#facc15">★★★★★</span> Floor Boss (${coinImg} 18)</div>
-            <span>Each floor rolls 1 of 5 unique Bosses and guarantees <strong>TWO Legendary</strong> runes! On <strong>Floor 2, 3, 4+</strong>, higher-rarity odds increase across every star tier — and already-owned runes won't repeat!</span>
+            <span>Each floor rolls 1 of 8 elemental Bosses (Fire, Water, Earth, Dark, or dual mixes) and offers <strong>50% Rare/UR / 50% Legendary</strong> drops! On <strong>Floor 2, 3, 4+</strong>, higher-rarity odds gradually rise across tiers — and already-owned runes won't repeat!</span>
           </div>
         `,
       },
@@ -4846,11 +5184,15 @@
       },
       {
         tab: '6. Secrets',
-        title: 'SECRETS (SEC) & PRO TIPS',
+        title: 'SECRETS (SEC) & KEYWORDS',
         html: `
           <div class="tutorial-box" style="border-color:#facc15">
-            <div class="tutorial-row-head" style="color:#fde68a">${sprImg('brand_rune')} 30 Secret Stone Types (SEC)</div>
-            <span>Collect <strong>1 stone of EVERY standard rarity</strong> (<strong>S, C, U, R, UR, L</strong>) of the same rune type to unlock <strong>FORGE SECRET</strong> in the Lab for ${coinImg} <strong>50</strong> (strictly requires 50 Coins)! Each of the <strong>30 unique Secret Stones</strong> (Opal, Amber, Chrome, Jade, etc.) adds a new playable stone type in combat, usable <strong>once per fight</strong>.</span>
+            <div class="tutorial-row-head" style="color:#fde68a">${sprImg('brand_rune')} 24 Secret Stone Types (SEC) &amp; Paradigm</div>
+            <span>Collect <strong>1 stone of EVERY standard rarity</strong> (<strong>S, C, U, R, UR, L</strong>) of the same rune type to unlock <strong>FORGE SECRET</strong> in the Lab for ${coinImg} <strong>100</strong> (strictly requires 100 Coins)! Each of the <strong>24 unique Secret Stones</strong> adds a new playable stone type in combat and carries the <strong>Paradigm</strong> keyword — meaning it can only be played <strong>once per fight</strong>.</span>
+          </div>
+          <div class="tutorial-box">
+            <div class="tutorial-row-head" style="color:#bae6fd">Combat Keywords</div>
+            <span><strong>Intangible:</strong> Take no damage · <strong>Enraged:</strong> Deal 2× damage · <strong>Calm:</strong> Gain 2× block · <strong>Confounding:</strong> Cannot be honed, X-multiplied, or duplicated (except by Secrets) · <strong>Erosion:</strong> Permanently reduces all enemy ATK by -1 per stack · <strong>Lifesteal:</strong> Unblockable HP steal · <strong>Paradigm:</strong> Play at most once per fight.</span>
           </div>
           <div class="tutorial-mini-grid">
             <div class="tutorial-box">
@@ -4859,7 +5201,7 @@
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head">Smart Honing &amp; Passing</div>
-              <span>Polish/Hone upgrades <strong>all stats</strong> on a rune and carries through Research evolutions. Don't need either loot drop? Hit <strong>PASS +3 Coins</strong>!</span>
+              <span>Polish/Hone adds <strong>+1</strong> to rune stats and carries through Research evolutions (unless Confounding). Don't need either loot drop? Hit <strong>PASS +3 Coins</strong>!</span>
             </div>
           </div>
         `,

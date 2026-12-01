@@ -518,6 +518,39 @@ html, body {
   margin-left: 3px;
 }
 
+.elem-icon {
+  width: 14px;
+  height: 14px;
+  image-rendering: pixelated;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.map-label .elem-icon {
+  width: 13px;
+  height: 13px;
+  margin-left: 3px;
+}
+
+.modal-title-elems {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.elem-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: rgba(12, 10, 18, 0.72);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
 #interact-prompt {
   position: absolute;
   bottom: 44px;
