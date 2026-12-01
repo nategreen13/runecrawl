@@ -3872,7 +3872,7 @@
                       const preview = CombatEngine.previewRuneWithUpgrade(curRune, upg);
                       const previewEff = preview ? CombatEngine.getEffectiveRune(preview, t, state.slotBuffs) : preview;
                       return `
-                        <button class="loot-rune-inspect" data-take-drop="${idx}" ${CombatEngine.runeTipAttrs(previewEff)}>
+                        <button class="loot-rune-inspect" data-take-drop="${idx}" ${CombatEngine.runeTipAttrs(previewEff, upg)}>
                           <div class="loot-gem-halo">
                             ${CombatEngine.renderGemImg(t, true)}
                           </div>
@@ -3880,15 +3880,13 @@
                             <strong style="color:${meta.color};font-size:16px">${meta.gem}</strong>
                             <span class="rarity-code" style="color:#facc15">${'★'.repeat(upg.stars)}</span>
                           </div>
-                          <div style="font-size:12px;font-weight:700;color:#fde68a;margin:2px 0;text-align:center">${upg.summary}</div>
                           <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(previewEff)}</div>
                         </button>
                       `;
                     })
                     .join('')}
                 </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%">
-                  <button class="pixel-btn small" id="btn-skip-drop">PASS ${CombatEngine.renderCoinSpan(3, '+')}</button>
+                <div style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%">
                   <button class="pixel-btn gold" id="btn-confirm-drop" disabled>UPGRADE ➔</button>
                 </div>`
              : ''
@@ -3896,7 +3894,6 @@
        </div>`,
       (b) => {
         const confirmBtn = b.querySelector('#btn-confirm-drop');
-        const skipBtn = b.querySelector('#btn-skip-drop');
         const dropCards = b.querySelectorAll('[data-take-drop]');
 
         const goldBtn = b.querySelector('#btn-claim-gold');
@@ -3937,26 +3934,7 @@
               x.disabled = true;
               x.classList.toggle('claimed', idx === selectedDropIdx);
             });
-            if (skipBtn) skipBtn.disabled = true;
             confirmBtn.disabled = true;
-            updateHud();
-            maybeFinish();
-          };
-        }
-
-        if (skipBtn) {
-          skipBtn.onclick = () => {
-            if (runeResolved) return;
-            runeResolved = true;
-            selectedDropIdx = null;
-            state.gold += 3;
-            GameAudio.coin();
-            skipBtn.disabled = true;
-            if (confirmBtn) confirmBtn.disabled = true;
-            dropCards.forEach((x) => {
-              x.classList.remove('claimed');
-              x.disabled = true;
-            });
             updateHud();
             maybeFinish();
           };
@@ -4049,13 +4027,12 @@
                  <p id="researcher-speech" style="margin:0;color:#fde68a;font-size:13px;line-height:1.45"></p>
                  <div class="loot-stage">
                    <div class="loot-runes-row">
-                     <div class="loot-rune-inspect claimed" ${CombatEngine.runeTipAttrs(eff)}>
+                     <div class="loot-rune-inspect claimed" ${CombatEngine.runeTipAttrs(eff, upg)}>
                        <div class="loot-gem-halo">${CombatEngine.renderGemImg(t, true)}</div>
                        <div class="loot-rune-title-line">
                          <strong style="color:${meta.color};font-size:16px">${meta.gem}</strong>
                          <span class="rarity-code" style="color:#facc15">${'★'.repeat(upg.stars)}</span>
                        </div>
-                       <div style="color:#e2e8f0;font-size:12px;font-weight:bold">${upg.summary}</div>
                        <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(eff)}</div>
                      </div>
                    </div>
@@ -5020,7 +4997,7 @@
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head">Smart Honing &amp; Passing</div>
-              <span>Polish/Hone adds <strong>+1</strong> to stats (unless Confounding). Want Coins instead of loot upgrades? Hit <strong>PASS +3 Coins</strong>!</span>
+              <span>Polish/Hone adds <strong>+1</strong> to stats (unless Confounding). Hover any upgrade card to inspect both the new bonus and your updated rune totals!</span>
             </div>
           </div>
         `,

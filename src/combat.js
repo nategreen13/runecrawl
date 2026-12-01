@@ -942,14 +942,16 @@ window.CombatEngine = (function () {
       .replace(/>/g, '&gt;');
   }
 
-  function runeTipAttrs(rune) {
+  function runeTipAttrs(rune, upg = null) {
     if (!rune) return '';
     const types = getRuneTypes(rune);
     const meta = getGemMeta(types[0]);
     const upgCount = Array.isArray(rune.upgrades) ? rune.upgrades.length : 0;
-    const typeLabel = meta.isSecret
-      ? `Secret Stone`
-      : `${meta.role} · ${upgCount} Upgrade${upgCount === 1 ? '' : 's'}`;
+    const typeLabel = upg && upg.summary
+      ? `${'★'.repeat(upg.stars || 1)} Upgrade · ${meta.role}`
+      : (meta.isSecret
+          ? `Secret Stone`
+          : `${meta.role} · ${upgCount} Upgrade${upgCount === 1 ? '' : 's'}`);
     let desc = rune.desc || '';
     if (isConfoundingRune(rune) && !desc.includes('Confounding')) {
       desc = `${desc} | Confounding`;
@@ -962,6 +964,9 @@ window.CombatEngine = (function () {
     }
     if ((rune.repeatHits || 1) >= 2) {
       desc = `${desc} | Triggers ${rune.repeatHits}x per beat!`;
+    }
+    if (upg && upg.summary) {
+      desc = `Upgrade: ${upg.summary} | New Total: ${desc}`;
     }
     return `data-tip-title="${escAttr(rune.name)}" data-tip-sub="${escAttr(typeLabel)}" data-tip-desc="${escAttr(desc)}" data-tip-color="${meta.color}"`;
   }
