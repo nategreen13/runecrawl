@@ -2556,179 +2556,6 @@
     };
   }
 
-  function mountArbiterWoodsCanvas(canvasEl, arbiterSpriteName, highStakes) {
-    if (!canvasEl) return;
-    const c = canvasEl.getContext('2d');
-    c.imageSmoothingEnabled = false;
-    const W = canvasEl.width;
-    const H = canvasEl.height;
-    let raf = null;
-    const fireflies = Array.from({ length: 14 }, (_, i) => ({
-      x: 20 + ((i * 53) % (W - 40)),
-      y: 20 + ((i * 37) % 85),
-      phase: i * 0.9,
-    }));
-
-    function drawPine(px, py, pw, ph, col) {
-      c.fillStyle = '#1c120b';
-      c.fillRect(px - Math.max(2, Math.round(pw * 0.12)), py - 6, Math.max(4, Math.round(pw * 0.24)), 8);
-      c.fillStyle = col;
-      for (let tier = 0; tier < 3; tier++) {
-        const ty = py - 6 - tier * (ph * 0.26);
-        const tw = pw * (1 - tier * 0.24);
-        const th = ph * 0.38;
-        c.fillRect(Math.round(px - tw / 2), Math.round(ty - th), Math.round(tw), Math.round(th));
-        c.fillRect(Math.round(px - tw * 0.3), Math.round(ty - th - 4), Math.round(tw * 0.6), 4);
-      }
-    }
-
-    function draw(now) {
-      const clock = now || 0;
-      const sway = Math.sin(clock / 550);
-      const bob = Math.sin(clock / 380) * 2;
-
-      // 1. Eerie Night Forest Sky + Crescent Moon
-      c.fillStyle = '#070b14';
-      c.fillRect(0, 0, W, 62);
-      c.fillStyle = '#0c1622';
-      c.fillRect(0, 26, W, 36);
-      // Pale moon behind mist
-      c.fillStyle = '#cbd5e1';
-      c.fillRect(274, 12, 16, 16);
-      c.fillStyle = '#070b14';
-      c.fillRect(270, 10, 11, 14);
-
-      // Distant trees along horizon
-      for (let tx = 14; tx < W; tx += 36) {
-        drawPine(tx, 64, 24, 42, '#0a1612');
-      }
-
-      // 2. 2.5D Forest Ground + Winding Path leading toward player
-      const groundBands = [
-        [62, 76, '#0b1913'],
-        [76, 96, '#0e2119'],
-        [96, 120, '#12291f'],
-        [120, H, '#153024'],
-      ];
-      for (const [y0, y1, col] of groundBands) {
-        c.fillStyle = col;
-        c.fillRect(0, y0, W, y1 - y0);
-      }
-      // Dirt clearing path converging toward horizon
-      c.fillStyle = '#201916';
-      c.beginPath();
-      c.moveTo(148, 62);
-      c.lineTo(192, 62);
-      c.lineTo(246, H);
-      c.lineTo(94, H);
-      c.closePath();
-      c.fill();
-
-      // Closer looming pine silhouettes framing the sides
-      drawPine(26, 118, 42, 84, '#06100b');
-      drawPine(314, 118, 42, 84, '#06100b');
-      drawPine(58, 92, 30, 58, '#08140f');
-      drawPine(282, 92, 30, 58, '#08140f');
-
-      // 3. Creepy 3-Handed Hooded Arbiter towering directly in front of you!
-      const ax = 170;
-      const ay = Math.round(124 + bob * 0.6);
-      const cloakDark = highStakes ? '#1e0b1a' : '#0b1812';
-      const cloakMid = highStakes ? '#3b102d' : '#132e22';
-      const cloakTrim = highStakes ? '#9333ea' : '#4ade80';
-      const eyeGlow = highStakes ? '#e879f9' : '#facc15';
-
-      // Dark forest mist pool under cloak
-      c.fillStyle = 'rgba(0, 0, 0, 0.68)';
-      c.beginPath();
-      c.ellipse(ax, ay + 6, 40, 9, 0, 0, Math.PI * 2);
-      c.fill();
-
-      // Tattered flowing cloak body (drawn tall & imposing in 2.5D space)
-      c.fillStyle = cloakDark;
-      c.fillRect(ax - 26, ay - 62, 52, 66);
-      c.fillRect(ax - 32, ay - 46, 64, 48);
-      c.fillStyle = cloakMid;
-      c.fillRect(ax - 20, ay - 58, 40, 58);
-      // Jagged cloak hem & arcane trim
-      c.fillStyle = cloakTrim;
-      c.fillRect(ax - 18, ay - 56, 2, 46);
-      c.fillRect(ax + 16, ay - 56, 2, 46);
-
-      // Deep towering hood & black void face with creepy unblinking glowing eyes
-      c.fillStyle = cloakDark;
-      c.fillRect(ax - 17, ay - 90, 34, 30);
-      c.fillRect(ax - 11, ay - 96, 22, 8);
-      c.fillRect(ax - 5, ay - 101, 10, 6);
-      // Hollow shadow inside hood
-      c.fillStyle = '#040307';
-      c.fillRect(ax - 11, ay - 84, 22, 22);
-      // Piercing glowing eyes + eerie slit smile glint
-      c.fillStyle = eyeGlow;
-      c.fillRect(ax - 7, ay - 76, 4, 3);
-      c.fillRect(ax + 3, ay - 76, 4, 3);
-      c.fillStyle = '#ffffff';
-      c.fillRect(ax - 6, ay - 75, 2, 1);
-      c.fillRect(ax + 4, ay - 75, 2, 1);
-      // Subtle crooked grin stitches
-      c.fillStyle = '#475569';
-      c.fillRect(ax - 5, ay - 67, 10, 1);
-
-      // THREE Gaunt Pale Outstretched Hands offering choices!
-      // Left Hand (reaches to bottom-left above Choice 1)
-      // Third Center Hand (unnaturally emerges from chest robe above Choice 2!)
-      // Right Hand (reaches to bottom-right above Choice 3)
-      const hands = [
-        { sx: ax - 24, sy: ay - 44, hx: 56, hy: Math.round(126 + Math.sin(clock / 320) * 3), orb: '#facc15' },
-        { sx: ax, sy: ay - 36, hx: 170, hy: Math.round(128 + Math.sin(clock / 320 + 2.1) * 3), orb: highStakes ? '#e879f9' : '#4ade80' },
-        { sx: ax + 24, sy: ay - 44, hx: 284, hy: Math.round(126 + Math.sin(clock / 320 + 4.2) * 3), orb: '#38bdf8' },
-      ];
-      for (const h of hands) {
-        // Long tattered sleeve arm
-        c.strokeStyle = cloakDark;
-        c.lineWidth = 7;
-        c.beginPath();
-        c.moveTo(h.sx, h.sy);
-        c.lineTo(h.hx, h.hy - 4);
-        c.stroke();
-        c.strokeStyle = cloakMid;
-        c.lineWidth = 4;
-        c.beginPath();
-        c.moveTo(h.sx, h.sy);
-        c.lineTo(h.hx, h.hy - 4);
-        c.stroke();
-        // Pale gaunt palm & clawed pixel fingers
-        c.fillStyle = '#cbd5e1';
-        c.fillRect(h.hx - 5, h.hy - 4, 10, 7);
-        c.fillStyle = '#94a3b8';
-        c.fillRect(h.hx - 7, h.hy + 2, 2, 5);
-        c.fillRect(h.hx - 3, h.hy + 3, 2, 5);
-        c.fillRect(h.hx + 1, h.hy + 3, 2, 5);
-        c.fillRect(h.hx + 5, h.hy + 2, 2, 5);
-        // Eerie glowing choice-wisp floating in each palm
-        c.fillStyle = h.orb;
-        c.fillRect(h.hx - 2, h.hy - 9, 4, 4);
-        c.fillStyle = '#ffffff';
-        c.fillRect(h.hx - 1, h.hy - 8, 2, 2);
-      }
-
-      // Drifting eerie fireflies in forest clearing
-      for (const ff of fireflies) {
-        const fx = ff.x + Math.sin(clock / 900 + ff.phase) * 8 + sway * 3;
-        const fy = ff.y + Math.cos(clock / 700 + ff.phase) * 5;
-        const glow = 0.35 + 0.65 * Math.abs(Math.sin(clock / 500 + ff.phase));
-        c.fillStyle = highStakes ? `rgba(216, 180, 254, ${glow})` : `rgba(167, 243, 208, ${glow})`;
-        c.fillRect(Math.round(fx), Math.round(fy), 2, 2);
-      }
-
-      raf = requestAnimationFrame(draw);
-    }
-    raf = requestAnimationFrame(draw);
-    activeSceneStop = () => {
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }
-
   function openWandererModal(entity) {
     if (entity.resolved) {
       openSimpleModal(
@@ -2744,147 +2571,9 @@
     const highStakes = toll >= 7;
     const f = state.floor || 1;
     const fScale = 1 + (f - 1) * 0.45;
-
     const ownedSecretsCount = CombatEngine.SECRET_KEYS.filter((k) => Boolean(state.secretRunes && state.secretRunes[k])).length;
     const hasUnownedSecret = ownedSecretsCount < CombatEngine.SECRET_KEYS.length;
-
-    const scenarios = [
-      {
-        prompt: highStakes
-          ? '"Step closer into the pines. Wager 7 Coins on any hand in the dark."'
-          : '"Three hands emerge from the shadows. Wager 5 Coins on any offering..."',
-        choices: [
-          { label: 'Take Left Hand', pool: ['giftGoldHoard', 'doubleOrNothing', 'bloodForGold', 'stealGold', 'ambushHit'] },
-          { label: 'Take Center Hand', pool: ['blessHealFull', 'giftVitality', 'bloodForVitality', 'heavySmite', 'ambushDuel'] },
-          { label: 'Take Right Hand', pool: ['giftRuneNext', 'blessHealSmall', 'polishRandom', 'replayCard', ...(hasUnownedSecret ? ['giftSecret'] : []), 'stealGold', 'curseZap'] },
-        ],
-      },
-      {
-        prompt: '"Each finger holds a different fate. Which palm do you grasp?"',
-        choices: [
-          { label: 'Pale Claw', pool: ['giftRuneNext', 'polishRandom', 'polishTwin', 'slotPolish', 'cursedUpgrade', 'ambushHit'] },
-          { label: 'Ash-Stained Palm', pool: ['giftRuneHigh', ...(hasUnownedSecret ? ['giftSecret'] : []), 'blessHealFull', 'giftVitalitySurge', 'goldAndHeal', 'relicSpark'] },
-          { label: 'Hollow Grip', pool: ['stealGold', 'mugging', 'blessHealSmall', 'giftGoldModest', 'curseZap'] },
-        ],
-      },
-      {
-        prompt: '"You hear twigs snap behind you. Choose quickly before the woods close in..."',
-        choices: [
-          { label: 'Power', pool: ['giftRuneHigh', ...(hasUnownedSecret ? ['giftSecret'] : []), 'polishTwin', 'slotPolish', 'slotReplay', 'halfHpMiracle', 'bloodForRune', 'ambushDuel'] },
-          { label: 'Fortune', pool: ['giftGoldHoard', 'doubleOrNothing', 'stealGold', 'mugging'] },
-          { label: 'Mercy', pool: ['blessHealFull', 'giftVitalitySurge', 'goldAndHeal', 'heavySmite'] },
-        ],
-      },
-      {
-        prompt: '"Every floor sharpens both blessing and blade. Three offerings whisper..."',
-        choices: [
-          { label: 'Shadow Palm', pool: ['bloodForRune', 'giftRuneHigh', ...(hasUnownedSecret ? ['giftSecret'] : []), 'replayCard', 'curseZap', 'heavySmite', 'vitalDrain'] },
-          { label: 'Moonlit Palm', pool: ['blessHealSmall', 'goldAndHeal', 'giftVitality', 'polishRandom', 'stealGold'] },
-          { label: 'Middle Palm', pool: ['polishTwin', 'slotPolish', 'slotReplay', 'doubleOrNothing', 'mugging', 'ambushDuel'] },
-        ],
-      },
-      {
-        prompt: '"The Researcher watches from afar. Care to trade a drop of luck?"',
-        choices: [
-          { label: 'Left Offering', pool: ['giftRuneNext', 'researchFastForward', 'bloodForGold', 'ambushHit'] },
-          { label: 'Middle Offering', pool: ['coinForHeal', 'blessHealSmall', 'giftGoldModest', 'stealGold'] },
-          { label: 'Right Offering', pool: ['relicSpark', ...(hasUnownedSecret ? ['giftSecret'] : []), 'slotPolish', 'giftVitalitySurge', 'heavySmite', 'vitalDrain'] },
-        ],
-      },
-      {
-        prompt: '"A third arm unfolds from beneath his ribs. Name what you lack most."',
-        choices: [
-          { label: 'Strength', pool: ['polishRandom', 'replayCard', 'slotPolish', 'slotReplay', 'giftRuneHigh', ...(hasUnownedSecret ? ['giftSecret'] : []), 'cursedUpgrade', 'ambushHit'] },
-          { label: 'Mending', pool: ['blessHealFull', 'coinForHeal', 'giftVitality', 'curseZap'] },
-          { label: 'Coin', pool: ['giftGoldHoard', 'doubleOrNothing', 'researchFastForward', 'mugging'] },
-        ],
-      },
-    ];
-
-    if (entity.scenarioIdx === undefined) {
-      entity.scenarioIdx = Math.floor(Math.random() * scenarios.length);
-    }
-    const sc = scenarios[entity.scenarioIdx];
     const canAfford = state.gold >= toll;
-
-    function getArbiterDamageAmount(v) {
-      if (v === 'bloodForGold') return Math.round((8 + f * 4) * (highStakes ? 1.2 : 1));
-      if (v === 'bloodForVitality') return 10 + f * 4;
-      if (v === 'bloodForRune') return Math.round((10 + f * 4) * (highStakes ? 1.25 : 1));
-      if (v === 'cursedUpgrade') return 8 + f * 4;
-      if (v === 'halfHpMiracle') return Math.max(6, Math.floor(state.hp * 0.35));
-      if (v === 'ambushHit') return (highStakes ? 14 : 10) + f * 4;
-      if (v === 'heavySmite') return (highStakes ? 18 : 14) + f * 6;
-      if (v === 'mugging') return 8 + f * 4;
-      if (v === 'vitalDrain') return state.maxHp > 52 ? 0 : 12 + f * 4;
-      if (v === 'curseZap') return (highStakes ? 14 : 10) + f * 4;
-      return 0;
-    }
-
-    const ARBITER_WHEEL_META = {
-      giftGoldModest:      { label: '+Coins',       color: '#ca8a04' },
-      giftGoldHoard:       { label: 'Gold Hoard',   color: '#eab308' },
-      doubleOrNothing:     { label: '2× Gamble',    color: '#d97706' },
-      blessHealSmall:      { label: 'Heal HP',      color: '#16a34a' },
-      blessHealFull:       { label: 'Full Heal',    color: '#059669' },
-      giftVitality:        { label: '+Max HP',      color: '#15803d' },
-      giftVitalitySurge:   { label: '+MaxHP & Gold',color: '#22c55e' },
-      goldAndHeal:         { label: 'Heal + Coins', color: '#0d9488' },
-      coinForHeal:         { label: '+4 Max & Full',color: '#10b981' },
-      giftRuneNext:        { label: 'Rune Upgrade', color: '#0284c7' },
-      giftRuneHigh:        { label: 'Rare Upgrade', color: '#2563eb' },
-      giftSecret:          { label: '★ SECRET ★',   color: '#c026d3' },
-      polishRandom:        { label: 'Hone +1',      color: '#475569' },
-      polishTwin:          { label: 'Twin Hone',    color: '#64748b' },
-      replayCard:          { label: '⚡ ×Replay',   color: '#7e22ce' },
-      slotPolish:          { label: 'Slot +Hone',   color: '#0369a1' },
-      slotReplay:          { label: 'Slot ⚡×2',    color: '#9333ea' },
-      relicSpark:          { label: 'Relic Vault',  color: '#be185d' },
-      researchFastForward: { label: 'Lab Upgrade',  color: '#0f766e' },
-      bloodForGold:        { label: 'Blood → Coin', color: '#9f1239' },
-      bloodForVitality:    { label: 'Blood → MaxHP',color: '#be123c' },
-      bloodForRune:        { label: 'Blood → Upg',  color: '#881337' },
-      cursedUpgrade:       { label: 'Searing Hone', color: '#991b1b' },
-      halfHpMiracle:       { label: 'Dark Pact',    color: '#7f1d1d' },
-      ambushHit:           { label: 'Dagger Trap!', color: '#7f1d1d' },
-      heavySmite:          { label: 'Iron Smite!',  color: '#7f1d1d' },
-      mugging:             { label: 'Mugging!',     color: '#991b1b' },
-      vitalDrain:          { label: 'Chill Curse!', color: '#4c1d95' },
-      stealGold:           { label: 'Empty Palm',   color: '#334155' },
-      curseZap:            { label: 'Hex Zap!',     color: '#581c87' },
-      ambushDuel:          { label: '⚔ TRIAL DUEL', color: '#dc2626' },
-    };
-
-    function getWheelCandidates(pool) {
-      const safeNonDuel = pool.filter((x) => x !== 'ambushDuel' && getArbiterDamageAmount(x) < state.hp);
-      const base = safeNonDuel.length > 0 ? safeNonDuel : ['blessHealSmall', 'giftGoldModest', 'polishRandom'];
-      if (pool.includes('ambushDuel')) return [...base, 'ambushDuel'];
-      return base;
-    }
-
-    function pickVerdictFromCandidates(candidates) {
-      const hasDuel = candidates.includes('ambushDuel');
-      if (hasDuel && Math.random() < (highStakes ? 0.08 : 0.05)) {
-        return 'ambushDuel';
-      }
-      const nonDuel = candidates.filter((x) => x !== 'ambushDuel');
-      const weights = {
-        polishRandom: 1.25,
-        polishTwin: 0.9,
-        cursedUpgrade: 0.9,
-        replayCard: 0.45,
-        slotPolish: highStakes ? 0.34 : 0.2,
-        slotReplay: highStakes ? 0.14 : 0.07,
-        giftSecret: highStakes ? 0.32 : 0.14,
-      };
-      const totalW = nonDuel.reduce((s, k) => s + (weights[k] || 1), 0);
-      let roll = Math.random() * totalW;
-      for (const cand of nonDuel) {
-        roll -= weights[cand] || 1;
-        if (roll <= 0) return cand;
-      }
-      return nonDuel[nonDuel.length - 1];
-    }
 
     function hurtPlayer(rawDmg) {
       const dmg = Math.min(Math.max(0, state.hp - 1), rawDmg);
@@ -2917,504 +2606,684 @@
       return getCombatRuneByKey(t);
     }
 
-    const arbiterSprite = entity.sprite || 'wanderer';
+    function buildArbiterWheelSlices() {
+      const modestCoins = toll + Math.round((highStakes ? 8 : 5) * fScale) + Math.floor(Math.random() * 4);
+      const hoardCoins = toll + Math.round((highStakes ? 15 : 11) * fScale) + Math.floor(Math.random() * 5);
+      const smallHeal = Math.round(state.maxHp * (highStakes ? 0.55 : 0.4));
+      const vitGain = ((highStakes ? 5 : 3) + Math.floor(f * 0.8)) * 2;
+      const surgeVit = ((highStakes ? 7 : 5) + f) * 2;
+      const surgeCoins = toll + 3 + f * 2;
+      const lowStars = Math.min(5, Math.max(1, 1 + Math.floor((f - 1) * 0.7) + (highStakes ? 1 : 0)));
+      const highStars = Math.min(5, Math.max(2, 3 + Math.floor((f - 1) * 0.7) + (highStakes ? 1 : 0)));
+      const replayMult = highStakes ? 3 : 2;
+      const bloodGoldDmg = Math.min(Math.max(1, state.hp - 1), Math.round((8 + f * 4) * (highStakes ? 1.2 : 1)));
+      const bloodGoldGain = toll + Math.round((9 + f * 5) * (highStakes ? 1.25 : 1));
+      const cursedDmg = Math.min(Math.max(1, state.hp - 1), 8 + f * 4);
+      const trapDmg = Math.min(Math.max(1, state.hp - 1), (highStakes ? 14 : 10) + f * 4);
+      const canBlood = state.hp > Math.max(bloodGoldDmg + 2, trapDmg + 2);
 
-    // Remove the X button from the Hooded Arbiter room; player must choose a hand or RUN AWAY!!
-    openSimpleModal(
-      `THE WOODS // HOODED STRANGER`,
-      `<div class="arbiter-woods-shell">
-         <div class="arbiter-stage-wrap">
-           <canvas id="arbiter-woods-canvas" class="scene-canvas woods" width="340" height="148"></canvas>
-         </div>
-         <div class="arbiter-dialogue-strip">${sc.prompt}</div>
-         <div class="arbiter-3hands-row">
-           ${sc.choices
-             .map(
-               (c, idx) => `
-             <div class="arbiter-hand-slot">
-               <button class="pixel-btn ${highStakes ? 'gold' : 'primary'}" data-wchoice="${idx}" ${!canAfford ? 'disabled' : ''}>
-                 <span>${c.label}</span>
-                 ${CombatEngine.renderCoinSpan(toll)}
-               </button>
-             </div>`
-             )
-             .join('')}
-         </div>
-         <div class="arbiter-runaway-row">
-           <span style="font-size:11px;color:#fca5a5">
-             ${canAfford ? '' : `Cannot afford ${toll} Coins`}
-           </span>
-           <button class="pixel-btn danger" id="btn-arbiter-runaway">RUN AWAY!!</button>
-         </div>
-       </div>`,
-      (b) => {
-        mountArbiterWoodsCanvas(document.getElementById('arbiter-woods-canvas'), arbiterSprite, highStakes);
-
-        b.querySelector('#btn-arbiter-runaway').onclick = () => {
-          entity.resolved = true;
-          GameAudio.blip();
-          closeModal();
-        };
-
-        b.querySelectorAll('[data-wchoice]').forEach((btn) => {
-          btn.onclick = () => {
-            if (entity.resolved || state.gold < toll) return;
-            entity.resolved = true;
-            b.querySelectorAll('[data-wchoice]').forEach((el) => {
-              el.disabled = true;
+      const candidates = [
+        {
+          label: `+${modestCoins} Coins`,
+          color: '#ca8a04',
+          weight: 1.2,
+          apply() {
+            state.gold += modestCoins;
+            GameAudio.coin();
+            return { html: `"A traveler deserves a heavy purse." ${CombatEngine.renderCoinSpan(modestCoins, '+')}` };
+          },
+        },
+        {
+          label: `+${hoardCoins} Coins!`,
+          color: '#eab308',
+          weight: 0.9,
+          apply() {
+            state.gold += hoardCoins;
+            GameAudio.coin();
+            return { html: `"Take the treasury's forgotten tithe!" ${CombatEngine.renderCoinSpan(hoardCoins, '+')}` };
+          },
+        },
+        {
+          label: `Heal +${smallHeal} HP`,
+          color: '#16a34a',
+          weight: 1.15,
+          apply() {
+            state.hp = Math.min(state.maxHp, state.hp + smallHeal);
+            GameAudio.heal();
+            return { html: `"Warmth returns to your bones." <strong style="color:#4ade80">+${smallHeal} HP restored.</strong>` };
+          },
+        },
+        {
+          label: 'Full Heal!',
+          color: '#059669',
+          weight: 0.85,
+          apply() {
+            const prev = state.hp;
+            state.hp = state.maxHp;
+            GameAudio.heal();
+            return { html: `"Stand renewed before the abyss." <strong style="color:#4ade80">Full Heal (+${state.hp - prev} HP).</strong>` };
+          },
+        },
+        {
+          label: `+${vitGain} Max HP`,
+          color: '#15803d',
+          weight: 1.0,
+          apply() {
+            state.maxHp += vitGain;
+            state.hp = Math.min(state.maxHp, state.hp + vitGain);
+            GameAudio.heal();
+            return { html: `"Your heart hardens against the dark." <strong style="color:#4ade80">+${vitGain} Max HP &amp; +${vitGain} HP.</strong>` };
+          },
+        },
+        {
+          label: `+${surgeVit}Max +${surgeCoins}g`,
+          color: '#10b981',
+          weight: 0.75,
+          apply() {
+            state.maxHp += surgeVit;
+            state.hp = Math.min(state.maxHp, state.hp + surgeVit);
+            state.gold += surgeCoins;
+            GameAudio.victory();
+            return { html: `"Both vigor and coin answer your courage." <strong style="color:#4ade80">+${surgeVit} Max HP</strong> &amp; ${CombatEngine.renderCoinSpan(surgeCoins, '+')}` };
+          },
+        },
+        {
+          label: `+${lowStars}★ Upgrade`,
+          color: '#0284c7',
+          weight: 1.1,
+          apply() {
+            const { upg, rune: upgRune } = rollAndApplyRandomUpgrade(null, lowStars);
+            const gColor = CombatEngine.getGemMeta(upg.type).color;
+            GameAudio.victory();
+            return { html: `"A fitting blessing shapes your stone." Upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune, upg)}>${upgRune.name}</strong> (+${lowStars}★)!` };
+          },
+        },
+        {
+          label: `+${highStars}★ Upgrade`,
+          color: '#2563eb',
+          weight: 0.85,
+          apply() {
+            const { upg, rune: upgRune } = rollAndApplyRandomUpgrade(null, highStars);
+            const gColor = CombatEngine.getGemMeta(upg.type).color;
+            GameAudio.victory();
+            return { html: `"An exalted breakthrough illuminates your rune!" Upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune, upg)}>${upgRune.name}</strong> (+${highStars}★)!` };
+          },
+        },
+        {
+          label: 'Hone +1 Rune',
+          color: '#475569',
+          weight: 1.15,
+          apply() {
+            const pRune = polishRandomEquipped();
+            GameAudio.victory();
+            return {
+              html: pRune
+                ? `"He sharpens your stone on a silver wheel." Honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(pRune.type).color}" ${CombatEngine.runeTipAttrs(pRune)}>${CombatEngine.getFullRuneName(pRune)}</strong>!`
+                : `"You carry nothing to hone..."`,
+            };
+          },
+        },
+        {
+          label: 'Slot +1 Hone',
+          color: '#0369a1',
+          weight: highStakes ? 0.48 : 0.32,
+          apply() {
+            const sKey = buffRandomSlot('hone', 1);
+            const sm = CombatEngine.getGemMeta(sKey);
+            recordBoughtArtifact({
+              id: `slot_hone_${sKey}`,
+              name: `${sm.gem} Slot Hone`,
+              sub: 'Permanent Slot Buff',
+              desc: `All stones placed in your ${sm.gem} Slot gain +1 Hone permanently.`,
+              sprite: 'item_polish',
+              color: sm.color,
             });
-            spendGold(toll);
-            const choice = sc.choices[Number(btn.dataset.wchoice)];
-            const wheelItems = getWheelCandidates(choice.pool);
-            const verdict = pickVerdictFromCandidates(wheelItems);
-            updateHud();
-
-            function resolveVerdictOutcome(vKey) {
-              if (vKey === 'ambushDuel') {
-                const linearF = Math.min(f, 5);
-                const over5F = Math.max(0, f - 5);
-                const s = (1 + (linearF - 1) * 0.4) * Math.pow(1.22, over5F);
-                const d = (1 + (linearF - 1) * 0.28) * Math.pow(1.16, over5F);
-                const arbiterFoe = {
-                  id: 'arbiter_duel',
-                  kind: 'enemy',
-                  stars: 4,
-                  sprite: 'wanderer',
-                  name: 'Masked Arbiter',
-                  hp: Math.round((highStakes ? 60 : 54) * s),
-                  maxHp: Math.round((highStakes ? 60 : 54) * s),
-                  rewardGold: highStakes ? 15 : 12,
-                  trait: 'none',
-                  traitDesc: 'RARE ARBITER TRIAL: Defeat him for massive gold & 4★ Upgrade spoils!',
-                  moves: [
-                    { label: `Gilded Guard`, blk: Math.round(12 * d), desc: `Block ${Math.round(12 * d)}` },
-                    { label: `Judgment Cut`, atk: Math.round(12 * d), desc: `Deal ${Math.round(12 * d)} DMG` },
-                    { label: `Mask Hex`, atk: Math.round(6 * d), doomPlayer: f === 1 ? 1 : Math.round(2 * d), desc: `${Math.round(6 * d)} DMG & +${f === 1 ? 1 : Math.round(2 * d)} Doom` },
-                    { label: `Venom Vial`, healEnemy: Math.round(10 * d), desc: `Heal ${Math.round(10 * d)} HP` },
-                    { label: `Sentence`, atk: Math.round(16 * d), desc: `Deal ${Math.round(16 * d)} DMG` },
-                  ],
-                  bannedOrders: [],
-                  defeated: false,
-                };
-                GameAudio.hurt();
-                return {
-                  isDuel: true,
-                  foe: arbiterFoe,
-                  html: `"One in a hundred dares stand against me. Best my blades and claim <strong>4★ Upgrade spoils</strong>!"`,
-                };
-              }
-
-              let verdictBody = '';
-              if (vKey === 'blessHealSmall') {
-                const heal = Math.round(state.maxHp * (highStakes ? 0.55 : 0.4));
-                state.hp = Math.min(state.maxHp, state.hp + heal);
-                GameAudio.heal();
-                verdictBody = `"Warmth returns to your bones." <strong style="color:#4ade80">+${heal} HP restored.</strong>`;
-              } else if (vKey === 'blessHealFull') {
-                const prev = state.hp;
-                state.hp = state.maxHp;
-                GameAudio.heal();
-                verdictBody = `"Stand renewed before the abyss." <strong style="color:#4ade80">Full Heal (+${state.hp - prev} HP).</strong>`;
-              } else if (vKey === 'giftGoldModest') {
-                const amt = toll + Math.round((highStakes ? 8 : 5) * fScale) + Math.floor(Math.random() * 4);
-                state.gold += amt;
-                GameAudio.coin();
-                verdictBody = `"A traveler deserves a heavy purse." ${CombatEngine.renderCoinSpan(amt, '+')}`;
-              } else if (vKey === 'giftGoldHoard') {
-                const amt = toll + Math.round((highStakes ? 14 : 10) * fScale) + Math.floor(Math.random() * 6);
-                state.gold += amt;
-                GameAudio.coin();
-                verdictBody = `"Take the treasury's forgotten tithe!" ${CombatEngine.renderCoinSpan(amt, '+')}`;
-              } else if (vKey === 'giftVitality') {
-                const gain = ((highStakes ? 5 : 3) + Math.floor(f * 0.8)) * 2;
-                state.maxHp += gain;
-                state.hp = Math.min(state.maxHp, state.hp + gain);
-                GameAudio.heal();
-                verdictBody = `"Your heart hardens against the dark." <strong style="color:#4ade80">+${gain} Max HP &amp; +${gain} HP.</strong>`;
-              } else if (vKey === 'giftVitalitySurge') {
-                const gain = ((highStakes ? 7 : 5) + f) * 2;
-                const coins = toll + 3 + f * 2;
-                state.maxHp += gain;
-                state.hp = Math.min(state.maxHp, state.hp + gain);
-                state.gold += coins;
+            GameAudio.victory();
+            return { html: `"Eternal runes etched into your socket!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> gains <strong>+1 Hone permanently</strong>!` };
+          },
+        },
+        {
+          label: `⚡ ×${replayMult} Replay`,
+          color: '#7e22ce',
+          weight: 0.45,
+          apply() {
+            const ench = enchantRandomEquipped(replayMult);
+            GameAudio.victory();
+            return {
+              html: ench
+                ? `"Temporal ink coils around your stone!" <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(ench.type).color}" ${CombatEngine.runeTipAttrs(ench)}>${ench.name}</strong> now triggers <strong>${ench.repeatHits}x per beat</strong>!`
+                : `"His ink bottle is empty..."`,
+            };
+          },
+        },
+        {
+          label: 'Slot ⚡×2',
+          color: '#9333ea',
+          weight: highStakes ? 0.22 : 0.12,
+          apply() {
+            const sKey = buffRandomSlot('replay', 1);
+            const sm = CombatEngine.getGemMeta(sKey);
+            const totalMult = CombatEngine.getSlotReplayMult(ensureSlotBuffs()[sKey]);
+            recordBoughtArtifact({
+              id: `slot_replay_${sKey}`,
+              name: `${sm.gem} Slot Replay (×2)`,
+              sub: 'Permanent Slot Buff',
+              desc: `Adds ×2 Replay to your ${sm.gem} Slot (currently ×${totalMult}; multiplies against non-Confounding stones).`,
+              sprite: 'item_lucky',
+              color: sm.color,
+            });
+            GameAudio.victory();
+            return { html: `"An impossible echo settles into your socket!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> is now <strong>×${totalMult} Replay (⚡)</strong> permanently!` };
+          },
+        },
+        ...(f >= 2
+          ? [{
+              label: '+1 Super Relic',
+              color: '#be185d',
+              weight: 0.5,
+              apply() {
+                const gained = awardSuperRelic();
+                const sm = CombatEngine.SUPER_GEMS[gained.key];
                 GameAudio.victory();
-                verdictBody = `"Both vigor and coin answer your courage." <strong style="color:#4ade80">+${gain} Max HP</strong> &amp; ${CombatEngine.renderCoinSpan(coins, '+')}`;
-              } else if (vKey === 'goldAndHeal') {
-                const heal = Math.round(state.maxHp * 0.35);
-                const coins = toll + Math.round((highStakes ? 8 : 5) * fScale);
-                state.hp = Math.min(state.maxHp, state.hp + heal);
-                state.gold += coins;
-                GameAudio.heal();
-                verdictBody = `"Rest and wealth in equal measure." <strong style="color:#4ade80">+${heal} HP</strong> &amp; ${CombatEngine.renderCoinSpan(coins, '+')}`;
-              } else if (vKey === 'giftSecret') {
+                return { html: `"An ancient Super Relic awakens inside you!" Unlocked <strong style="color:${sm.color}">${sm.gem}${gained.copies > 1 ? ` ×${gained.copies}` : ''} (${sm.role})</strong>!` };
+              },
+            }]
+          : []),
+        ...(hasUnownedSecret
+          ? [{
+              label: '★ Secret Stone',
+              color: '#c026d3',
+              weight: highStakes ? 0.36 : 0.18,
+              apply() {
                 const sec = pickGiftSecretStone();
                 if (sec) {
                   const sm = CombatEngine.getGemMeta(sec.secretKey || sec.type);
                   GameAudio.victory();
-                  verdictBody = `"From beneath his cloak he unveils an ancient Secret!" Unlocked <strong class="rune-tip-target" style="color:${sm.color}" ${CombatEngine.runeTipAttrs(sec)}>${sec.name}</strong>!`;
-                } else {
-                  const { upg, rune: upgRune } = pickGiftUpgrade(3);
-                  const gColor = CombatEngine.getGemMeta(upg.type).color;
-                  GameAudio.victory();
-                  verdictBody = `"An exalted blessing shapes your stone!" <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
+                  return { html: `"From beneath his cloak he unveils an ancient Secret!" Unlocked <strong class="rune-tip-target" style="color:${sm.color}" ${CombatEngine.runeTipAttrs(sec)}>${sec.name}</strong>!` };
                 }
-              } else if (vKey === 'giftRuneNext' || vKey === 'giftRuneHigh') {
-                const { upg, rune: upgRune } = pickGiftUpgrade(vKey === 'giftRuneHigh' || highStakes ? 2 : 1);
+                const { upg, rune: upgRune } = pickGiftUpgrade(3);
                 const gColor = CombatEngine.getGemMeta(upg.type).color;
                 GameAudio.victory();
-                verdictBody = `"A fitting blessing for your hand." Upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
-              } else if (vKey === 'polishRandom') {
-                const pRune = polishRandomEquipped();
-                GameAudio.victory();
-                verdictBody = pRune
-                  ? `"He sharpens your stone on a silver wheel." Honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(pRune.type).color}" ${CombatEngine.runeTipAttrs(pRune)}>${CombatEngine.getFullRuneName(pRune)}</strong>!`
-                  : `"You carry nothing to hone..."`;
-              } else if (vKey === 'polishTwin') {
-                const p1 = polishRandomEquipped();
-                const p2 = polishRandomEquipped();
-                GameAudio.victory();
-                verdictBody = p1 && p2
-                  ? `"Twin sparks dance off his whetstone!" Honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p1.type).color}" ${CombatEngine.runeTipAttrs(p1)}>${p1.name}</strong> &amp; <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p2.type).color}" ${CombatEngine.runeTipAttrs(p2)}>${p2.name}</strong>!`
-                  : p1
-                  ? `"A spark leaps off his whetstone!" Honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(p1.type).color}" ${CombatEngine.runeTipAttrs(p1)}>${p1.name}</strong>!`
-                  : `"Your Confounding stones resist his whetstone..."`;
-              } else if (vKey === 'replayCard') {
-                const ench = enchantRandomEquipped(highStakes && Math.random() < 0.35 ? 3 : 2);
-                GameAudio.victory();
-                verdictBody = ench
-                  ? `"Temporal ink coils around your stone!" <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(ench.type).color}" ${CombatEngine.runeTipAttrs(ench)}>${ench.name}</strong> now triggers <strong>${ench.repeatHits}x per beat</strong>!`
-                  : `"His ink bottle is empty..."`;
-              } else if (vKey === 'slotPolish') {
-                const sKey = buffRandomSlot('hone', 1);
-                const sm = CombatEngine.getGemMeta(sKey);
-                recordBoughtArtifact({
-                  id: `slot_hone_${sKey}`,
-                  name: `${sm.gem} Slot Hone`,
-                  sub: 'Permanent Slot Buff',
-                  desc: `All stones placed in your ${sm.gem} Slot gain +1 Hone permanently.`,
-                  sprite: 'item_polish',
-                  color: sm.color,
-                });
-                GameAudio.victory();
-                verdictBody = `"The Arbiter carves eternal runes into the socket itself!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> gains <strong>+1 Hone permanently</strong>!`;
-              } else if (vKey === 'slotReplay') {
-                const sKey = buffRandomSlot('replay', 1);
-                const sm = CombatEngine.getGemMeta(sKey);
-                const totalMult = CombatEngine.getSlotReplayMult(ensureSlotBuffs()[sKey]);
-                recordBoughtArtifact({
-                  id: `slot_replay_${sKey}`,
-                  name: `${sm.gem} Slot Replay (×2)`,
-                  sub: 'Permanent Slot Buff',
-                  desc: `Adds ×2 Replay to your ${sm.gem} Slot (currently ×${totalMult}; multiplies against non-Confounding stones).`,
-                  sprite: 'item_lucky',
-                  color: sm.color,
-                });
-                GameAudio.victory();
-                verdictBody = `"An impossible echo settles into your socket!" Your <strong style="color:${sm.color}">${sm.gem} SLOT</strong> is now <strong>×${totalMult} Replay (⚡)</strong> permanently!`;
-              } else if (vKey === 'relicSpark') {
-                if (hasUnownedSecret && Math.random() < (highStakes ? 0.28 : 0.16)) {
-                  const sec = pickGiftSecretStone();
-                  if (sec) {
-                    const sm = CombatEngine.getGemMeta(sec.secretKey || sec.type);
-                    GameAudio.victory();
-                    verdictBody = `"He unlocks a sealed vault inside the pines!" Claimed Secret Stone <strong class="rune-tip-target" style="color:${sm.color}" ${CombatEngine.runeTipAttrs(sec)}>${sec.name}</strong>!`;
-                  }
-                }
-                if (!verdictBody && f >= 2 && Math.random() < (highStakes ? 0.35 : 0.2)) {
-                  const ench = enchantRandomEquipped(highStakes && f >= 3 && Math.random() < 0.45 ? 3 : 2);
-                  if (ench) {
-                    GameAudio.victory();
-                    verdictBody = `"Temporal ink coils around your stone!" <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(ench.type).color}" ${CombatEngine.runeTipAttrs(ench)}>${ench.name}</strong> now triggers <strong>${ench.repeatHits}x per beat</strong>!`;
-                  }
-                }
-                if (!verdictBody && f >= 2 && Math.random() < (highStakes ? 0.65 : 0.45)) {
-                  const gained = awardSuperRelic();
-                  const sm = CombatEngine.SUPER_GEMS[gained.key];
-                  GameAudio.victory();
-                  verdictBody = `"An ancient Super Rune awakens inside you!" Unlocked <strong style="color:${sm.color}">${sm.gem}${gained.copies > 1 ? ` ×${gained.copies}` : ''} (${sm.role})</strong>!`;
-                }
-                if (!verdictBody) {
-                  const { upg, rune: upgRune } = pickGiftUpgrade(2);
-                  const gColor = CombatEngine.getGemMeta(upg.type).color;
-                  GameAudio.victory();
-                  verdictBody = `"The Arbiter yields a vaulted blessing." Upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
-                }
-              } else if (vKey === 'researchFastForward') {
-                const { upg, rune: upgRune } = pickGiftUpgrade(2);
-                const gColor = CombatEngine.getGemMeta(upg.type).color;
-                GameAudio.victory();
-                verdictBody = `"Why wait for the Lab?" Upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
-              } else if (vKey === 'doubleOrNothing') {
-                if (Math.random() < (highStakes ? 0.62 : 0.52)) {
-                  const winAmt = toll + Math.round((highStakes ? 16 : 11) * fScale);
-                  state.gold += winAmt;
-                  GameAudio.coin();
-                  verdictBody = `"The gilded die lands face up!" Won ${CombatEngine.renderCoinSpan(winAmt, '+')}`;
-                } else {
-                  GameAudio.hurt();
-                  verdictBody = `"Snake eyes in the dark..." Your ${toll} Coin wager is lost.`;
-                }
-              } else if (vKey === 'bloodForGold') {
-                const dmg = hurtPlayer(Math.round((8 + f * 4) * (highStakes ? 1.2 : 1)));
-                const gain = toll + Math.round((9 + f * 5) * (highStakes ? 1.25 : 1));
-                state.gold += gain;
-                GameAudio.coin();
-                verdictBody = `"Your blood buys gilded coin." <span style="color:#fca5a5">-${dmg} HP</span>, ${CombatEngine.renderCoinSpan(gain, '+')}`;
-              } else if (vKey === 'bloodForVitality') {
-                const dmg = hurtPlayer(10 + f * 4);
-                const gain = 10 + f * 4;
-                state.maxHp += gain;
-                state.hp = Math.min(state.maxHp, state.hp + gain);
-                GameAudio.heal();
-                verdictBody = `"Pain carves deeper endurance." <span style="color:#fca5a5">-${dmg} HP</span>, <strong style="color:#4ade80">+${gain} Max HP &amp; +${gain} HP.</strong>`;
-              } else if (vKey === 'bloodForRune') {
-                const dmg = hurtPlayer(Math.round((10 + f * 4) * (highStakes ? 1.25 : 1)));
-                const { upg, rune: upgRune } = pickGiftUpgrade(2);
-                const gColor = CombatEngine.getGemMeta(upg.type).color;
-                GameAudio.victory();
-                verdictBody = `"Paid in crimson!" <span style="color:#fca5a5">-${dmg} HP</span>, upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
-              } else if (vKey === 'cursedUpgrade') {
-                const dmg = hurtPlayer(8 + f * 4);
-                const pRune = polishRandomEquipped();
-                verdictBody = pRune
-                  ? `"Hot iron sears both hand and stone!" <span style="color:#fca5a5">-${dmg} HP</span>, honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(pRune.type).color}" ${CombatEngine.runeTipAttrs(pRune)}>${CombatEngine.getFullRuneName(pRune)}</strong>!`
-                  : `"He strikes your ribs." <span style="color:#fca5a5">-${dmg} HP.</span>`;
-              } else if (vKey === 'halfHpMiracle') {
-                const cut = Math.max(6, Math.floor(state.hp * 0.35));
-                const dmg = hurtPlayer(cut);
-                if (hasUnownedSecret && Math.random() < 0.35) {
-                  const sec = pickGiftSecretStone();
-                  const sm = CombatEngine.getGemMeta(sec.secretKey || sec.type);
-                  GameAudio.victory();
-                  verdictBody = `"A staggering blood pact!" <span style="color:#fca5a5">-${dmg} HP</span>, claimed Secret Stone <strong class="rune-tip-target" style="color:${sm.color}" ${CombatEngine.runeTipAttrs(sec)}>${sec.name}</strong>!`;
-                } else {
-                  const { upg, rune: upgRune } = pickGiftUpgrade(3);
-                  const gColor = CombatEngine.getGemMeta(upg.type).color;
-                  GameAudio.victory();
-                  verdictBody = `"A staggering sacrifice!" <span style="color:#fca5a5">-${dmg} HP</span>, upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune)}>${upgRune.name}</strong>: <strong>${upg.summary}</strong>!`;
-                }
-              } else if (vKey === 'coinForHeal') {
-                state.maxHp += 4;
-                state.hp = state.maxHp;
-                GameAudio.heal();
-                verdictBody = `"Your ${toll} Coins melt into pure warmth." <strong style="color:#4ade80">+4 Max HP &amp; Full Heal!</strong>`;
-              } else if (vKey === 'ambushHit') {
-                const dmg = hurtPlayer((highStakes ? 14 : 10) + f * 4);
-                verdictBody = `"A hidden dagger flashes beneath his cloak!" <span style="color:#fca5a5">-${dmg} HP.</span>`;
-              } else if (vKey === 'heavySmite') {
-                const dmg = hurtPlayer((highStakes ? 18 : 14) + f * 6);
-                verdictBody = `"His iron staff crashes down without mercy!" <span style="color:#fca5a5">-${dmg} HP.</span>`;
-              } else if (vKey === 'mugging') {
-                const dmg = hurtPlayer(8 + f * 4);
-                verdictBody = `"A quick blow from the shadows!" <span style="color:#fca5a5">-${dmg} HP.</span>`;
-              } else if (vKey === 'vitalDrain') {
-                if (state.maxHp > 52) {
-                  state.maxHp -= 4;
-                  state.hp = Math.min(state.hp, state.maxHp);
-                  GameAudio.hurt();
-                  verdictBody = `"Chill fingers siphon your vigor." <span style="color:#fca5a5">-4 Max HP.</span>`;
-                } else {
-                  const dmg = hurtPlayer(12 + f * 4);
-                  verdictBody = `"A cold curse bites your chest." <span style="color:#fca5a5">-${dmg} HP.</span>`;
-                }
-              } else if (vKey === 'stealGold') {
-                GameAudio.hurt();
-                verdictBody = `"Empty palm! He pockets your ${toll} Coins and slips into the mist."`;
-              } else {
-                const dmg = hurtPlayer((highStakes ? 14 : 10) + f * 4);
-                verdictBody = `"A bitter omen marks your ribs." <span style="color:#fca5a5">-${dmg} HP.</span>`;
-              }
-              return { isDuel: false, html: verdictBody };
-            }
-
-            const winIdx = Math.max(0, wheelItems.indexOf(verdict));
-            openSimpleModal(
-              `THE WOODS // WHEEL OF ${choice.label.toUpperCase()}`,
-              `<div class="arbiter-woods-shell">
-                 <div style="display:flex;justify-content:center;align-items:center;padding:2px 0">
-                   <canvas id="arbiter-wheel-canvas" width="300" height="270" style="width:300px;height:270px;image-rendering:auto"></canvas>
-                 </div>
-                 <div id="wheel-status-box" class="arbiter-dialogue-strip" style="min-height:42px">
-                   Spinning the Arbiter's Wheel...
-                 </div>
-                 <div id="wheel-actions-box" style="display:flex;justify-content:center;gap:10px;min-height:36px"></div>
-               </div>`,
-              (bw) => {
-                const canvasEl = bw.querySelector('#arbiter-wheel-canvas');
-                const statusBox = bw.querySelector('#wheel-status-box');
-                const actionsBox = bw.querySelector('#wheel-actions-box');
-                const ctx = canvasEl.getContext('2d');
-                const cx = 150;
-                const cy = 142;
-                const radius = 116;
-                const n = wheelItems.length;
-                const sliceAngle = (Math.PI * 2) / n;
-                const jitter = (Math.random() - 0.5) * 0.45;
-                const pointerAngle = -Math.PI / 2;
-                let baseTarget = pointerAngle - (winIdx + 0.5 + jitter) * sliceAngle;
-                baseTarget = ((baseTarget % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-                const fullSpins = (5 + Math.floor(Math.random() * 2)) * Math.PI * 2;
-                const startAngle = Math.random() * Math.PI * 2;
-                const targetAngle = fullSpins + baseTarget;
-                const durationMs = 2850;
-                const startT = performance.now();
-                let lastPegIdx = -1;
-                let wheelRaf = null;
-                let landed = false;
-                let pointerKick = 0;
-
-                function drawWheel(rot, highlightWin, nowMs) {
-                  ctx.clearRect(0, 0, 300, 270);
-
-                  const ringGrad = ctx.createRadialGradient(cx, cy, radius * 0.65, cx, cy, radius + 12);
-                  ringGrad.addColorStop(0, 'rgba(0,0,0,0)');
-                  ringGrad.addColorStop(1, highStakes ? 'rgba(192,132,252,0.22)' : 'rgba(250,204,21,0.18)');
-                  ctx.fillStyle = ringGrad;
-                  ctx.beginPath();
-                  ctx.arc(cx, cy, radius + 12, 0, Math.PI * 2);
-                  ctx.fill();
-
-                  for (let i = 0; i < n; i++) {
-                    const key = wheelItems[i];
-                    const meta = ARBITER_WHEEL_META[key] || { label: key, color: '#475569' };
-                    const a0 = rot + i * sliceAngle;
-                    const a1 = a0 + sliceAngle;
-                    const mid = (a0 + a1) * 0.5;
-                    const isWin = highlightWin && i === winIdx;
-
-                    ctx.save();
-                    ctx.beginPath();
-                    ctx.moveTo(cx, cy);
-                    ctx.arc(cx, cy, radius, a0, a1);
-                    ctx.closePath();
-                    ctx.fillStyle = meta.color;
-                    ctx.fill();
-                    if (isWin) {
-                      const pulse = 0.25 + 0.2 * Math.sin(nowMs / 110);
-                      ctx.fillStyle = `rgba(255,255,255,${pulse})`;
-                      ctx.fill();
-                    }
-                    ctx.lineWidth = isWin ? 2.5 : 1.5;
-                    ctx.strokeStyle = isWin ? '#fef08a' : '#110d18';
-                    ctx.stroke();
-
-                    ctx.translate(cx, cy);
-                    ctx.rotate(mid);
-                    ctx.font = n >= 7 ? 'bold 10px monospace' : 'bold 11px monospace';
-                    ctx.textAlign = 'right';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillStyle = '#09070e';
-                    ctx.fillText(meta.label, radius - 11, 1);
-                    ctx.fillStyle = isWin ? '#fef08a' : '#f8fafc';
-                    ctx.fillText(meta.label, radius - 12, 0);
-                    ctx.restore();
-                  }
-
-                  ctx.lineWidth = 6;
-                  ctx.strokeStyle = highStakes ? '#7e22ce' : '#92400e';
-                  ctx.beginPath();
-                  ctx.arc(cx, cy, radius + 2, 0, Math.PI * 2);
-                  ctx.stroke();
-                  ctx.lineWidth = 2;
-                  ctx.strokeStyle = '#facc15';
-                  ctx.beginPath();
-                  ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
-                  ctx.stroke();
-
-                  for (let i = 0; i < n; i++) {
-                    const pa = rot + i * sliceAngle;
-                    const px = cx + Math.cos(pa) * (radius + 2);
-                    const py = cy + Math.sin(pa) * (radius + 2);
-                    ctx.fillStyle = '#fef08a';
-                    ctx.beginPath();
-                    ctx.arc(px, py, 3, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.strokeStyle = '#110d18';
-                    ctx.lineWidth = 1;
-                    ctx.stroke();
-                  }
-
-                  ctx.beginPath();
-                  ctx.arc(cx, cy, 17, 0, Math.PI * 2);
-                  ctx.fillStyle = '#1b1424';
-                  ctx.fill();
-                  ctx.lineWidth = 3;
-                  ctx.strokeStyle = '#facc15';
-                  ctx.stroke();
-                  ctx.fillStyle = highStakes ? '#c084fc' : '#facc15';
-                  ctx.beginPath();
-                  ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-                  ctx.fill();
-
-                  ctx.save();
-                  ctx.translate(cx, cy - radius - 8);
-                  ctx.rotate(pointerKick);
-                  ctx.beginPath();
-                  ctx.moveTo(0, 20);
-                  ctx.lineTo(-10, -4);
-                  ctx.lineTo(10, -4);
-                  ctx.closePath();
-                  ctx.fillStyle = highlightWin ? '#fef08a' : '#facc15';
-                  ctx.fill();
-                  ctx.lineWidth = 2;
-                  ctx.strokeStyle = '#110d18';
-                  ctx.stroke();
-                  ctx.restore();
-                }
-
-                function tickWheel(nowMs) {
-                  const elapsed = nowMs - startT;
-                  const t = Math.min(1, Math.max(0, elapsed / durationMs));
-                  const eased = 1 - Math.pow(1 - t, 3.6);
-                  const curRot = startAngle + (targetAngle - startAngle) * eased;
-                  const rel = (((pointerAngle - curRot) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-                  const pegIdx = Math.floor(rel / sliceAngle);
-                  if (pegIdx !== lastPegIdx && t < 1) {
-                    lastPegIdx = pegIdx;
-                    pointerKick = -0.26;
-                    GameAudio.blip(0.85 + t * 0.45);
-                  }
-                  pointerKick *= 0.82;
-
-                  if (t >= 1 && !landed) {
-                    landed = true;
-                    pointerKick = 0;
-                    const res = resolveVerdictOutcome(verdict);
-                    updateHud();
-                    const winMeta = ARBITER_WHEEL_META[verdict] || { label: verdict, color: '#facc15' };
-                    statusBox.innerHTML = `<div style="margin-bottom:4px;color:${winMeta.color};font-weight:800;font-size:13px">${winMeta.label}</div><div>${res.html}</div>`;
-                    if (res.isDuel) {
-                      actionsBox.innerHTML = `<button class="pixel-btn danger" id="btn-arbiter-fight">ACCEPT RARE DUEL</button>`;
-                      actionsBox.querySelector('#btn-arbiter-fight').onclick = () => {
-                        stopActiveScene();
-                        closeModal();
-                        startEnemyEncounter(res.foe, { noSealCheck: true });
-                      };
-                    } else {
-                      actionsBox.innerHTML = `<button class="pixel-btn gold" id="btn-wheel-done">CONTINUE</button>`;
-                      actionsBox.querySelector('#btn-wheel-done').onclick = () => {
-                        stopActiveScene();
-                        GameAudio.blip();
-                        closeModal();
-                      };
-                    }
-                  }
-
-                  drawWheel(curRot, landed, nowMs);
-                  wheelRaf = requestAnimationFrame(tickWheel);
-                }
-
-                wheelRaf = requestAnimationFrame(tickWheel);
-                activeSceneStop = () => {
-                  if (wheelRaf) cancelAnimationFrame(wheelRaf);
-                };
+                return { html: `"An exalted blessing shapes your stone!" Upgraded <strong class="rune-tip-target" style="color:${gColor}" ${CombatEngine.runeTipAttrs(upgRune, upg)}>${upgRune.name}</strong>!` };
               },
-              { hideClose: true, hideMap: true }
-            );
+            }]
+          : []),
+        ...(canBlood
+          ? [
+              {
+                label: `-${bloodGoldDmg}HP +${bloodGoldGain}g`,
+                color: '#9f1239',
+                weight: 0.85,
+                apply() {
+                  const dmg = hurtPlayer(bloodGoldDmg);
+                  state.gold += bloodGoldGain;
+                  GameAudio.coin();
+                  return { html: `"Your blood buys gilded coin." <span style="color:#fca5a5">-${dmg} HP</span>, ${CombatEngine.renderCoinSpan(bloodGoldGain, '+')}` };
+                },
+              },
+              {
+                label: `-${cursedDmg}HP +Hone`,
+                color: '#991b1b',
+                weight: 0.85,
+                apply() {
+                  const dmg = hurtPlayer(cursedDmg);
+                  const pRune = polishRandomEquipped();
+                  return {
+                    html: pRune
+                      ? `"Hot iron sears both hand and stone!" <span style="color:#fca5a5">-${dmg} HP</span>, honed <strong class="rune-tip-target" style="color:${CombatEngine.getGemMeta(pRune.type).color}" ${CombatEngine.runeTipAttrs(pRune)}>${CombatEngine.getFullRuneName(pRune)}</strong>!`
+                      : `"He strikes your ribs." <span style="color:#fca5a5">-${dmg} HP.</span>`,
+                  };
+                },
+              },
+              {
+                label: `-${trapDmg} HP Trap!`,
+                color: '#7f1d1d',
+                weight: 0.85,
+                apply() {
+                  const dmg = hurtPlayer(trapDmg);
+                  return { html: `"A hidden blade snaps shut!" <span style="color:#fca5a5">-${dmg} HP.</span>` };
+                },
+              },
+            ]
+          : []),
+        {
+          label: `Lose ${toll} Coins!`,
+          color: '#334155',
+          weight: 0.8,
+          apply() {
+            GameAudio.hurt();
+            return { html: `"Nothing!" He pockets your ${toll} Coins and chuckles into the mist.` };
+          },
+        },
+        {
+          label: '⚔ Trial Duel!',
+          color: '#dc2626',
+          weight: highStakes ? 0.14 : 0.08,
+          apply() {
+            const linearF = Math.min(f, 5);
+            const over5F = Math.max(0, f - 5);
+            const s = (1 + (linearF - 1) * 0.4) * Math.pow(1.22, over5F);
+            const d = (1 + (linearF - 1) * 0.28) * Math.pow(1.16, over5F);
+            const arbiterFoe = {
+              id: 'arbiter_duel',
+              kind: 'enemy',
+              stars: 4,
+              sprite: 'wanderer',
+              name: 'Masked Arbiter',
+              hp: Math.round((highStakes ? 60 : 54) * s),
+              maxHp: Math.round((highStakes ? 60 : 54) * s),
+              rewardGold: highStakes ? 15 : 12,
+              trait: 'none',
+              traitDesc: 'RARE ARBITER TRIAL: Defeat him for massive gold & 4★ Upgrade spoils!',
+              moves: [
+                { label: `Gilded Guard`, blk: Math.round(12 * d), desc: `Block ${Math.round(12 * d)}` },
+                { label: `Judgment Cut`, atk: Math.round(12 * d), desc: `Deal ${Math.round(12 * d)} DMG` },
+                { label: `Mask Hex`, atk: Math.round(6 * d), doomPlayer: f === 1 ? 1 : Math.round(2 * d), desc: `${Math.round(6 * d)} DMG & +${f === 1 ? 1 : Math.round(2 * d)} Doom` },
+                { label: `Venom Vial`, healEnemy: Math.round(10 * d), desc: `Heal ${Math.round(10 * d)} HP` },
+                { label: `Sentence`, atk: Math.round(16 * d), desc: `Deal ${Math.round(16 * d)} DMG` },
+              ],
+              bannedOrders: [],
+              defeated: false,
+            };
+            GameAudio.hurt();
+            return {
+              isDuel: true,
+              foe: arbiterFoe,
+              html: `"You dare test my own blades? Beat me to claim <strong>4★ Upgrade spoils</strong>!"`,
+            };
+          },
+        },
+      ];
+
+      // Pick a crisp 9-slice wheel mixing rewards, a risk/trap, and the special Duel/Secret slices
+      const mandatory = candidates.filter((c) => c.label === '★ Secret Stone' || c.label === '⚔ Trial Duel!' || c.label === `-${trapDmg} HP Trap!`);
+      const rest = candidates.filter((c) => !mandatory.includes(c)).sort(() => Math.random() - 0.5);
+      const wheel = [...mandatory, ...rest.slice(0, Math.max(5, 9 - mandatory.length))].sort(() => Math.random() - 0.5);
+      return wheel;
+    }
+
+    const wheelSlices = buildArbiterWheelSlices();
+
+    function pickWinningSliceIdx(slices) {
+      const totalW = slices.reduce((sum, sl) => sum + (sl.weight || 1), 0);
+      let roll = Math.random() * totalW;
+      for (let i = 0; i < slices.length; i++) {
+        roll -= slices[i].weight || 1;
+        if (roll <= 0) return i;
+      }
+      return slices.length - 1;
+    }
+
+    openSimpleModal(
+      `THE WOODS // HOODED ARBITER`,
+      `<div class="arbiter-woods-shell">
+         <div style="display:flex;justify-content:center;align-items:center;padding:2px 0">
+           <canvas id="arbiter-wheel-canvas" width="350" height="258" style="width:350px;height:258px;image-rendering:auto"></canvas>
+         </div>
+         <div id="wheel-status-box" class="arbiter-dialogue-strip" style="min-height:42px">
+           ${
+             highStakes
+               ? `"Higher stakes wait in the mist. Pay ${toll} Coins and watch me spin your fate..."`
+               : `"Step closer into the pines. Pay ${toll} Coins and let me spin your fate..."`
+           }
+         </div>
+         <div id="wheel-actions-box" style="display:flex;justify-content:center;align-items:center;gap:10px;min-height:36px">
+           <button class="pixel-btn ${highStakes ? 'gold' : 'primary'}" id="btn-arbiter-spin" ${!canAfford ? 'disabled' : ''}>
+             SPIN WHEEL ${CombatEngine.renderCoinSpan(toll)}
+           </button>
+           <button class="pixel-btn danger" id="btn-arbiter-runaway">RUN AWAY!!</button>
+         </div>
+       </div>`,
+      (bw) => {
+        const canvasEl = bw.querySelector('#arbiter-wheel-canvas');
+        const statusBox = bw.querySelector('#wheel-status-box');
+        const actionsBox = bw.querySelector('#wheel-actions-box');
+        const ctx = canvasEl.getContext('2d');
+        const W = canvasEl.width;
+        const H = canvasEl.height;
+        const cx = 175;
+        const cy = 152;
+        const radius = 88;
+        const n = wheelSlices.length;
+        const sliceAngle = (Math.PI * 2) / n;
+        const pointerAngle = -Math.PI / 2;
+        const fireflies = Array.from({ length: 12 }, (_, i) => ({
+          x: 16 + ((i * 59) % (W - 32)),
+          y: 12 + ((i * 31) % 72),
+          phase: i * 0.85,
+        }));
+
+        let curRot = 0;
+        let spinning = false;
+        let spinStartT = 0;
+        let startAngle = 0;
+        let targetAngle = 0;
+        let winIdx = 0;
+        let landed = false;
+        let lastPegIdx = -1;
+        let pointerKick = 0;
+        let sceneRaf = null;
+        const spinDurationMs = 2900;
+
+        function drawPine(px, py, pw, ph, col) {
+          ctx.fillStyle = '#1c120b';
+          ctx.fillRect(px - Math.max(2, Math.round(pw * 0.12)), py - 6, Math.max(4, Math.round(pw * 0.24)), 8);
+          ctx.fillStyle = col;
+          for (let tier = 0; tier < 3; tier++) {
+            const ty = py - 6 - tier * (ph * 0.26);
+            const tw = pw * (1 - tier * 0.24);
+            const th = ph * 0.38;
+            ctx.fillRect(Math.round(px - tw / 2), Math.round(ty - th), Math.round(tw), Math.round(th));
+            ctx.fillRect(Math.round(px - tw * 0.3), Math.round(ty - th - 4), Math.round(tw * 0.6), 4);
+          }
+        }
+
+        function drawHand(sx, sy, hx, hy, cloakDark, cloakMid, orbCol) {
+          ctx.strokeStyle = cloakDark;
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(hx, hy - 2);
+          ctx.stroke();
+          ctx.strokeStyle = cloakMid;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(hx, hy - 2);
+          ctx.stroke();
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(Math.round(hx - 6), Math.round(hy - 5), 12, 8);
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillRect(Math.round(hx - 7), Math.round(hy + 2), 2, 5);
+          ctx.fillRect(Math.round(hx - 3), Math.round(hy + 3), 2, 5);
+          ctx.fillRect(Math.round(hx + 1), Math.round(hy + 3), 2, 5);
+          ctx.fillRect(Math.round(hx + 5), Math.round(hy + 2), 2, 5);
+          if (orbCol) {
+            ctx.fillStyle = orbCol;
+            ctx.fillRect(Math.round(hx - 2), Math.round(hy - 9), 4, 4);
+          }
+        }
+
+        function drawScene(nowMs) {
+          const clock = nowMs || 0;
+          const bob = Math.sin(clock / 420) * 1.8;
+          ctx.clearRect(0, 0, W, H);
+
+          // Night forest backdrop
+          ctx.fillStyle = '#070b14';
+          ctx.fillRect(0, 0, W, 68);
+          ctx.fillStyle = '#0c1622';
+          ctx.fillRect(0, 28, W, 40);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(298, 12, 16, 16);
+          ctx.fillStyle = '#070b14';
+          ctx.fillRect(294, 10, 11, 14);
+          for (let tx = 14; tx < W; tx += 36) drawPine(tx, 70, 22, 40, '#0a1612');
+
+          ctx.fillStyle = '#0d1f17';
+          ctx.fillRect(0, 68, W, H - 68);
+          ctx.fillStyle = '#12291f';
+          ctx.fillRect(0, 108, W, H - 108);
+          drawPine(22, 160, 40, 88, '#06100b');
+          drawPine(328, 160, 40, 88, '#06100b');
+
+          // Wooden wheel stand legs beneath wheel
+          ctx.fillStyle = '#3b2416';
+          ctx.fillRect(cx - 32, cy + 68, 10, 44);
+          ctx.fillRect(cx + 22, cy + 68, 10, 44);
+          ctx.fillStyle = '#523320';
+          ctx.fillRect(cx - 42, cy + 100, 84, 8);
+
+          // Towering Hooded Arbiter standing behind the wheel
+          const ax = cx;
+          const ay = Math.round(70 + bob * 0.7);
+          const cloakDark = highStakes ? '#1e0b1a' : '#0b1812';
+          const cloakMid = highStakes ? '#3b102d' : '#132e22';
+          const cloakTrim = highStakes ? '#9333ea' : '#4ade80';
+          const eyeGlow = spinning ? '#ffffff' : (highStakes ? '#e879f9' : '#facc15');
+
+          // Shoulders & cloak draping behind wheel
+          ctx.fillStyle = cloakDark;
+          ctx.fillRect(ax - 58, ay - 8, 116, 86);
+          ctx.fillStyle = cloakMid;
+          ctx.fillRect(ax - 44, ay - 4, 88, 76);
+          ctx.fillStyle = cloakTrim;
+          ctx.fillRect(ax - 40, ay - 2, 2, 64);
+          ctx.fillRect(ax + 38, ay - 2, 2, 64);
+
+          // Peaked hood looming above the wheel rim
+          ctx.fillStyle = cloakDark;
+          ctx.fillRect(ax - 21, ay - 42, 42, 36);
+          ctx.fillRect(ax - 14, ay - 50, 28, 10);
+          ctx.fillRect(ax - 6, ay - 56, 12, 8);
+          ctx.fillStyle = '#040307';
+          ctx.fillRect(ax - 13, ay - 35, 26, 26);
+
+          // Glowing eyes staring down at the spinning wheel
+          ctx.fillStyle = eyeGlow;
+          ctx.fillRect(ax - 8, ay - 25, 5, 3);
+          ctx.fillRect(ax + 3, ay - 25, 5, 3);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(ax - 7, ay - 24, 2, 1);
+          ctx.fillRect(ax + 4, ay - 24, 2, 1);
+
+          // Subtle glow behind wheel
+          const ringGrad = ctx.createRadialGradient(cx, cy, radius * 0.65, cx, cy, radius + 12);
+          ringGrad.addColorStop(0, 'rgba(0,0,0,0)');
+          ringGrad.addColorStop(1, highStakes ? 'rgba(192,132,252,0.22)' : 'rgba(250,204,21,0.18)');
+          ctx.fillStyle = ringGrad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius + 12, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Prize wheel slices
+          for (let i = 0; i < n; i++) {
+            const sl = wheelSlices[i];
+            const a0 = curRot + i * sliceAngle;
+            const a1 = a0 + sliceAngle;
+            const mid = (a0 + a1) * 0.5;
+            const isWin = landed && i === winIdx;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, radius, a0, a1);
+            ctx.closePath();
+            ctx.fillStyle = sl.color;
+            ctx.fill();
+            if (isWin) {
+              const pulse = 0.25 + 0.2 * Math.sin(clock / 110);
+              ctx.fillStyle = `rgba(255,255,255,${pulse})`;
+              ctx.fill();
+            }
+            ctx.lineWidth = isWin ? 2.5 : 1.5;
+            ctx.strokeStyle = isWin ? '#fef08a' : '#110d18';
+            ctx.stroke();
+
+            ctx.translate(cx, cy);
+            ctx.rotate(mid);
+            ctx.font = 'bold 9.5px monospace';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#09070e';
+            ctx.fillText(sl.label, radius - 9, 1);
+            ctx.fillStyle = isWin ? '#fef08a' : '#f8fafc';
+            ctx.fillText(sl.label, radius - 10, 0);
+            ctx.restore();
+          }
+
+          // Wheel rim & brass pegs
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = highStakes ? '#7e22ce' : '#92400e';
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius + 2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
+          ctx.stroke();
+
+          for (let i = 0; i < n; i++) {
+            const pa = curRot + i * sliceAngle;
+            const px = cx + Math.cos(pa) * (radius + 2);
+            const py = cy + Math.sin(pa) * (radius + 2);
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#110d18';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+
+          // Hub cap
+          ctx.beginPath();
+          ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+          ctx.fillStyle = '#1b1424';
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#facc15';
+          ctx.stroke();
+          ctx.fillStyle = highStakes ? '#c084fc' : '#facc15';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Clacker pointer at top rim
+          ctx.save();
+          ctx.translate(cx, cy - radius - 7);
+          ctx.rotate(pointerKick);
+          ctx.beginPath();
+          ctx.moveTo(0, 18);
+          ctx.lineTo(-9, -4);
+          ctx.lineTo(9, -4);
+          ctx.closePath();
+          ctx.fillStyle = landed ? '#fef08a' : '#facc15';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#110d18';
+          ctx.stroke();
+          ctx.restore();
+
+          // Hooded Arbiter's gaunt hands gripping & SPINNING the wheel!
+          const leftHandY = Math.round(cy + 4 + bob);
+          drawHand(ax - 44, ay + 14, cx - radius - 8, leftHandY, cloakDark, cloakMid, null);
+
+          let rightHandX = cx + radius + 8;
+          let rightHandY = Math.round(cy - 16 + Math.sin(clock / 320) * 3);
+          let spinSpark = null;
+          if (spinning) {
+            const elapsedSpin = clock - spinStartT;
+            if (elapsedSpin < 340) {
+              // Dramatic downward yank/flick motion as he launches the spin!
+              const pullT = elapsedSpin / 340;
+              rightHandY = Math.round(cy - 24 + pullT * 68);
+              rightHandX = Math.round(cx + radius + 10 - Math.sin(pullT * Math.PI) * 10);
+              spinSpark = eyeGlow;
+            } else {
+              rightHandY = Math.round(cy + 14 + Math.sin(clock / 150) * 5);
+              rightHandX = cx + radius + 12;
+            }
+          } else if (landed) {
+            rightHandY = Math.round(cy - 8 + bob);
+            spinSpark = '#fef08a';
+          }
+          drawHand(ax + 44, ay + 14, rightHandX, rightHandY, cloakDark, cloakMid, spinSpark);
+
+          // Eerie fireflies
+          for (const ff of fireflies) {
+            const fx = ff.x + Math.sin(clock / 900 + ff.phase) * 7;
+            const fy = ff.y + Math.cos(clock / 700 + ff.phase) * 4;
+            const glow = 0.35 + 0.65 * Math.abs(Math.sin(clock / 500 + ff.phase));
+            ctx.fillStyle = highStakes ? `rgba(216, 180, 254, ${glow})` : `rgba(167, 243, 208, ${glow})`;
+            ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+          }
+        }
+
+        function tickScene(nowMs) {
+          if (spinning && !landed) {
+            const elapsed = nowMs - spinStartT;
+            const t = Math.min(1, Math.max(0, elapsed / spinDurationMs));
+            const eased = 1 - Math.pow(1 - t, 3.6);
+            curRot = startAngle + (targetAngle - startAngle) * eased;
+            const rel = (((pointerAngle - curRot) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+            const pegIdx = Math.floor(rel / sliceAngle);
+            if (pegIdx !== lastPegIdx && t < 1) {
+              lastPegIdx = pegIdx;
+              pointerKick = -0.26;
+              GameAudio.blip(0.85 + t * 0.45);
+            }
+            pointerKick *= 0.82;
+
+            if (t >= 1) {
+              spinning = false;
+              landed = true;
+              pointerKick = 0;
+              const winSlice = wheelSlices[winIdx];
+              const res = winSlice.apply();
+              updateHud();
+              statusBox.innerHTML = `<div style="margin-bottom:4px;color:${winSlice.color};font-weight:800;font-size:13px">${winSlice.label}</div><div>${res.html}</div>`;
+              if (res.isDuel) {
+                actionsBox.innerHTML = `<button class="pixel-btn danger" id="btn-arbiter-fight">ACCEPT TRIAL DUEL</button>`;
+                actionsBox.querySelector('#btn-arbiter-fight').onclick = () => {
+                  stopActiveScene();
+                  closeModal();
+                  startEnemyEncounter(res.foe, { noSealCheck: true });
+                };
+              } else {
+                actionsBox.innerHTML = `<button class="pixel-btn gold" id="btn-wheel-done">CONTINUE</button>`;
+                actionsBox.querySelector('#btn-wheel-done').onclick = () => {
+                  stopActiveScene();
+                  GameAudio.blip();
+                  closeModal();
+                };
+              }
+            }
+          }
+
+          drawScene(nowMs);
+          sceneRaf = requestAnimationFrame(tickScene);
+        }
+
+        const spinBtn = bw.querySelector('#btn-arbiter-spin');
+        const runBtn = bw.querySelector('#btn-arbiter-runaway');
+        if (runBtn) {
+          runBtn.onclick = () => {
+            if (spinning) return;
+            entity.resolved = true;
+            GameAudio.blip();
+            closeModal();
           };
-        });
+        }
+        if (spinBtn) {
+          spinBtn.onclick = () => {
+            if (spinning || landed || entity.resolved || state.gold < toll) return;
+            GameAudio.unlock();
+            entity.resolved = true;
+            spendGold(toll);
+            updateHud();
+            winIdx = pickWinningSliceIdx(wheelSlices);
+            const jitter = (Math.random() - 0.5) * 0.45;
+            let baseTarget = pointerAngle - (winIdx + 0.5 + jitter) * sliceAngle;
+            baseTarget = ((baseTarget % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+            const fullSpins = (5 + Math.floor(Math.random() * 2)) * Math.PI * 2;
+            startAngle = curRot;
+            targetAngle = fullSpins + baseTarget;
+            spinStartT = performance.now();
+            spinning = true;
+            lastPegIdx = -1;
+            statusBox.innerHTML = `"Let us see what crystal luck brings you..."`;
+            actionsBox.innerHTML = `<span style="font-size:12px;color:#a89fbd">The Arbiter spins the wheel...</span>`;
+          };
+        }
+
+        sceneRaf = requestAnimationFrame(tickScene);
+        activeSceneStop = () => {
+          if (sceneRaf) cancelAnimationFrame(sceneRaf);
+        };
       },
-      { hideClose: true }
+      { hideClose: true, hideMap: true }
     );
   }
 
@@ -3880,7 +3749,7 @@
                             <strong style="color:${meta.color};font-size:16px">${meta.gem}</strong>
                             <span class="rarity-code" style="color:#facc15">${'★'.repeat(upg.stars)}</span>
                           </div>
-                          <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(previewEff)}</div>
+                          <div class="loot-rune-effects">${CombatEngine.renderUpgradeGainSymbols(upg.effect)}</div>
                         </button>
                       `;
                     })
@@ -4033,7 +3902,7 @@
                          <strong style="color:${meta.color};font-size:16px">${meta.gem}</strong>
                          <span class="rarity-code" style="color:#facc15">${'★'.repeat(upg.stars)}</span>
                        </div>
-                       <div class="loot-rune-effects">${CombatEngine.renderPlayerRuneSymbols(eff)}</div>
+                       <div class="loot-rune-effects">${CombatEngine.renderUpgradeGainSymbols(upg.effect)}</div>
                      </div>
                    </div>
                    <button class="pixel-btn gold" id="btn-research-done">DONE</button>
@@ -4969,7 +4838,7 @@
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#e2e8f0">${sprImg('wanderer')} Hooded Arbiters</div>
-              <span>Two mysterious strangers (${coinImg} <strong>5</strong> vs riskier ${coinImg} <strong>7</strong>). Wager a hand for Coins, Upgrades, Slot buffs, or a rare <strong>Secret Stone</strong> — or click <strong>RUN AWAY!!</strong>.</span>
+              <span>Two mysterious strangers (${coinImg} <strong>5</strong> vs riskier ${coinImg} <strong>7</strong>). Pay one to spin the Prize Wheel for Coins, Upgrades, Slot buffs, or a rare <strong>Secret Stone</strong> — or click <strong>RUN AWAY!!</strong>.</span>
             </div>
             <div class="tutorial-box">
               <div class="tutorial-row-head" style="color:#4ade80">${sprImg('campfire')} Campfire &amp; Shrine</div>

@@ -925,6 +925,62 @@ window.CombatEngine = (function () {
     return `<div class="seq-stats">${chips.join('')}</div>`;
   }
 
+  function renderUpgradeGainSymbols(eff) {
+    if (!eff) return `<span style="color:var(--muted)">—</span>`;
+    const chips = [];
+    if (eff.atk) chips.push(`<span class="seq-stat" style="color:#ef4444">+${renderActionImg('act_atk')}${eff.atk}</span>`);
+    if (eff.lifesteal) chips.push(`<span class="cond-chip" style="color:#fb7185;border-color:#fb7185">+${eff.lifesteal} LEECH</span>`);
+    if (eff.pctHp) chips.push(`<span class="seq-stat" style="color:#fb7185">+${renderActionImg('act_atk')}${eff.pctHp}%</span>`);
+    if (eff.pierce) chips.push(`<span class="cond-chip">+🛡+${eff.pierce}</span>`);
+    if (eff.condFollow) {
+      const f = eff.condFollow;
+      const fGem = renderGemImg(f.type);
+      if (f.atk) chips.push(`<span class="cond-chip cond-follow">${fGem}${renderActionImg('act_atk')}+${f.atk}</span>`);
+      if (f.blk) chips.push(`<span class="cond-chip cond-follow">${fGem}${renderActionImg('act_blk')}+${f.blk}</span>`);
+      if (f.doom) chips.push(`<span class="cond-chip cond-follow">${fGem}${renderActionImg('act_doom')}+${f.doom}</span>`);
+      if (f.erosion) chips.push(`<span class="cond-chip cond-follow">${fGem}${renderActionImg('act_erode')}+${f.erosion}</span>`);
+      if (f.thorns) chips.push(`<span class="cond-chip cond-follow">${fGem}⚡+${f.thorns}</span>`);
+    }
+    if (eff.atkIfEnemyDoomLt) {
+      chips.push(`<span class="cond-chip">&lt;${eff.atkIfEnemyDoomLt.threshold}${renderActionImg('act_doom')}${renderActionImg('act_atk')}+${eff.atkIfEnemyDoomLt.atk}</span>`);
+    }
+    if (eff.condType) {
+      const condPrefix = eff.condType === 'atk' ? '⚔' : eff.condType === 'blk' ? '🛡' : eff.condType === 'blank' ? '—' : '✦';
+      const cBits = [];
+      if (eff.condAtk) cBits.push(`${renderActionImg('act_atk')}+${eff.condAtk}`);
+      if (eff.condBlk) cBits.push(`${renderActionImg('act_blk')}+${eff.condBlk}`);
+      if (eff.condDoom) cBits.push(`${renderActionImg('act_doom')}+${eff.condDoom}`);
+      chips.push(`<span class="cond-chip">${condPrefix}${cBits.length ? cBits.join(' ') : 'BONUS'}</span>`);
+    }
+    if (eff.blk) chips.push(`<span class="seq-stat" style="color:#38bdf8">+${renderActionImg('act_blk')}${eff.blk}</span>`);
+    if (eff.tempBlk) chips.push(`<span class="seq-stat" style="color:#67e8f9">+${renderActionImg('act_blk')}~${eff.tempBlk}</span>`);
+    if (eff.blockToAtk) chips.push(`<span class="seq-stat" style="color:#7dd3fc">+${Math.round(eff.blockToAtk * 100)}% 🛡→${renderActionImg('act_atk')}</span>`);
+    if (eff.thorns) chips.push(`<span class="seq-stat" style="color:#38bdf8">+⚡${eff.thorns}</span>`);
+    if (eff.doom) chips.push(`<span class="seq-stat" style="color:#c084fc">+${renderActionImg('act_doom')}${eff.doom}</span>`);
+    if (eff.erosion) chips.push(`<span class="seq-stat" style="color:#fb923c">+${renderActionImg('act_erode')}${eff.erosion}</span>`);
+    if (eff.cleanseErosion) chips.push(`<span class="seq-stat" style="color:#a7f3d0">-${eff.cleanseErosion}${renderActionImg('act_erode')}</span>`);
+    if (eff.weakenAtk) chips.push(`<span class="seq-stat" style="color:#fde047">-${eff.weakenAtk}⚔</span>`);
+    if (eff.cleanseDoom) chips.push(`<span class="seq-stat" style="color:#a7f3d0">-${eff.cleanseDoom}${renderActionImg('act_doom')}</span>`);
+    if (eff.heal) chips.push(`<span class="seq-stat" style="color:#4ade80">+${renderActionImg('act_heal')}${eff.heal}</span>`);
+    if (eff.gold) chips.push(`<span class="seq-stat" style="color:#facc15">+${renderCoinImg()}${eff.gold}</span>`);
+    if (eff.immediateMaxHp) chips.push(`<span class="seq-stat" style="color:#4ade80">▲+${eff.immediateMaxHp}</span>`);
+    if (eff.vitalMaxHpStarsGte) chips.push(`<span class="cond-chip" style="color:#4ade80">${eff.vitalMaxHpStarsGte}★ ▲+1</span>`);
+    if (eff.selfDoom) chips.push(`<span class="seq-stat" style="color:#f472b6">Self+${eff.selfDoom}☠</span>`);
+    if (eff.perBattleAtk) chips.push(`<span class="cond-chip">+${eff.perBattleAtk}×⚔</span>`);
+    if (eff.perBattleBlk) chips.push(`<span class="cond-chip">+${eff.perBattleBlk}×🛡</span>`);
+    if (eff.growAtkPerUse) chips.push(`<span class="cond-chip">↗+${eff.growAtkPerUse}⚔</span>`);
+    if (eff.growBlkPerUse) chips.push(`<span class="cond-chip">↗+${eff.growBlkPerUse}🛡</span>`);
+    if (eff.growDoomPerUse) chips.push(`<span class="cond-chip">↗+${eff.growDoomPerUse}☠</span>`);
+    if (eff.intangibleOnce) chips.push(`<span class="cond-chip" style="color:#93c5fd;border-color:#93c5fd">INTANGIBLE 1/F</span>`);
+    if (eff.enragedBeats) chips.push(`<span class="cond-chip" style="color:#f87171;border-color:#f87171">ENRAGED +${eff.enragedBeats}</span>`);
+    if (eff.calmBeats) chips.push(`<span class="cond-chip" style="color:#38bdf8;border-color:#38bdf8">CALM +${eff.calmBeats}</span>`);
+    if (eff.doubleEnemyDoom) chips.push(`<span class="cond-chip" style="color:#e879f9;border-color:#e879f9">2×☠!</span>`);
+    if (eff.confounding) chips.push(`<span class="cond-chip" style="color:#cbd5e1;border-color:#cbd5e1">CONFOUNDING</span>`);
+    if (eff.addReplay) chips.push(`<span class="cond-chip" style="color:#facc15;border-color:#facc15">⚡+${eff.addReplay}×</span>`);
+    if (eff.extraSlot) chips.push(`<span class="seq-stat" style="color:#facc15">+SLOT</span>`);
+    return `<div class="seq-stats">${chips.join('')}</div>`;
+  }
+
   function renderCoinImg() {
     const src = PixelSprites.getDataUrl('coin', 0);
     return `<img class="coin-icon" src="${src}" alt="Coin" />`;
@@ -3342,6 +3398,7 @@ window.CombatEngine = (function () {
     renderRuneGemImg,
     renderSuperGemImg,
     renderPlayerRuneSymbols,
+    renderUpgradeGainSymbols,
     renderCoinImg,
     renderCoinSpan,
     runeTipAttrs,
