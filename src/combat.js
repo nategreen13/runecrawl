@@ -223,7 +223,7 @@ window.CombatEngine = (function () {
       { id: 'r_pact', minStar: 2, weight: 5, tiers: [{}, { atk: 12, doom: 1, selfDoom: 1 }, { atk: 18, doom: 1, selfDoom: 1 }, { atk: 26, doom: 2, selfDoom: 2 }, { atk: 36, doom: 2, selfDoom: 2 }] },
       { id: 'r_cleanse', minStar: 2, weight: 5, tiers: [{}, { atk: 4, cleanseDoom: 1 }, { atk: 7, cleanseDoom: 1, cleanseErosion: 1 }, { atk: 11, cleanseDoom: 2, cleanseErosion: 1 }, { atk: 16, cleanseDoom: 2, cleanseErosion: 2 }] },
       { id: 'r_subslot', minStar: 3, weight: 2.8, noDuplicateSlot: true, tiers: [{}, {}, { atk: 4, extraSlot: true }, { atk: 7, extraSlot: true }, { atk: 11, extraSlot: true }] },
-      { id: 'r_replay', minStar: 4, weight: 1.5, skipIfConfounding: true, tiers: [{}, {}, {}, { addReplay: 1 }, { atk: 8, addReplay: 1 }] },
+      { id: 'r_replay', minStar: 4, weight: 1.5, tiers: [{}, {}, {}, { addReplay: 1 }, { atk: 8, addReplay: 1 }] },
     ],
     B: [
       { id: 's_blk', minStar: 1, weight: 18, tiers: [{ blk: 2 }, { blk: 3 }, { blk: 5 }, { blk: 8 }, { blk: 12 }] },
@@ -244,8 +244,8 @@ window.CombatEngine = (function () {
       { id: 's_calm', minStar: 3, weight: 5, tiers: [{}, {}, { blk: 2, calmBeats: 1 }, { blk: 4, calmBeats: 1 }, { blk: 6, calmBeats: 2 }] },
       { id: 's_weaken', minStar: 2, weight: 6, tiers: [{}, { blk: 2, weakenAtk: 2 }, { blk: 3, weakenAtk: 3 }, { blk: 5, weakenAtk: 5 }, { blk: 7, weakenAtk: 7 }] },
       { id: 's_subslot', minStar: 3, weight: 2.8, noDuplicateSlot: true, tiers: [{}, {}, { blk: 2, extraSlot: true }, { blk: 4, extraSlot: true }, { blk: 6, extraSlot: true }] },
-      { id: 's_intangible', minStar: 4, weight: 1.6, skipIfConfounding: true, tiers: [{}, {}, {}, { intangibleOnce: 1, confounding: true }, { blk: 5, intangibleOnce: 1, confounding: true }] },
-      { id: 's_replay', minStar: 4, weight: 1.4, skipIfConfounding: true, tiers: [{}, {}, {}, { addReplay: 1 }, { blk: 4, addReplay: 1 }] },
+      { id: 's_intangible', minStar: 4, weight: 1.6, noDuplicateIntangible: true, tiers: [{}, {}, {}, { intangibleOnce: 1, confounding: true }, { blk: 5, intangibleOnce: 1, confounding: true }] },
+      { id: 's_replay', minStar: 4, weight: 1.4, tiers: [{}, {}, {}, { addReplay: 1 }, { blk: 4, addReplay: 1 }] },
     ],
     C: [
       { id: 'o_doom', minStar: 1, weight: 18, tiers: [{ doom: 1, atk: 2 }, { doom: 2 }, { doom: 3 }, { doom: 4 }, { doom: 6 }] },
@@ -267,7 +267,7 @@ window.CombatEngine = (function () {
       { id: 'o_pct', minStar: 3, weight: 4.5, tiers: [{}, {}, { doom: 1, pctHp: 6 }, { doom: 2, pctHp: 10 }, { doom: 3, pctHp: 15 }] },
       { id: 'o_doubledoom', minStar: 5, weight: 3, tiers: [{}, {}, {}, {}, { doubleEnemyDoom: true, doom: 3 }] },
       { id: 'o_subslot', minStar: 3, weight: 2.8, noDuplicateSlot: true, tiers: [{}, {}, { doom: 2, extraSlot: true }, { doom: 3, extraSlot: true }, { doom: 4, extraSlot: true }] },
-      { id: 'o_replay', minStar: 4, weight: 1.4, skipIfConfounding: true, tiers: [{}, {}, {}, { addReplay: 1 }, { doom: 2, addReplay: 1 }] },
+      { id: 'o_replay', minStar: 4, weight: 1.4, tiers: [{}, {}, {}, { addReplay: 1 }, { doom: 2, addReplay: 1 }] },
     ],
   };
 
@@ -323,7 +323,16 @@ window.CombatEngine = (function () {
   }
 
   function isConfoundingRune(rune) {
-    return Boolean(rune && rune.confounding);
+    return Boolean(rune && (rune.confounding || rune.intangibleOnce || rune.intangibleBeats));
+  }
+
+  function isPureConfoundingRune(rune) {
+    return Boolean(rune && (rune.isSecret || isSecretType(rune.type || rune.secretKey || rune.key)) && rune.confounding);
+  }
+
+  function canBuffRuneStats(rune) {
+    if (!rune) return false;
+    return !isPureConfoundingRune(rune);
   }
 
   function buildRuneDesc(r) {
@@ -443,12 +452,12 @@ window.CombatEngine = (function () {
     }
     if (eff.extraSlot) bits.push(`+1 Sub-Slot`);
     if (eff.addReplay) bits.push(`⚡ +${eff.addReplay}× Replay`);
-    if (eff.intangibleOnce) bits.push(`Intangible 1 beat (1/fight · Confounding: disables Hone & ×Mult!)`);
+    if (eff.intangibleOnce) bits.push(`Intangible 1 beat (1/fight · Ability is Confounding: ignores Hone & ×Replay)`);
     return bits.join(' · ') || `+1 ${getGemMeta(runeType).gem}`;
   }
 
   function applyHoneToRuneObject(r, times = 1, slotHint = null, mutateName = true) {
-    if (!r || times <= 0 || isConfoundingRune(r)) return;
+    if (!r || times <= 0 || !canBuffRuneStats(r)) return;
     const t = slotHint || r.type;
     for (let k = 0; k < times; k++) {
       r.honedCount = (r.honedCount || 0) + 1;
@@ -562,11 +571,8 @@ window.CombatEngine = (function () {
     if (eff.enragedForever) rune.enragedForever = true;
     if (eff.calmForever) rune.calmForever = true;
     if (eff.intangibleOnce) rune.intangibleOnce = (rune.intangibleOnce || 0) || eff.intangibleOnce;
-    if (eff.confounding) {
-      rune.confounding = true;
-      rune.repeatHits = 1;
-    }
-    if (eff.addReplay && !isConfoundingRune(rune)) {
+    if (eff.confounding) rune.confounding = true;
+    if (eff.addReplay) {
       rune.repeatHits = (rune.repeatHits || 1) + eff.addReplay;
     }
     if (eff.condFollow) {
@@ -659,7 +665,7 @@ window.CombatEngine = (function () {
       if (currentRune) {
         if (arch.noDuplicateSlot && currentRune.extraSlot) return false;
         if (arch.noDuplicateVital && currentRune.vitalMaxHpStarsGte) return false;
-        if (arch.skipIfConfounding && isConfoundingRune(currentRune)) return false;
+        if (arch.noDuplicateIntangible && currentRune.intangibleOnce) return false;
       }
       return true;
     });
@@ -716,31 +722,8 @@ window.CombatEngine = (function () {
     return sb.replay > 0 ? sb.replay * 2 : 1;
   }
 
-  function getEffectiveRune(rune, slotType, slotBuffs) {
-    if (!rune) return rune;
-    if (isConfoundingRune(rune)) {
-      return (rune.repeatHits || 1) > 1 ? { ...rune, repeatHits: 1, _raw: rune } : rune;
-    }
-    const sb = slotBuffs && slotBuffs[slotType];
-    const slotMult = getSlotReplayMult(sb);
-    if (!sb || (!sb.hone && slotMult <= 1)) return rune;
-    const eff = {
-      ...rune,
-      condFollows: Array.isArray(rune.condFollows) ? rune.condFollows.map((f) => ({ ...f })) : rune.condFollows,
-      conds: Array.isArray(rune.conds) ? rune.conds.map((c) => ({ ...c })) : rune.conds,
-      _raw: rune,
-    };
-    if (sb.hone > 0) {
-      applyHoneToRuneObject(eff, sb.hone, slotType, false);
-    }
-    if (slotMult > 1) {
-      eff.repeatHits = (eff.repeatHits || 1) * slotMult;
-    }
-    const notes = [];
-    if (sb.hone > 0) notes.push(`+${sb.hone} Slot Hone`);
-    if (slotMult > 1) notes.push(`⚡×${slotMult} Slot`);
-    eff._slotBuffDesc = notes.join(', ');
-    return eff;
+  function getEffectiveRune(rune) {
+    return rune;
   }
 
   function instantiateSecretStone(secretKey) {
@@ -1011,13 +994,10 @@ window.CombatEngine = (function () {
           : `${meta.role} · ${upgCount} Upgrade${upgCount === 1 ? '' : 's'}`);
     let desc = rune.desc || '';
     if (isConfoundingRune(rune) && !desc.includes('Confounding')) {
-      desc = `${desc} | Confounding`;
+      desc = `${desc} | Ability is Confounding (ignores Hone & ×Replay)`;
     }
     if (isParadigmRune(rune)) {
       desc = `${desc} | Paradigm: Can only be played once per fight.`;
-    }
-    if (rune._slotBuffDesc) {
-      desc = `${desc} | Slot Buff: ${rune._slotBuffDesc}`;
     }
     if ((rune.repeatHits || 1) >= 2) {
       desc = `${desc} | Triggers ${rune.repeatHits}x per beat!`;
@@ -1805,9 +1785,7 @@ window.CombatEngine = (function () {
     }
 
     function getDisplayRune(t) {
-      const raw = getRawRune(t);
-      if (!raw) return null;
-      return getEffectiveRune(raw, t, state.slotBuffs);
+      return getRawRune(t);
     }
 
     function getRuneIdentity(t) {
@@ -2473,7 +2451,7 @@ window.CombatEngine = (function () {
 
         function collectRuneContribution(rObj, slotType, allowBoonCap, isEcho = false) {
           if (!rObj) return;
-          const hits = isConfoundingRune(rObj) ? 1 : Math.max(1, rObj.repeatHits || 1);
+          const hits = isPureConfoundingRune(rObj) ? 1 : Math.max(1, rObj.repeatHits || 1);
           for (let h = 0; h < hits; h++) {
             pAtk += rObj.atk || 0;
             pLifesteal += rObj.lifesteal || 0;
@@ -2492,7 +2470,9 @@ window.CombatEngine = (function () {
             }
             pCleanseDoom += rObj.cleanseDoom || 0;
             pWeakenAtk += rObj.weakenAtk || 0;
-            pPctHp += rObj.pctHp || 0;
+            if (!rObj.confounding || !rObj.isSecret || h === 0) {
+              pPctHp += rObj.pctHp || 0;
+            }
             if (rObj.blockToAtk) pBlockToAtk = Math.max(pBlockToAtk, rObj.blockToAtk);
             if (rObj.pierce) pPierce += rObj.pierce;
 
@@ -2518,8 +2498,8 @@ window.CombatEngine = (function () {
             }
             if (rObj.enragedBeats) snap.playerEnragedBeats += rObj.enragedBeats;
             if (rObj.calmBeats) snap.playerCalmBeats += rObj.calmBeats;
-            if (rObj.intangibleBeats) snap.playerIntangibleBeats += rObj.intangibleBeats;
-            if (rObj.intangibleOnce && (isEcho || !snap.intangibleOnceUsed[slotType])) {
+            if (rObj.intangibleBeats && h === 0 && !isEcho) snap.playerIntangibleBeats += rObj.intangibleBeats;
+            if (rObj.intangibleOnce && h === 0 && !isEcho && !snap.intangibleOnceUsed[slotType]) {
               snap.intangibleOnceUsed[slotType] = true;
               snap.playerIntangibleBeats += rObj.intangibleOnce;
             }
@@ -2574,8 +2554,8 @@ window.CombatEngine = (function () {
             pMaxHp += maxHpDelta;
             if (vitalBonusMaxHp > 0) snap.vitalMaxHpUsed = true;
 
-            // Permanent per-trigger scaling stats (skip during Opal/Labradorite echoes so growth stays accurate)
-            if (!isEcho) {
+            // Permanent per-trigger scaling stats (once per beat; never multiplied by Echo or ×Replay)
+            if (!isEcho && h === 0) {
               if (rObj.growAtkPerUse) {
                 rObj.atk = (rObj.atk || 0) + rObj.growAtkPerUse;
                 if (rObj._raw && rObj._raw !== rObj) rObj._raw.atk = (rObj._raw.atk || 0) + rObj.growAtkPerUse;
@@ -2657,10 +2637,9 @@ window.CombatEngine = (function () {
               }
               if (rObj.secMidFightHone) {
                 ['A', 'B'].forEach((k) => {
-                  if (state.runes[k] && !isConfoundingRune(state.runes[k])) {
+                  if (state.runes[k] && canBuffRuneStats(state.runes[k])) {
                     applyHoneToRuneObject(state.runes[k], 1, k, true);
-                    const eff = getEffectiveRune(state.runes[k], k, state.slotBuffs);
-                    if (eff) battleRunes[k] = { ...eff, _raw: state.runes[k] };
+                    battleRunes[k] = state.runes[k];
                   }
                 });
                 if (st === 0) snap.logs.push({ text: `✦ [${rObj.name}] permanently +${secTriggers} Honed your Ruby & Sapphire!`, cls: 'good' });
@@ -2810,7 +2789,7 @@ window.CombatEngine = (function () {
         if (rCount('amber') && i === 4) {
           const b1Rune = battleRunes[sequence[0]];
           const n = rCount('amber');
-          if (b1Rune && !isConfoundingRune(b1Rune)) {
+          if (b1Rune && !isPureConfoundingRune(b1Rune)) {
             pAtk += Math.ceil((b1Rune.atk || 0) * 0.5 * n);
             pBlk += Math.ceil((b1Rune.blk || 0) * 0.5 * n);
             pDoom += Math.ceil((b1Rune.doom || 0) * 0.5 * n);
@@ -3389,6 +3368,8 @@ window.CombatEngine = (function () {
     addReplayMultiplier,
     getSlotReplayMult,
     isConfoundingRune,
+    isPureConfoundingRune,
+    canBuffRuneStats,
     getEffectiveRune,
     getSecretStoneOptions,
     createStarterRunes,
