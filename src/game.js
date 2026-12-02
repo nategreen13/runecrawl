@@ -774,11 +774,10 @@
     pendingInteractId = null;
     buildFloorTileMap();
 
-    const linearFloor = Math.min(floorNum, 5);
-    const over5 = Math.max(0, floorNum - 5);
-    const scale = (1.85 + (linearFloor - 1) * 0.85) * Math.pow(1.28, over5);
+    const postF1 = Math.max(0, floorNum - 1);
+    const scale = 1.85 * Math.pow(1.62, Math.min(postF1, 4)) * Math.pow(1.42, Math.max(0, postF1 - 4));
     const hpMul = (n) => Math.round(n * scale);
-    const dmgScale = (1 + (linearFloor - 1) * 0.38) * Math.pow(1.18, over5);
+    const dmgScale = Math.pow(1.38, Math.min(postF1, 4)) * Math.pow(1.24, Math.max(0, postF1 - 4));
     const dmgMul = (n) => Math.round(n * dmgScale);
     const doomLow = floorNum === 1 ? 1 : dmgMul(2);
 

@@ -201,28 +201,29 @@ window.CombatEngine = (function () {
     C: { type: 'C', name: 'Onyx', doom: 1, fx: 'void_nova', desc: '+1 Doom' },
   };
 
-  // Star-scaled upgrade tiers [1★, 2★, 3★, 4★, 5★ Boss]; floor bonus gently scales flat stats deeper in the dungeon
+  // Star-scaled upgrade tiers [1★, 2★, 3★, 4★, 5★ Boss]; floor bonus scales flat stats deeper in the dungeon
   const UPGRADE_POOL = {
     A: [
-      { id: 'r_atk', minStar: 1, weight: 18, tiers: [{ atk: 2 }, { atk: 4 }, { atk: 6 }, { atk: 9 }, { atk: 13 }] },
-      { id: 'r_lifesteal', minStar: 1, weight: 10, tiers: [{ lifesteal: 1 }, { lifesteal: 2 }, { lifesteal: 3 }, { lifesteal: 5 }, { lifesteal: 8 }] },
-      { id: 'r_pierce', minStar: 1, weight: 9, tiers: [{ atk: 1, pierce: 2 }, { atk: 2, pierce: 3 }, { atk: 3, pierce: 5 }, { atk: 5, pierce: 7 }, { atk: 7, pierce: 10 }] },
-      { id: 'r_syn_sapphire', minStar: 1, weight: 10, tiers: [{ condFollow: { type: 'B', atk: 3 } }, { condFollow: { type: 'B', atk: 5 } }, { condFollow: { type: 'B', atk: 8 } }, { condFollow: { type: 'B', atk: 12 } }, { condFollow: { type: 'B', atk: 17 } }] },
-      { id: 'r_syn_onyx', minStar: 1, weight: 9, tiers: [{ condFollow: { type: 'C', atk: 3 } }, { condFollow: { type: 'C', atk: 5 } }, { condFollow: { type: 'C', atk: 8 } }, { condFollow: { type: 'C', atk: 12 } }, { condFollow: { type: 'C', atk: 17 } }] },
-      { id: 'r_syn_ruby', minStar: 2, weight: 8, tiers: [{}, { condFollow: { type: 'A', atk: 4 } }, { condFollow: { type: 'A', atk: 7 } }, { condFollow: { type: 'A', atk: 11 } }, { condFollow: { type: 'A', atk: 15 } }] },
-      { id: 'r_vs_blk', minStar: 1, weight: 8, tiers: [{ condType: 'blk', condAtk: 4 }, { condType: 'blk', condAtk: 6 }, { condType: 'blk', condAtk: 10 }, { condType: 'blk', condAtk: 14 }, { condType: 'blk', condAtk: 20 }] },
-      { id: 'r_vs_atk', minStar: 2, weight: 7, tiers: [{}, { condType: 'atk', condAtk: 6 }, { condType: 'atk', condAtk: 10 }, { condType: 'atk', condAtk: 14 }, { condType: 'atk', condAtk: 20 }] },
-      { id: 'r_heal', minStar: 1, weight: 9, tiers: [{ atk: 1, heal: 1 }, { atk: 2, heal: 2 }, { atk: 3, heal: 4 }, { atk: 4, heal: 6 }, { atk: 6, heal: 8 }] },
-      { id: 'r_gold', minStar: 1, weight: 7, tiers: [{ atk: 1, gold: 1, goldCap: 2 }, { atk: 2, gold: 1, goldCap: 3 }, { atk: 4, gold: 1, goldCap: 3 }, { atk: 6, gold: 2, goldCap: 4 }, { atk: 8, gold: 2, goldCap: 4 }] },
-      { id: 'r_maxhp', minStar: 2, weight: 7, tiers: [{}, { atk: 2, immediateMaxHp: 2 }, { atk: 3, immediateMaxHp: 3 }, { atk: 5, immediateMaxHp: 5 }, { atk: 7, immediateMaxHp: 7 }] },
-      { id: 'r_veteran', minStar: 2, weight: 6, tiers: [{}, { perBattleAtk: 1 }, { perBattleAtk: 2 }, { perBattleAtk: 3 }, { perBattleAtk: 4 }] },
-      { id: 'r_grow', minStar: 3, weight: 5, tiers: [{}, {}, { growAtkPerUse: 1 }, { growAtkPerUse: 1, atk: 3 }, { growAtkPerUse: 2 }] },
-      { id: 'r_enraged', minStar: 3, weight: 5, tiers: [{}, {}, { atk: 2, enragedBeats: 1 }, { atk: 4, enragedBeats: 1 }, { atk: 6, enragedBeats: 2 }] },
-      { id: 'r_pct', minStar: 3, weight: 4.5, tiers: [{}, {}, { pctHp: 4 }, { pctHp: 6 }, { pctHp: 10 }] },
-      { id: 'r_pact', minStar: 2, weight: 5, tiers: [{}, { atk: 7, selfDoom: 1 }, { atk: 11, selfDoom: 1 }, { atk: 16, selfDoom: 1 }, { atk: 22, selfDoom: 2 }] },
-      { id: 'r_cleanse', minStar: 2, weight: 5, tiers: [{}, { atk: 2, cleanseDoom: 1 }, { atk: 4, cleanseDoom: 1, cleanseErosion: 1 }, { atk: 6, cleanseDoom: 1, cleanseErosion: 1 }, { atk: 8, cleanseDoom: 2, cleanseErosion: 2 }] },
-      { id: 'r_subslot', minStar: 3, weight: 2.8, noDuplicateSlot: true, tiers: [{}, {}, { atk: 2, extraSlot: true }, { atk: 4, extraSlot: true }, { atk: 6, extraSlot: true }] },
-      { id: 'r_replay', minStar: 4, weight: 1.5, skipIfConfounding: true, tiers: [{}, {}, {}, { addReplay: 1 }, { atk: 4, addReplay: 1 }] },
+      { id: 'r_atk', minStar: 1, weight: 18, tiers: [{ atk: 4 }, { atk: 7 }, { atk: 11 }, { atk: 16 }, { atk: 24 }] },
+      { id: 'r_cinder', minStar: 1, weight: 9, tiers: [{ atk: 2, doom: 1 }, { atk: 4, doom: 1 }, { atk: 7, doom: 1 }, { atk: 10, doom: 2 }, { atk: 15, doom: 2 }] },
+      { id: 'r_lifesteal', minStar: 1, weight: 9, tiers: [{ lifesteal: 1 }, { lifesteal: 2 }, { lifesteal: 4 }, { lifesteal: 6 }, { lifesteal: 9 }] },
+      { id: 'r_pierce', minStar: 1, weight: 9, tiers: [{ atk: 2, pierce: 3 }, { atk: 4, pierce: 5 }, { atk: 7, pierce: 8 }, { atk: 10, pierce: 12 }, { atk: 15, pierce: 18 }] },
+      { id: 'r_syn_sapphire', minStar: 1, weight: 10, tiers: [{ condFollow: { type: 'B', atk: 5 } }, { condFollow: { type: 'B', atk: 8 } }, { condFollow: { type: 'B', atk: 13 } }, { condFollow: { type: 'B', atk: 19 } }, { condFollow: { type: 'B', atk: 27 } }] },
+      { id: 'r_syn_onyx', minStar: 1, weight: 9, tiers: [{ condFollow: { type: 'C', atk: 5 } }, { condFollow: { type: 'C', atk: 8 } }, { condFollow: { type: 'C', atk: 13 } }, { condFollow: { type: 'C', atk: 19 } }, { condFollow: { type: 'C', atk: 27 } }] },
+      { id: 'r_syn_ruby', minStar: 2, weight: 8, tiers: [{}, { condFollow: { type: 'A', atk: 7 } }, { condFollow: { type: 'A', atk: 12 } }, { condFollow: { type: 'A', atk: 18 } }, { condFollow: { type: 'A', atk: 25 } }] },
+      { id: 'r_vs_blk', minStar: 1, weight: 8, tiers: [{ condType: 'blk', condAtk: 6 }, { condType: 'blk', condAtk: 10 }, { condType: 'blk', condAtk: 15 }, { condType: 'blk', condAtk: 22 }, { condType: 'blk', condAtk: 32 }] },
+      { id: 'r_vs_atk', minStar: 2, weight: 7, tiers: [{}, { condType: 'atk', condAtk: 10 }, { condType: 'atk', condAtk: 15 }, { condType: 'atk', condAtk: 22 }, { condType: 'atk', condAtk: 32 }] },
+      { id: 'r_heal', minStar: 1, weight: 8, tiers: [{ atk: 2, heal: 1 }, { atk: 4, heal: 2 }, { atk: 7, heal: 4 }, { atk: 10, heal: 6 }, { atk: 15, heal: 8 }] },
+      { id: 'r_gold', minStar: 1, weight: 7, tiers: [{ atk: 3, gold: 1, goldCap: 2 }, { atk: 5, gold: 1, goldCap: 3 }, { atk: 8, gold: 2, goldCap: 3 }, { atk: 12, gold: 2, goldCap: 4 }, { atk: 18, gold: 3, goldCap: 5 }] },
+      { id: 'r_maxhp', minStar: 2, weight: 7, tiers: [{}, { atk: 4, immediateMaxHp: 2 }, { atk: 7, immediateMaxHp: 4 }, { atk: 11, immediateMaxHp: 6 }, { atk: 16, immediateMaxHp: 8 }] },
+      { id: 'r_veteran', minStar: 2, weight: 6, tiers: [{}, { perBattleAtk: 2 }, { perBattleAtk: 3 }, { perBattleAtk: 4 }, { perBattleAtk: 6 }] },
+      { id: 'r_grow', minStar: 2, weight: 5, tiers: [{}, { growAtkPerUse: 1 }, { growAtkPerUse: 1, atk: 3 }, { growAtkPerUse: 2 }, { growAtkPerUse: 3 }] },
+      { id: 'r_enraged', minStar: 3, weight: 5, tiers: [{}, {}, { atk: 5, doom: 1, enragedBeats: 1 }, { atk: 8, doom: 1, enragedBeats: 2 }, { atk: 12, doom: 2, enragedBeats: 2 }] },
+      { id: 'r_pct', minStar: 3, weight: 4.5, tiers: [{}, {}, { pctHp: 5 }, { pctHp: 8 }, { pctHp: 13 }] },
+      { id: 'r_pact', minStar: 2, weight: 5, tiers: [{}, { atk: 12, doom: 1, selfDoom: 1 }, { atk: 18, doom: 1, selfDoom: 1 }, { atk: 26, doom: 2, selfDoom: 2 }, { atk: 36, doom: 2, selfDoom: 2 }] },
+      { id: 'r_cleanse', minStar: 2, weight: 5, tiers: [{}, { atk: 4, cleanseDoom: 1 }, { atk: 7, cleanseDoom: 1, cleanseErosion: 1 }, { atk: 11, cleanseDoom: 2, cleanseErosion: 1 }, { atk: 16, cleanseDoom: 2, cleanseErosion: 2 }] },
+      { id: 'r_subslot', minStar: 3, weight: 2.8, noDuplicateSlot: true, tiers: [{}, {}, { atk: 4, extraSlot: true }, { atk: 7, extraSlot: true }, { atk: 11, extraSlot: true }] },
+      { id: 'r_replay', minStar: 4, weight: 1.5, skipIfConfounding: true, tiers: [{}, {}, {}, { addReplay: 1 }, { atk: 8, addReplay: 1 }] },
     ],
     B: [
       { id: 's_blk', minStar: 1, weight: 18, tiers: [{ blk: 2 }, { blk: 3 }, { blk: 5 }, { blk: 8 }, { blk: 12 }] },
@@ -247,26 +248,26 @@ window.CombatEngine = (function () {
       { id: 's_replay', minStar: 4, weight: 1.4, skipIfConfounding: true, tiers: [{}, {}, {}, { addReplay: 1 }, { blk: 4, addReplay: 1 }] },
     ],
     C: [
-      { id: 'o_doom', minStar: 1, weight: 18, tiers: [{ doom: 1 }, { doom: 1, atk: 2 }, { doom: 2 }, { doom: 2, erosion: 1 }, { doom: 3 }] },
-      { id: 'o_erosion', minStar: 1, weight: 11, tiers: [{ erosion: 1 }, { erosion: 1, atk: 2 }, { erosion: 2 }, { erosion: 2, doom: 1 }, { erosion: 3 }] },
-      { id: 'o_weaken', minStar: 1, weight: 9, tiers: [{ weakenAtk: 2 }, { doom: 1, weakenAtk: 2 }, { doom: 1, weakenAtk: 4 }, { doom: 2, weakenAtk: 5 }, { doom: 2, weakenAtk: 7 }] },
-      { id: 'o_syn_ruby', minStar: 1, weight: 10, tiers: [{ condFollow: { type: 'A', doom: 1 } }, { condFollow: { type: 'A', doom: 1, erosion: 1 } }, { condFollow: { type: 'A', doom: 2 } }, { condFollow: { type: 'A', doom: 2, erosion: 1 } }, { condFollow: { type: 'A', doom: 3 } }] },
-      { id: 'o_syn_sapphire', minStar: 1, weight: 9, tiers: [{ condFollow: { type: 'B', erosion: 1 } }, { condFollow: { type: 'B', erosion: 2 } }, { condFollow: { type: 'B', doom: 1, erosion: 1 } }, { condFollow: { type: 'B', doom: 2, erosion: 1 } }, { condFollow: { type: 'B', doom: 2, erosion: 2 } }] },
-      { id: 'o_syn_onyx', minStar: 2, weight: 8, tiers: [{}, { condFollow: { type: 'C', doom: 1 } }, { condFollow: { type: 'C', doom: 2 } }, { condFollow: { type: 'C', doom: 2, erosion: 1 } }, { condFollow: { type: 'C', doom: 3 } }] },
-      { id: 'o_shadow_atk', minStar: 1, weight: 8, tiers: [{ atk: 3 }, { atk: 5, doom: 1 }, { atk: 8, doom: 1 }, { atk: 12, doom: 1 }, { atk: 17, doom: 2 }] },
-      { id: 'o_vs_healdoom', minStar: 1, weight: 8, tiers: [{ condType: 'healOrDoom', condDoom: 1 }, { condType: 'healOrDoom', condDoom: 2 }, { condType: 'healOrDoom', condDoom: 2 }, { condType: 'healOrDoom', condDoom: 3 }, { condType: 'healOrDoom', condDoom: 4 }] },
-      { id: 'o_interrupt', minStar: 2, weight: 6, tiers: [{}, { atkIfEnemyDoomLt: { threshold: 3, atk: 6 } }, { atkIfEnemyDoomLt: { threshold: 4, atk: 9 } }, { atkIfEnemyDoomLt: { threshold: 5, atk: 14 } }, { atkIfEnemyDoomLt: { threshold: 6, atk: 20 } }] },
-      { id: 'o_pact', minStar: 1, weight: 7, tiers: [{ doom: 2, selfDoom: 1 }, { doom: 2, atk: 3, selfDoom: 1 }, { doom: 3, selfDoom: 1 }, { doom: 4, selfDoom: 2 }, { doom: 5, selfDoom: 2 }] },
-      { id: 'o_purge', minStar: 1, weight: 9, tiers: [{ cleanseDoom: 1 }, { cleanseDoom: 1, cleanseErosion: 1 }, { doom: 1, cleanseDoom: 1, cleanseErosion: 1 }, { doom: 1, cleanseDoom: 2, cleanseErosion: 2 }, { doom: 2, cleanseDoom: 2, cleanseErosion: 2 }] },
-      { id: 'o_heal', minStar: 1, weight: 8, tiers: [{ heal: 2 }, { doom: 1, heal: 2 }, { doom: 1, heal: 4 }, { doom: 1, heal: 6 }, { doom: 2, heal: 8 }] },
-      { id: 'o_gold', minStar: 1, weight: 7, tiers: [{ gold: 1, goldCap: 2 }, { doom: 1, gold: 1, goldCap: 2 }, { doom: 1, gold: 1, goldCap: 3 }, { doom: 1, gold: 2, goldCap: 4 }, { doom: 2, gold: 2, goldCap: 4 }] },
-      { id: 'o_maxhp', minStar: 2, weight: 7, tiers: [{}, { doom: 1, immediateMaxHp: 2 }, { doom: 1, immediateMaxHp: 3 }, { doom: 2, immediateMaxHp: 5 }, { doom: 2, immediateMaxHp: 7 }] },
-      { id: 'o_leech', minStar: 2, weight: 6, tiers: [{}, { doom: 1, lifesteal: 2 }, { doom: 1, lifesteal: 3 }, { doom: 1, lifesteal: 5 }, { doom: 2, lifesteal: 7 }] },
-      { id: 'o_grow', minStar: 3, weight: 5, tiers: [{}, {}, { growDoomPerUse: 1 }, { growDoomPerUse: 1, erosion: 1 }, { growDoomPerUse: 1, doom: 1 }] },
-      { id: 'o_pct', minStar: 3, weight: 4.5, tiers: [{}, {}, { pctHp: 4 }, { doom: 1, pctHp: 6 }, { doom: 1, pctHp: 10 }] },
-      { id: 'o_doubledoom', minStar: 5, weight: 3, tiers: [{}, {}, {}, {}, { doubleEnemyDoom: true, doom: 1 }] },
-      { id: 'o_subslot', minStar: 3, weight: 2.8, noDuplicateSlot: true, tiers: [{}, {}, { doom: 1, extraSlot: true }, { doom: 1, atk: 3, extraSlot: true }, { doom: 2, extraSlot: true }] },
-      { id: 'o_replay', minStar: 4, weight: 1.4, skipIfConfounding: true, tiers: [{}, {}, {}, { addReplay: 1 }, { doom: 1, addReplay: 1 }] },
+      { id: 'o_doom', minStar: 1, weight: 18, tiers: [{ doom: 1, atk: 2 }, { doom: 2 }, { doom: 3 }, { doom: 4 }, { doom: 6 }] },
+      { id: 'o_erosion', minStar: 1, weight: 11, tiers: [{ erosion: 1, doom: 1 }, { erosion: 2, doom: 1 }, { erosion: 3, doom: 1 }, { erosion: 4, doom: 2 }, { erosion: 6, doom: 2 }] },
+      { id: 'o_weaken', minStar: 1, weight: 9, tiers: [{ doom: 1, weakenAtk: 3 }, { doom: 1, weakenAtk: 5 }, { doom: 2, weakenAtk: 7 }, { doom: 3, weakenAtk: 10 }, { doom: 4, weakenAtk: 14 }] },
+      { id: 'o_syn_ruby', minStar: 1, weight: 10, tiers: [{ condFollow: { type: 'A', doom: 2 } }, { condFollow: { type: 'A', doom: 2, erosion: 1 } }, { condFollow: { type: 'A', doom: 3, erosion: 1 } }, { condFollow: { type: 'A', doom: 4, erosion: 2 } }, { condFollow: { type: 'A', doom: 6, erosion: 2 } }] },
+      { id: 'o_syn_sapphire', minStar: 1, weight: 9, tiers: [{ condFollow: { type: 'B', doom: 1, erosion: 1 } }, { condFollow: { type: 'B', doom: 2, erosion: 1 } }, { condFollow: { type: 'B', doom: 3, erosion: 1 } }, { condFollow: { type: 'B', doom: 4, erosion: 2 } }, { condFollow: { type: 'B', doom: 5, erosion: 3 } }] },
+      { id: 'o_syn_onyx', minStar: 2, weight: 8, tiers: [{}, { condFollow: { type: 'C', doom: 2 } }, { condFollow: { type: 'C', doom: 3 } }, { condFollow: { type: 'C', doom: 5 } }, { condFollow: { type: 'C', doom: 7 } }] },
+      { id: 'o_shadow_atk', minStar: 1, weight: 8, tiers: [{ atk: 5, doom: 1 }, { atk: 9, doom: 1 }, { atk: 14, doom: 2 }, { atk: 20, doom: 2 }, { atk: 28, doom: 3 }] },
+      { id: 'o_vs_healdoom', minStar: 1, weight: 8, tiers: [{ condType: 'healOrDoom', condDoom: 2 }, { condType: 'healOrDoom', condDoom: 3 }, { condType: 'healOrDoom', condDoom: 5 }, { condType: 'healOrDoom', condDoom: 7 }, { condType: 'healOrDoom', condDoom: 10 }] },
+      { id: 'o_interrupt', minStar: 2, weight: 6, tiers: [{}, { doom: 1, atkIfEnemyDoomLt: { threshold: 4, atk: 10 } }, { doom: 1, atkIfEnemyDoomLt: { threshold: 5, atk: 16 } }, { doom: 2, atkIfEnemyDoomLt: { threshold: 6, atk: 24 } }, { doom: 2, atkIfEnemyDoomLt: { threshold: 8, atk: 34 } }] },
+      { id: 'o_pact', minStar: 1, weight: 7, tiers: [{ doom: 3, selfDoom: 1 }, { doom: 4, selfDoom: 1 }, { doom: 6, selfDoom: 1 }, { doom: 8, selfDoom: 2 }, { doom: 11, selfDoom: 2 }] },
+      { id: 'o_purge', minStar: 1, weight: 9, tiers: [{ doom: 1, cleanseDoom: 1 }, { doom: 1, cleanseDoom: 1, cleanseErosion: 1 }, { doom: 2, cleanseDoom: 2, cleanseErosion: 1 }, { doom: 2, cleanseDoom: 2, cleanseErosion: 2 }, { doom: 3, cleanseDoom: 3, cleanseErosion: 3 }] },
+      { id: 'o_heal', minStar: 1, weight: 8, tiers: [{ doom: 1, heal: 3 }, { doom: 1, heal: 5 }, { doom: 2, heal: 7 }, { doom: 3, heal: 10 }, { doom: 4, heal: 14 }] },
+      { id: 'o_gold', minStar: 1, weight: 7, tiers: [{ doom: 1, gold: 1, goldCap: 2 }, { doom: 1, gold: 1, goldCap: 3 }, { doom: 2, gold: 2, goldCap: 4 }, { doom: 3, gold: 2, goldCap: 5 }, { doom: 4, gold: 3, goldCap: 5 }] },
+      { id: 'o_maxhp', minStar: 2, weight: 7, tiers: [{}, { doom: 2, immediateMaxHp: 3 }, { doom: 2, immediateMaxHp: 5 }, { doom: 3, immediateMaxHp: 8 }, { doom: 4, immediateMaxHp: 11 }] },
+      { id: 'o_leech', minStar: 2, weight: 6, tiers: [{}, { doom: 1, lifesteal: 4 }, { doom: 2, lifesteal: 6 }, { doom: 3, lifesteal: 9 }, { doom: 4, lifesteal: 13 }] },
+      { id: 'o_grow', minStar: 3, weight: 5, tiers: [{}, {}, { growDoomPerUse: 1, doom: 1 }, { growDoomPerUse: 1, doom: 2, erosion: 1 }, { growDoomPerUse: 2, doom: 2 }] },
+      { id: 'o_pct', minStar: 3, weight: 4.5, tiers: [{}, {}, { doom: 1, pctHp: 6 }, { doom: 2, pctHp: 10 }, { doom: 3, pctHp: 15 }] },
+      { id: 'o_doubledoom', minStar: 5, weight: 3, tiers: [{}, {}, {}, {}, { doubleEnemyDoom: true, doom: 3 }] },
+      { id: 'o_subslot', minStar: 3, weight: 2.8, noDuplicateSlot: true, tiers: [{}, {}, { doom: 2, extraSlot: true }, { doom: 3, extraSlot: true }, { doom: 4, extraSlot: true }] },
+      { id: 'o_replay', minStar: 4, weight: 1.4, skipIfConfounding: true, tiers: [{}, {}, {}, { addReplay: 1 }, { doom: 2, addReplay: 1 }] },
     ],
   };
 
@@ -621,7 +622,7 @@ window.CombatEngine = (function () {
   }
 
   function scaleUpgradeEffectForFloor(rawEff, floorNum = 1) {
-    const scale = 1 + Math.max(0, floorNum - 1) * 0.08;
+    const scale = 1 + Math.max(0, floorNum - 1) * 0.12;
     const out = { ...rawEff };
     const scaleInt = (v) => Math.max(1, Math.round(v * scale));
     const scaleKeys = [
