@@ -368,10 +368,10 @@
       ready: (fq) => (fq.goldSpent || 0) >= 25,
     },
     {
-      id: 'wins_4',
-      trial: 'Win 4 fights ON THIS FLOOR',
-      progress: (fq) => `${Math.min(4, fq.winsThisFloor || 0)} / 4 fights`,
-      ready: (fq) => (fq.winsThisFloor || 0) >= 4,
+      id: 'wins_3',
+      trial: 'Win 3 fights ON THIS FLOOR',
+      progress: (fq) => `${Math.min(3, fq.winsThisFloor || 0)} / 3 fights`,
+      ready: (fq) => (fq.winsThisFloor || 0) >= 3,
     },
     {
       id: 'flawless_2',
@@ -609,17 +609,6 @@
               sub: 'Rune Replay (+×2)',
               desc: `Floor 3+ Rare: Adds ×2 Replay directly to your ${runeReplayMeta.gem} rune (stacks additively: ×2 → ×4 → ×6; Confounding abilities stay 1×).`,
             },
-            {
-              id: 'enchant_x3',
-              weight: 0.45 + fb * 0.15,
-              name: 'Tri-Echo Sigil',
-              color: '#c084fc',
-              sprite: 'item_lucky',
-              baseCost: Math.min(150, 140 + Math.max(0, floorNum - 3) * 5),
-              noDiscount: true,
-              sub: 'Mythic Replay (+×3)',
-              desc: 'Floor 3+ Mythic: Choose any rune to add ×3 Replay directly (stacks additively; Confounding abilities stay 1×).',
-            },
           ]
         : []),
       { id: 'lucky_winner', weight: 2, name: 'Lucky Winner!', color: '#facc15', sprite: 'item_lucky', baseCost: 0, isFree: true, sub: 'Ultra-Rare Ticket', desc: 'Claim +25 Gold for FREE!!' },
@@ -722,12 +711,10 @@
       peakEnemyDoom: 0,
       peakBlock: 0,
     };
-    const pickedQuests = QUEST_TEMPLATES.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+    const pickedQuest = pickRandom(QUEST_TEMPLATES);
     const firstReward = pickSuperRelicRewardKey([]);
-    const secondReward = pickSuperRelicRewardKey([firstReward]);
     state.floorQuests = [
-      { questId: pickedQuests[0].id, rewardKey: firstReward, claimed: false },
-      { questId: pickedQuests[1].id, rewardKey: secondReward, claimed: false },
+      { questId: pickedQuest.id, rewardKey: firstReward, claimed: false },
     ];
     state.exitCinematic = null;
     state.shopStock = buildShopStock(floorNum);
@@ -738,9 +725,10 @@
     buildFloorTileMap();
 
     const postF1 = Math.max(0, floorNum - 1);
-    const scale = 1.85 * Math.pow(1.62, Math.min(postF1, 4)) * Math.pow(1.75, Math.max(0, postF1 - 4));
+    const fromF3 = Math.max(0, floorNum - 2);
+    const scale = 1.85 * Math.pow(1.62, Math.min(postF1, 1)) * Math.pow(2.05, fromF3);
     const hpMul = (n) => Math.round(n * scale);
-    const dmgScale = Math.pow(1.38, Math.min(postF1, 4)) * Math.pow(1.42, Math.max(0, postF1 - 4));
+    const dmgScale = Math.pow(1.38, Math.min(postF1, 1)) * Math.pow(1.58, fromF3);
     const dmgMul = (n) => Math.round(n * dmgScale);
     const doomLow = floorNum === 1 ? 1 : dmgMul(2);
 
@@ -1355,10 +1343,10 @@
       return out;
     }
 
-    const star1Count = Math.random() < 0.5 ? 1 : 2;
-    const star2Count = Math.random() < 0.5 ? 2 : 3;
-    const star3Count = Math.random() < 0.5 ? 1 : 2;
-    const star4Count = Math.random() < 0.5 ? 1 : 2;
+    const star1Count = 1;
+    const star2Count = 1;
+    const star3Count = 1;
+    const star4Count = Math.random() < 0.5 ? 0 : 1;
 
     const e1List = pickDistinctCount(slot1Pool, star1Count);
     const e2List = pickDistinctCount(slot2Pool, star2Count);
@@ -2561,7 +2549,7 @@
       const surgeCoins = toll + 3 + f * 2;
       const lowStars = Math.min(5, Math.max(1, 1 + Math.floor((f - 1) * 0.7) + (highStakes ? 1 : 0)));
       const highStars = Math.min(5, Math.max(2, 3 + Math.floor((f - 1) * 0.7) + (highStakes ? 1 : 0)));
-      const replayMult = highStakes ? 3 : 2;
+      const replayMult = 2;
       const bloodGoldDmg = Math.min(Math.max(1, state.hp - 1), Math.round((8 + f * 4) * (highStakes ? 1.2 : 1)));
       const bloodGoldGain = toll + Math.round((9 + f * 5) * (highStakes ? 1.25 : 1));
       const cursedDmg = Math.min(Math.max(1, state.hp - 1), 8 + f * 4);
@@ -3211,18 +3199,16 @@
   function openQuestModal() {
     const fq = state.floorQuestStats || {};
     if (!Array.isArray(state.floorQuests) || state.floorQuests.length === 0) {
-      const picked = QUEST_TEMPLATES.slice().sort(() => Math.random() - 0.5).slice(0, 2);
+      const pickedQuest = pickRandom(QUEST_TEMPLATES);
       const r1 = pickSuperRelicRewardKey([]);
-      const r2 = pickSuperRelicRewardKey([r1]);
       state.floorQuests = [
-        { questId: picked[0].id, rewardKey: r1, claimed: false },
-        { questId: picked[1].id, rewardKey: r2, claimed: false },
+        { questId: pickedQuest.id, rewardKey: r1, claimed: false },
       ];
     }
 
     openSimpleModal(
-      `ANCIENT QUEST SHRINE // FLOOR ${state.floor} TRIALS (2)`,
-      `<p style="margin:0 0 8px;font-size:12px;color:#94a3b8">Two trials roll each floor on <strong>Floor ${state.floor}</strong> only (progress resets every floor). After collecting all ${CombatEngine.SUPER_KEYS.length} Super Runes, extra copies stack!</p>
+      `ANCIENT QUEST SHRINE // FLOOR ${state.floor} TRIAL`,
+      `<p style="margin:0 0 8px;font-size:12px;color:#94a3b8">One trial rolls each floor on <strong>Floor ${state.floor}</strong> only (progress resets every floor). After collecting all ${CombatEngine.SUPER_KEYS.length} Super Runes, extra copies stack!</p>
        <div class="choice-grid">
          ${state.floorQuests
            .map((entry, idx) => {
@@ -3327,8 +3313,7 @@
                const needsEnhanceable =
                  (item.id === 'twin_polish' ||
                    item.id === 'whetstone_box' ||
-                   (item.id === 'enchant_x2' && !item.replayType) ||
-                   item.id === 'enchant_x3') &&
+                   (item.id === 'enchant_x2' && !item.replayType)) &&
                  enhanceableRunes.length === 0;
                const vialFull = (item.id === 'vial' || item.id === 'bandage' || item.id === 'ration') && state.hp >= state.maxHp;
                const cantAfford = !item.isFree && state.gold < item.cost;
@@ -3383,8 +3368,7 @@
           if (
             (item.id === 'twin_polish' ||
               item.id === 'whetstone_box' ||
-              (item.id === 'enchant_x2' && !item.replayType) ||
-              item.id === 'enchant_x3') &&
+              (item.id === 'enchant_x2' && !item.replayType)) &&
             enhanceableRunes.length === 0
           ) {
             return;
@@ -3516,8 +3500,8 @@
               targetR.repeatHits = CombatEngine.addReplayMultiplier(targetR.repeatHits, 2);
               GameAudio.victory();
             }
-          } else if (item.id === 'enchant_x2' || item.id === 'enchant_x3') {
-            const mult = item.id === 'enchant_x3' ? 3 : 2;
+          } else if (item.id === 'enchant_x2') {
+            const mult = 2;
             const equippedRunes = getActiveCombatSlotKeys();
             if (equippedRunes.length > 0) {
               GameAudio.victory();
