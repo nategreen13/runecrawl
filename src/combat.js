@@ -265,7 +265,7 @@ window.CombatEngine = (function () {
       { id: 'o_leech', minStar: 2, weight: 6, tiers: [{}, { doom: 1, lifesteal: 4 }, { doom: 2, lifesteal: 6 }, { doom: 3, lifesteal: 9 }, { doom: 4, lifesteal: 13 }] },
       { id: 'o_grow', minStar: 3, weight: 5, tiers: [{}, {}, { growDoomPerUse: 1, doom: 1 }, { growDoomPerUse: 1, doom: 2, erosion: 1 }, { growDoomPerUse: 2, doom: 2 }] },
       { id: 'o_pct', minStar: 3, weight: 4.5, tiers: [{}, {}, { doom: 1, pctHp: 6 }, { doom: 2, pctHp: 10 }, { doom: 3, pctHp: 15 }] },
-      { id: 'o_doubledoom', minStar: 5, weight: 3, tiers: [{}, {}, {}, {}, { doubleEnemyDoom: true, doom: 3 }] },
+      { id: 'o_blight', minStar: 5, weight: 3, tiers: [{}, {}, {}, {}, { doom: 5, erosion: 3, atk: 12 }] },
       { id: 'o_subslot', minStar: 3, weight: 2.8, noDuplicateSlot: true, tiers: [{}, {}, { doom: 2, extraSlot: true }, { doom: 3, extraSlot: true }, { doom: 4, extraSlot: true }] },
       { id: 'o_replay', minStar: 4, weight: 1.4, tiers: [{}, {}, {}, { addReplay: 1 }, { doom: 2, addReplay: 1 }] },
     ],
@@ -359,10 +359,10 @@ window.CombatEngine = (function () {
     if (r.selfDoom) parts.push(`+${r.selfDoom} Self-Doom`);
     if (r.perBattleAtk) parts.push(`+${r.perBattleAtk}× Battles Faced DMG`);
     if (r.perBattleBlk) parts.push(`+${r.perBattleBlk}× Battles Faced Block`);
-    if (r.growAtkPerUse) parts.push(`Permanently +${r.growAtkPerUse} ATK per trigger`);
-    if (r.growBlkPerUse) parts.push(`Permanently +${r.growBlkPerUse} Block per trigger`);
-    if (r.growDoomPerUse) parts.push(`Permanently +${r.growDoomPerUse} Doom per trigger`);
-    if (r.growHealPerUse) parts.push(`Permanently +${r.growHealPerUse} Heal per trigger`);
+    if (r.growAtkPerUse) parts.push(`+${r.growAtkPerUse} ATK per trigger this battle`);
+    if (r.growBlkPerUse) parts.push(`+${r.growBlkPerUse} Block per trigger this battle`);
+    if (r.growDoomPerUse) parts.push(`+${r.growDoomPerUse} Doom per trigger this battle`);
+    if (r.growHealPerUse) parts.push(`+${r.growHealPerUse} Heal per trigger this battle`);
     if (r.enragedForever) parts.push(`Enraged permanently`);
     else if (r.enragedBeats) parts.push(`Enraged ${r.enragedBeats} beat(s)`);
     if (r.calmForever) parts.push(`Calm permanently`);
@@ -424,9 +424,9 @@ window.CombatEngine = (function () {
     if (eff.selfDoom) bits.push(`+${eff.selfDoom} Self-Doom`);
     if (eff.perBattleAtk) bits.push(`+${eff.perBattleAtk}× Battles Faced DMG`);
     if (eff.perBattleBlk) bits.push(`+${eff.perBattleBlk}× Battles Faced Block`);
-    if (eff.growAtkPerUse) bits.push(`↗ +${eff.growAtkPerUse} ATK per trigger`);
-    if (eff.growBlkPerUse) bits.push(`↗ +${eff.growBlkPerUse} Block per trigger`);
-    if (eff.growDoomPerUse) bits.push(`↗ +${eff.growDoomPerUse} Doom per trigger`);
+    if (eff.growAtkPerUse) bits.push(`↗ +${eff.growAtkPerUse} ATK/trigger (this fight)`);
+    if (eff.growBlkPerUse) bits.push(`↗ +${eff.growBlkPerUse} Block/trigger (this fight)`);
+    if (eff.growDoomPerUse) bits.push(`↗ +${eff.growDoomPerUse} Doom/trigger (this fight)`);
     if (eff.enragedBeats) bits.push(`Enraged ${eff.enragedBeats} beat(s)`);
     if (eff.calmBeats) bits.push(`Calm ${eff.calmBeats} beat(s)`);
     if (eff.condFollow) {
@@ -513,10 +513,6 @@ window.CombatEngine = (function () {
       if (r.cleanseDoom) { r.cleanseDoom += 1; buffed = true; }
       if (r.perBattleAtk) { r.perBattleAtk += 1; buffed = true; }
       if (r.perBattleBlk) { r.perBattleBlk += 1; buffed = true; }
-      if (r.growAtkPerUse) { r.growAtkPerUse += 1; buffed = true; }
-      if (r.growBlkPerUse) { r.growBlkPerUse += 1; buffed = true; }
-      if (r.growDoomPerUse) { r.growDoomPerUse += 1; buffed = true; }
-      if (r.growHealPerUse) { r.growHealPerUse += 1; buffed = true; }
       if (r.secTripleDoom) { r.secTripleDoom += 2; buffed = true; }
       if (r.secLeechAura) { r.secLeechAura += 2; buffed = true; }
       if (r.secDoomBurstMul) { r.secDoomBurstMul += 1; buffed = true; }
@@ -573,7 +569,7 @@ window.CombatEngine = (function () {
     if (eff.intangibleOnce) rune.intangibleOnce = (rune.intangibleOnce || 0) || eff.intangibleOnce;
     if (eff.confounding) rune.confounding = true;
     if (eff.addReplay) {
-      rune.repeatHits = (rune.repeatHits || 1) + eff.addReplay;
+      rune.repeatHits = Math.min(4, (rune.repeatHits || 1) + eff.addReplay);
     }
     if (eff.condFollow) {
       if (!Array.isArray(rune.condFollows)) rune.condFollows = [];
@@ -712,8 +708,8 @@ window.CombatEngine = (function () {
   function addReplayMultiplier(current, addMult) {
     const cur = Math.max(1, Number(current) || 1);
     const add = Math.max(1, Number(addMult) || 1);
-    if (add <= 1) return cur;
-    return cur <= 1 ? add : cur + add;
+    if (add <= 1) return Math.min(4, cur);
+    return Math.min(4, cur <= 1 ? add : cur + add);
   }
 
   function getSlotReplayMult(sb) {
@@ -2553,25 +2549,26 @@ window.CombatEngine = (function () {
             }
             pMaxHp += maxHpDelta;
             if (vitalBonusMaxHp > 0) snap.vitalMaxHpUsed = true;
+          }
 
-            // Permanent per-trigger scaling stats (once per beat; never multiplied by Echo or ×Replay)
-            if (!isEcho && h === 0) {
-              if (rObj.growAtkPerUse) {
-                rObj.atk = (rObj.atk || 0) + rObj.growAtkPerUse;
-                if (rObj._raw && rObj._raw !== rObj) rObj._raw.atk = (rObj._raw.atk || 0) + rObj.growAtkPerUse;
-              }
-              if (rObj.growBlkPerUse) {
-                rObj.blk = (rObj.blk || 0) + rObj.growBlkPerUse;
-                if (rObj._raw && rObj._raw !== rObj) rObj._raw.blk = (rObj._raw.blk || 0) + rObj.growBlkPerUse;
-              }
-              if (rObj.growDoomPerUse) {
-                rObj.doom = (rObj.doom || 0) + rObj.growDoomPerUse;
-                if (rObj._raw && rObj._raw !== rObj) rObj._raw.doom = (rObj._raw.doom || 0) + rObj.growDoomPerUse;
-              }
-              if (rObj.growHealPerUse) {
-                rObj.heal = (rObj.heal || 0) + rObj.growHealPerUse;
-                if (rObj._raw && rObj._raw !== rObj) rObj._raw.heal = (rObj._raw.heal || 0) + rObj.growHealPerUse;
-              }
+          // In-battle scaling stats once per beat AFTER all Replay hits resolve
+          if (!isEcho) {
+            const persistRaw = isSecretType(slotType) && rObj._raw && rObj._raw !== rObj;
+            if (rObj.growAtkPerUse) {
+              rObj.atk = (rObj.atk || 0) + rObj.growAtkPerUse;
+              if (persistRaw) rObj._raw.atk = (rObj._raw.atk || 0) + rObj.growAtkPerUse;
+            }
+            if (rObj.growBlkPerUse) {
+              rObj.blk = (rObj.blk || 0) + rObj.growBlkPerUse;
+              if (persistRaw) rObj._raw.blk = (rObj._raw.blk || 0) + rObj.growBlkPerUse;
+            }
+            if (rObj.growDoomPerUse) {
+              rObj.doom = (rObj.doom || 0) + rObj.growDoomPerUse;
+              if (persistRaw) rObj._raw.doom = (rObj._raw.doom || 0) + rObj.growDoomPerUse;
+            }
+            if (rObj.growHealPerUse) {
+              rObj.heal = (rObj.heal || 0) + rObj.growHealPerUse;
+              if (persistRaw) rObj._raw.heal = (rObj._raw.heal || 0) + rObj.growHealPerUse;
             }
           }
         }
@@ -3106,7 +3103,7 @@ window.CombatEngine = (function () {
           GameAudio.doom(pitchMul);
         }
         if (pDoubleDoom > 0) {
-          snap.eDoom = Math.max(1, snap.eDoom * Math.pow(2, pDoubleDoom));
+          snap.eDoom = Math.max(1, snap.eDoom * 2);
           GameAudio.doom(pitchMul);
         }
         // Remove Doom triggers AFTER Apply Doom, BEFORE Doom tick damage

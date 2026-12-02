@@ -556,8 +556,8 @@
 
     const ownedSecretKeysList = CombatEngine.SECRET_KEYS.filter((k) => Boolean(state && state.secretRunes && state.secretRunes[k]));
     const allOwnedRunes = [...CombatEngine.CORE_TYPES, ...ownedSecretKeysList];
-    const upgStarLow = Math.min(5, Math.max(1, floorNum));
-    const upgStarHigh = Math.min(5, upgStarLow + 1);
+    const upgStarLow = Math.min(3, Math.max(1, floorNum));
+    const upgStarHigh = Math.min(4, upgStarLow + 1);
     const upgType1 = pickRandom(CombatEngine.CORE_TYPES);
     const upgType2 = pickRandom(CombatEngine.CORE_TYPES.filter((x) => x !== upgType1));
     const coreUpgradeLow = CombatEngine.rollUpgradeForRune(upgType1, upgStarLow, floorNum, state && state.runes ? state.runes[upgType1] : null);
@@ -3309,7 +3309,8 @@
                const polishUnavailable = item.id === 'polish' && (!polishRune || polishConfounding);
                const replayTargetRune = item.id === 'enchant_x2' && item.replayType ? getCombatRuneByKey(item.replayType) : null;
                const replayTargetConf = Boolean(replayTargetRune && !CombatEngine.canBuffRuneStats(replayTargetRune));
-               const replayTargetMissing = item.id === 'enchant_x2' && item.replayType && (!replayTargetRune || replayTargetConf);
+               const replayTargetMaxed = Boolean(replayTargetRune && (replayTargetRune.repeatHits || 1) >= 4);
+               const replayTargetMissing = item.id === 'enchant_x2' && item.replayType && (!replayTargetRune || replayTargetConf || replayTargetMaxed);
                const needsEnhanceable =
                  (item.id === 'twin_polish' ||
                    item.id === 'whetstone_box' ||
@@ -3322,6 +3323,8 @@
                  ? 'SOLD'
                  : vialFull
                  ? 'FULL HP'
+                 : replayTargetMaxed
+                 ? 'MAX ×4'
                  : polishConfounding || replayTargetConf || needsEnhanceable
                  ? 'CONFOUND'
                  : polishUnavailable || replayTargetMissing
@@ -3363,7 +3366,7 @@
           }
           if (item.id === 'enchant_x2' && item.replayType) {
             const rr = getCombatRuneByKey(item.replayType);
-            if (!rr || !CombatEngine.canBuffRuneStats(rr)) return;
+            if (!rr || !CombatEngine.canBuffRuneStats(rr) || (rr.repeatHits || 1) >= 4) return;
           }
           if (
             (item.id === 'twin_polish' ||
